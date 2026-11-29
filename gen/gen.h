@@ -2744,6 +2744,7 @@ struct Gen : Runtime {
   double F_rzok(double);
   double F_s5desc(double);
   double F_s5gname(double);
+  double F_s5hfmt();
   double F_s5load(double);
   double F_s5name(double);
   double F_s5put(double, double, double, double, double, double, double, double, double);

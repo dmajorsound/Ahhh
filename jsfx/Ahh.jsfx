@@ -5843,7 +5843,7 @@ function set51(i, v) (
 // width plays, and for some the source behind the listener. Groups: 0 Rooms, 1 Scenarios, 2 Delay, 3 Motion.
 // S5T (stride 9): group, index of the preset it loads, ring (0 listener / 1 room), Center %, LFE on, LFE dB, echoes
 // (0 front / 1 rear / 2 around), source (0 as loaded, 1 behind, 2 behind left, 3 behind right); -1 = leave as it is
-NS5 = 17; s5X = alloc(NS5); s5Y = alloc(NS5); S5T = alloc(9 * NS5); s5last = -1;
+NS5 = 25; s5X = alloc(NS5); s5Y = alloc(NS5); S5T = alloc(9 * NS5); s5last = -1;
 function s5put(k, g, ix, ring, ctr, lfon, lfdb, echo, sdir) local(b) ( b = S5T + k * 9; b[0] = g; b[1] = ix; b[2] = ring; b[3] = ctr; b[4] = lfon; b[5] = lfdb; b[6] = echo; b[7] = sdir; );
 s5put(0, 0, 20, 1, 100, 1, 0, 0, 0);     // Cinema
 s5put(1, 0, 25, 0, 50, 1, -6, 0, 0);     // Church
@@ -5862,15 +5862,34 @@ s5put(13, 3, 0, 0, -1, -1, 0, -1, 0);    // Circle around the head
 s5put(14, 3, 1, 0, -1, -1, 0, -1, 0);    // Insect
 s5put(15, 3, 5, 0, -1, -1, 0, -1, 0);    // front - back
 s5put(16, 3, 10, 0, -1, -1, 0, -1, 0);   // Square
+// DOLBY ATMOS BED (groups 4 and 5): they need a format with height loudspeakers - the track's own when it has them, the
+// one in use when it has them, else 7.1.4 (s5hfmt). Group 4 = rooms; group 5 = delay (index < 100) and motion (100 + index).
+// echo 3 = above (the height loudspeakers), source 4 = overhead (the source just under the ceiling)
+s5put(17, 4, 20, 1, 100, 1, 0, 0, 0);    // Cinema
+s5put(18, 4, 25, 0, 50, 1, -6, 0, 0);    // Church
+s5put(19, 4, 24, 0, 0, 1, -6, 0, 0);     // Concert hall
+s5put(20, 4, 2, 0, 100, 1, 0, 0, 4);     // Living room, voice from above
+s5put(21, 5, 10, -1, -1, -1, 0, 3, 0);   // Canyon echo above
+s5put(22, 5, 26, -1, -1, -1, 0, 3, 0);   // Dub echoes above
+s5put(23, 5, 114, 0, -1, -1, 0, -1, 0);  // Fly over
+s5put(24, 5, 100, 0, -1, -1, 0, -1, 4);  // Circle overhead
+function s5hfmt() local(f, k, h) (
+  f = hostfmt >= 3 ? hostfmt : fmcur(); h = 0; k = 0; loop(FMN[f], FME[f * 16 + k] > 0 ? h = 1; k += 1; );
+  h ? f : 6;
+);
 function s5name(k) ( k == 0 ? "Cinema – discrete center" : (k == 1 ? "Church – all around" : (k == 2 ? "Car interior" : (k == 3 ? "Living room – voice behind you" : (k == 4 ? "Concert hall – phantom center" :
   (k == 5 ? "Party next door – behind left" : (k == 6 ? "Station announcement" : (k == 7 ? "Argument behind you" : (k == 8 ? "Stadium PA – all around" :
   (k == 9 ? "Slapback behind" : (k == 10 ? "Ping-pong around" : (k == 11 ? "Canyon echo behind" : (k == 12 ? "Dub echoes around" :
-  (k == 13 ? "Circle around the head" : (k == 14 ? "Insect around the head" : (k == 15 ? "Front – back through the room" : "Square around the listener"))))))))))))))); );
+  (k == 13 ? "Circle around the head" : (k == 14 ? "Insect around the head" : (k == 15 ? "Front – back through the room" : (k == 16 ? "Square around the listener" :
+  (k == 17 ? "Cinema – sound from above too" : (k == 18 ? "Church – reverb overhead" : (k == 19 ? "Concert hall – phantom center" : (k == 20 ? "Living room – voice from above" :
+  (k == 21 ? "Canyon echo above" : (k == 22 ? "Dub echoes above" : (k == 23 ? "Fly over the listener" : "Circle overhead"))))))))))))))))))))))); );
 function s5desc(k) ( k == 0 ? "The Cinema room with the loudspeakers fixed in the room, a hard center and the LFE" : (k == 1 ? "The Church with half of the front on the center and a soft LFE – the reverb comes from all sides" : (k == 2 ? "The Car with a hard center and a strong LFE" : (k == 3 ? "The Living room with the source behind the listener" : (k == 4 ? "The Concert hall without a center loudspeaker (phantom) and a soft LFE" :
   (k == 5 ? "The scenario Party next door, the source behind you on the left" : (k == 6 ? "The scenario Station announcement, its echoes on all four corners, no LFE" : (k == 7 ? "The scenario Argument behind the wall, the source behind you" : (k == 8 ? "The scenario Stadium PA with its echoes all around" :
   (k == 9 ? "The delay Slapback alley, the width of its echoes on Ls / Rs – your room stays" : (k == 10 ? "The delay Ping-pong 1/8, bouncing on all four corners – your room stays" : (k == 11 ? "The delay Canyon echo, its width behind you – your room stays" : (k == 12 ? "The delay Dub 1/4 dotted on all four corners – your room stays" :
-  (k == 13 ? "Motion: the source circles the listener – through all five loudspeakers" : (k == 14 ? "Motion: small and fast around the head" : (k == 15 ? "Motion: the source comes closer, passes and goes away" : "Motion: the source walks a square around the listener"))))))))))))))); );
-function s5gname(g) ( g == 0 ? "Rooms" : (g == 1 ? "Scenarios" : (g == 2 ? "Delay" : "Motion")); );
+  (k == 13 ? "Motion: the source circles the listener – through all five loudspeakers" : (k == 14 ? "Motion: small and fast around the head" : (k == 15 ? "Motion: the source comes closer, passes and goes away" : (k == 16 ? "Motion: the source walks a square around the listener" :
+  (k == 17 ? "The Cinema room with the loudspeakers fixed in the room, a hard center and the LFE – reflections and reverb also on the height loudspeakers" : (k == 18 ? "The Church: the long reverb all around and overhead, half of the front on the center" : (k == 19 ? "The Concert hall with a phantom center – the hall above and around you" : (k == 20 ? "The Living room with the source just under the ceiling – a voice from upstairs" :
+  (k == 21 ? "The delay Canyon echo, the width of its echoes on the height loudspeakers – your room stays" : (k == 22 ? "The delay Dub echoes, bouncing overhead – your room stays" : (k == 23 ? "Motion: from the front over your head to the back and return" : "Motion: the source circles the listener just under the ceiling"))))))))))))))))))))))); );
+function s5gname(g) ( g == 0 ? "Rooms" : (g == 1 ? "Scenarios" : (g == 2 ? "Delay" : (g == 3 ? "Motion" : (g == 4 ? "Dolby Atmos bed – rooms" : "Dolby Atmos bed – delay and motion")))); );
 function s5load(k) local(b, g, W, D, px, py)
 (
   b = S5T + k * 9; g = b[0];
@@ -5878,17 +5897,21 @@ function s5load(k) local(b, g, W, D, px, py)
   g == 1 ? ( isfree ? modeset(0); scnload(b[1]); );
   g == 2 ? dpload(b[1]);
   g == 3 ? mpapply(b[1]);
-  set51(136, slider136 >= 0.5 ? floor(slider136 + 0.5) : 1);   // (a 7.1 or Atmos output stays - only stereo becomes 5.1)
+  g == 4 ? ( isfree ? modeset(0); loadroom(b[1]); );
+  g == 5 ? ( b[1] >= 100 ? mpapply(b[1] - 100) : dpload(b[1]); );
+  g >= 4 ? ( set51(136, s5hfmt()); vopt[38] = slider136; )   // Atmos presets: a format with height loudspeakers
+         : set51(136, slider136 >= 0.5 ? floor(slider136 + 0.5) : 1);   // (a 7.1 or Atmos output stays - only stereo becomes 5.1)
   b[2] >= 0 ? ( set51(145, b[2]); set51(146, 0); );
   b[3] >= 0 ? set51(144, b[3]);
   b[4] >= 0 ? ( set51(141, b[4]); set51(143, b[5]); );
-  b[6] >= 0 ? set51(152, b[6]);
-  b[7] > 0 ? (   // the source behind the listener (1), behind left (2), behind right (3) - inside the room
+  b[6] >= 0 ? ( b[6] == 3 ? set51(164, 1) : ( set51(152, b[6]); set51(164, 0); ); );   // (3 = above)
+  b[7] > 0 && b[7] < 4 ? (   // the source behind the listener (1), behind left (2), behind right (3) - inside the room
     W = slider2; D = slider3;
     px = slider13 + (b[7] == 2 ? -1 : (b[7] == 3 ? 1 : 0)) * min(1.5, 0.6 * min(slider13, W - slider13));
     py = slider14 + min(1.8, 0.7 * (D - slider14));
     setp(10, min(W - 0.2, max(0.2, px))); setp(11, min(D - 0.2, max(0.2, py)));
   );
+  b[7] == 4 ? setp(12, max(0.3, slider4 * slider31 - 0.4));   // overhead: the source just under the ceiling (meters)
   s5last = k;
 );
 
@@ -8952,8 +8975,8 @@ rmfp ? (
 k = 0; loop(NS5, s5X[k] = NOPOS; k += 1; );
 rm51 ? (
   k = 0; loop(NS5,
-    s5b = S5T + k * 9; rcr = s5b[0] >= 2; s5b[8] = k == 0 || s5b[0] != (S5T + (k - 1) * 9)[0];   // [8]: a heading above it
-    s5b[8] ? ( rcr ? ( rmyr += RMHH + (s5b[0] == 3) * 4; ) : ( rmyl += RMHH + (s5b[0] == 1) * 4; ); );
+    s5b = S5T + k * 9; rcr = s5b[0] == 2 || s5b[0] == 3 || s5b[0] == 5; s5b[8] = k == 0 || s5b[0] != (S5T + (k - 1) * 9)[0];   // [8]: a heading above it
+    s5b[8] ? ( rcr ? ( rmyr += RMHH + (s5b[0] == 3 || s5b[0] == 5) * 4; ) : ( rmyl += RMHH + (s5b[0] == 1 || s5b[0] == 4) * 4; ); );
     s5X[k] = roommx + 4 + rcr * (RMCW + 4); s5Y[k] = rcr ? rmyr : rmyl;
     rcr ? ( rmyr += roomih; ) : ( rmyl += roomih; );
     k += 1; );
@@ -8962,7 +8985,7 @@ rmnone = urnv == 0 && rmfirst < 0 && !rmsc && !rmfp && !rm51 && scl0 < 0 && scl1
 rmX[NPRE] = NOPOS; rmY[NPRE] = max(rmyl, rmyr) + 7;   // row below both columns (the "Keep when loading" chips sit in it; Free field is its own tab, no longer a row here)
 roommh = rmY[NPRE] + roomih + 4 - roommy;
 rkx = roommx + 12; rky = rmY[NPRE] + 1; rkc1 = rkx + 74; rkc2 = rkc1 + 84;          // "Keep when loading" chips
-rpgx = rsvx - 6 - 240;                                                // pages 1 | 2 | 3 | 4 (not while searching: the search shows the room pages together)
+rpgx = rsvx - 6 - 266;                                                // pages 1 | 2 | 3 | 4 (not while searching: the search shows the room pages together)
 NOPOS = -99999;                                                          // position of a control that is not shown
 mnvl = szoom ? 4 - gox / gs : 4; mnvr = WT - 4;                            // visible part of the page (current scale)
 mnvt = szoom ? (68 * gsN - goy) / gs : scy + 4; mnvb = szoom ? HT - 4 : scy + HT - 4;
@@ -9214,7 +9237,7 @@ helpon ? (
     );
     click ? ( menuxhit(roommx, roommy, roommw, 1) ? ( rmenu = 0; ) : (
       // room page tabs (208 px wide at rpgx): 0 = first, 1 = second, 2 = scenes, 3 = free field
-      rqlen <= 0 && inbox(rpgx, rmhy + 1, 240, 16) ? ( rmpg = mx < rpgx + 100 ? (mx < rpgx + 50 ? 0 : 1) : (mx < rpgx + 156 ? 2 : (mx < rpgx + 210 ? 3 : 4)); ) : (
+      rqlen <= 0 && inbox(rpgx, rmhy + 1, 266, 16) ? ( rmpg = mx < rpgx + 100 ? (mx < rpgx + 50 ? 0 : 1) : (mx < rpgx + 156 ? 2 : (mx < rpgx + 210 ? 3 : 4)); ) : (
       !rmsc && !rmfp && !rm51 && inbox(rkc1, rky, 80, 14) ? ( vopt[16] = vopt[16] >= 0.5 ? 0 : 1; ) : (
       !rmsc && !rmfp && !rm51 && inbox(rkc2, rky, 50, 14) ? ( vopt[17] = vopt[17] >= 0.5 ? 0 : 1; ) : (
       !inbox(rsqx, rmhy, rsqw, 18) ? (                  // the search field: type to search
@@ -13437,9 +13460,9 @@ rmenu ? (
   rqlen > 0 ? ( col(cMUTED, 1); gfx_setfont(7); txt("Esc = clear  ·  Enter = load the first", rsqx + rsqw + 8, rmhy + 9, 0); );
   chip(rsvx, rmhy + 1, rsvw, 16, "+ Save this room", 0, cRMTT);
   rqlen <= 0 ? (
-    chip(rpgx, rmhy + 1, 48, 16, "Page 1", rmpg == 0, cRMTT); chip(rpgx + 50, rmhy + 1, 48, 16, "Page 2", rmpg == 1, cRMTT); chip(rpgx + 100, rmhy + 1, 54, 16, "Scenario", rmpg == 2, cRMTT); chip(rpgx + 156, rmhy + 1, 52, 16, "Outdoor", rmpg == 3, cFFTT); chip(rpgx + 210, rmhy + 1, 30, 16, "5.1", rmpg == 4, cIOTT);
+    chip(rpgx, rmhy + 1, 48, 16, "Page 1", rmpg == 0, cRMTT); chip(rpgx + 50, rmhy + 1, 48, 16, "Page 2", rmpg == 1, cRMTT); chip(rpgx + 100, rmhy + 1, 54, 16, "Scenario", rmpg == 2, cRMTT); chip(rpgx + 156, rmhy + 1, 52, 16, "Outdoor", rmpg == 3, cFFTT); chip(rpgx + 210, rmhy + 1, 56, 16, "Surround", rmpg == 4, cIOTT);
     inbox(rpgx, rmhy + 1, 240, 16) ? ( tipon = 1; tipforce = 0; tipx = rpgx + 52; tipy = rmhy + 30;
-      tipstr = mx >= rpgx + 210 ? "5.1: surround presets – rooms, scenarios, delays and motion set up for six loudspeakers (they switch the output to 5.1)" : mx >= rpgx + 156 ? "Outdoor: free-field presets – a street, an alley, a soccer field, a canyon … (area, ground and the two reflectors; switches the free field on)" : mx < rpgx + 50 ? "Page 1: household, work & school, vehicles, studio & media, venues, industrial & large" : (mx < rpgx + 100 ? "Page 2: homes, offices & schools, trains, cars & trucks, basements & huts, churches & caves, effect rooms" : "Scenario presets: film situations in one click – source, room, barrier and delay (behind a wall, outside a door, in the woods, …)"); );
+      tipstr = mx >= rpgx + 210 ? "Surround: presets for 5.1, 7.1 and Dolby Atmos beds – rooms, scenarios, delays and motion (they switch the output to surround)" : mx >= rpgx + 156 ? "Outdoor: free-field presets – a street, an alley, a soccer field, a canyon … (area, ground and the two reflectors; switches the free field on)" : mx < rpgx + 50 ? "Page 1: household, work & school, vehicles, studio & media, venues, industrial & large" : (mx < rpgx + 100 ? "Page 2: homes, offices & schools, trains, cars & trucks, basements & huts, churches & caves, effect rooms" : "Scenario presets: film situations in one click – source, room, barrier and delay (behind a wall, outside a door, in the woods, …)"); );
   );
   inbox(rsvx, rmhy + 1, rsvw, 16) ? ( tipon = 1; tipforce = 0; tipx = rsvx + rsvw / 2; tipy = rmhy + 30;
     tipstr = "Save the current room (size, materials, positions, barrier, reverb) under a name in My rooms – stored with the project; for all projects: REAPER's FX window + → Save preset / Save as default"; );
@@ -13523,7 +13546,7 @@ rmenu ? (
     );
     k += 1;
   );
-  rm51 ? ( col(cMUTED, 1); gfx_setfont(7); txt("A surround preset switches the output to 5.1 – Delay and Motion presets keep your room; undo (Ctrl/Cmd + Z) brings the old settings back", rkx, rky + 7, 0); ) :
+  rm51 ? ( col(cMUTED, 1); gfx_setfont(7); txt("Surround presets switch the output to surround, Atmos presets to a format with height speakers · Ctrl/Cmd + Z = undo", rkx, rky + 7, 0); ) :
   rmfp ? ( col(cMUTED, 1); gfx_setfont(7); txt("A free-field preset sets area, ground and both reflectors – the room comes back when you pick a room", rkx, rky + 7, 0); ) :
   rmsc ? ( col(cMUTED, 1); gfx_setfont(7); txt("A scenario sets room, source, listener, barrier and delay – undo (Ctrl/Cmd + Z) brings the old settings back", rkx, rky + 7, 0); ) : (
   col(cMUTED, 1); gfx_setfont(7); txt("Keep when loading", rkx, rky + 7, 0);

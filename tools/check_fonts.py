@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Every character the plug-in can draw must be in its built-in font.
 
-The VST3/AU/CLAP draws all text with the embedded Arimo fonts (resources/fonts) and never asks the system for a
-font. This check reads every string literal of the JSFX and fails if one holds a character that neither Arimo
-Regular nor Arimo Bold contains (the check mark U+2713 is drawn by the plug-in itself, src/JuceGfx.cpp).
+The VST3/AU/CLAP draws all text with the embedded Mulish fonts (resources/fonts) and never asks the system for a
+font. This check reads every string literal of the JSFX and fails if one holds a character that neither Mulish
+Regular nor Mulish SemiBold contains (the check mark U+2713 is drawn by the plug-in itself, src/JuceGfx.cpp).
 
     python3 tools/check_fonts.py jsfx/Ahh.jsfx        (needs: pip install fonttools)
 """

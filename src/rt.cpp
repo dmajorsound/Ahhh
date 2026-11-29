@@ -1,3 +1,4 @@
+// The runtime's library functions: see rt.h. Each one behaves as the function of the same name in REAPER's JSFX.
 #include "rt.h"
 #include <chrono>
 #include <cmath>
@@ -29,6 +30,7 @@ RS_NOINLINE double rt_atan2(double a, double b) { return ::atan2(a, b); }
 
 static bool g_fftInit = false;
 
+// (calloc: zero pages the system backs with RAM only when they are written)
 Mem::Mem() { p = (double*)std::calloc((size_t)MEMSIZE, sizeof(double)); }
 Mem::~Mem() { std::free(p); }
 
@@ -120,6 +122,7 @@ double Runtime::bqrun(double x, double cbv, double stv, double nv) {
     return x;
 }
 
+// memset(dest, value, length): clipped to the memory, never an error
 double Runtime::memset(double dest, double v, double lenv) {
     int offs = (int)(dest + 0.0001), len = (int)(lenv + 0.0001);
     if (offs < 0) { len += offs; offs = 0; }
@@ -129,6 +132,7 @@ double Runtime::memset(double dest, double v, double lenv) {
     std::fill(mem.begin() + offs, mem.begin() + offs + len, v);
     return dest;
 }
+// memcpy(dest, src, length): the ranges may overlap
 double Runtime::memcpy(double dest, double src, double lenv) {
     int d = (int)(dest + 0.0001), s = (int)(src + 0.0001), len = (int)(lenv + 0.0001);
     if (s < 0) { len += s; d -= s; s = 0; }
@@ -140,11 +144,14 @@ double Runtime::memcpy(double dest, double src, double lenv) {
     std::memmove(&mem[d], &mem[s], sizeof(double) * (size_t)len);
     return dest;
 }
+// the FFT size as a power of two (16 ... 32768 points; fewer than the minimum: no transform)
 static int fftBits(double lenv, int minbits) {
     int l = (int)(lenv + 0.0001), bitl = 0;
     while (l > 1 && bitl < 15) { bitl++; l >>= 1; }
     return bitl < minbits ? -1 : bitl;
 }
+// fft / ifft / fft_permute / fft_ipermute on complex pairs in the script's memory (WDL's FFT, as REAPER uses it).
+// dir: 0 forward, 1 inverse, 4 / 5 reorder the bins to and from ascending frequency
 static double doFFT(Runtime& r, double start, double lenv, int dir) {
     const int offs = (int)(start + 0.0001);
     const int bitl = fftBits(lenv, (dir & 4) ? 3 : 4);
@@ -172,6 +179,7 @@ double Runtime::fft_permute(double s, double l) { return doFFT(*this, s, l, 4); 
 double Runtime::fft_ipermute(double s, double l) { return doFFT(*this, s, l, 5); }
 
 // ---------------- strings (eel_strings.h semantics, ids: 0..1023 user, 10000 literals, 90000 named, 190000 unnamed) ----------------
+// the string with this number (null: no such string, or a literal asked for writing)
 Runtime::Str* Runtime::str(double id, bool forWrite) {
     const int idx = (int)(id + 0.5);
     auto it = strs.find(idx);
@@ -206,6 +214,7 @@ double Runtime::str_setlen(double s, double lenv) {
     w->s.resize((size_t)l, ' ');
     return s;
 }
+// str_getchar(str, index): the byte at index (a negative index counts from the end), 0 outside
 double Runtime::str_getchar(std::initializer_list<double> a) {
     const double* p = a.begin();
     const std::string& s = cstr(p[0]);
@@ -215,6 +224,8 @@ double Runtime::str_getchar(std::initializer_list<double> a) {
     if (l >= 0 && l < wl) return (double)(unsigned char)s[(size_t)l];
     return 0.0;
 }
+// sprintf's formatting: %d %x %f %g %e %c %s (the string with that number) with flags, width and precision; every
+// argument is a script number
 std::string Runtime::format(const std::string& fmt, const double* args, int nargs) {
     std::string out; int ap = 0; size_t i = 0;
     while (i < fmt.size()) {
@@ -253,6 +264,8 @@ double Runtime::sprintf(std::initializer_list<double> a) {
 }
 
 // ---------------- @serialize ----------------
+// The state "file" (handle 0): in write mode file_var appends a value, in read mode it takes the next one (0 and a
+// return of 0 at the end - an older state simply has fewer values). file_avail tells the script which mode it is in.
 double Runtime::file_avail(double h) {
     if ((int)std::lround(h) != 0) return 0.0;
     return serMode == 1 ? -1.0 : 0.0;
@@ -266,6 +279,7 @@ double Runtime::file_var(double h, double& v) {
     }
     return 0.0;
 }
+// file_mem(handle, address, length): a block of memory, value by value
 double Runtime::file_mem(double h, double offv, double lenv) {
     const int off = (int)std::lround(offv), len = (int)std::lround(lenv);
     if ((int)std::lround(h) != 0 || off < 0 || len <= 0) return 0.0;
@@ -279,6 +293,8 @@ double Runtime::file_mem(double h, double offv, double lenv) {
 }
 
 // ---------------- sliders ----------------
+// slider_automate(slider[, done]): the script moved a slider - the host records it. Without the second argument a
+// single change; with it the start (0) or the end (1) of a drag, so the host can bracket the gesture.
 double Runtime::slider_automate_idx(std::initializer_list<double> a) {
     const double* p = a.begin();
     const int idx = (int)p[0];
@@ -301,6 +317,7 @@ double Runtime::sliderchange_mask(double m) {
     for (int i = 0; i < 64; i++) if (b & (1ull << i)) host->sliderChanged(i + 1);
     return 0.0;
 }
+// seconds, steadily counting (the script uses it for animations and timeouts)
 double Runtime::time_precise() {
     if (fakeTime >= 0.0) return fakeTime;   // tests: a clock they set themselves (reproducible frames)
     using namespace std::chrono;

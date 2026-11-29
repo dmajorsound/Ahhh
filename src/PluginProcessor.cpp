@@ -1,6 +1,8 @@
+// The plug-in as the host sees it: see PluginProcessor.h for the overview.
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
+// the text a host shows for a list parameter: the entry of the slider's list that belongs to the value
 static juce::String enumLabel(const rs::SliderInfo& s, double v) {
     juce::StringArray items;
     items.addTokens(juce::String::fromUTF8(s.enums), "|", "");
@@ -9,10 +11,12 @@ static juce::String enumLabel(const rs::SliderInfo& s, double v) {
     return juce::isPositiveAndBelow(i, items.size()) ? items[i] : juce::String(v);
 }
 
+// One float parameter per script slider, with the slider's range, step, default and label. The parameter ID is
+// "s<slider number>": it stays the same when sliders are added, so automation in old projects keeps its target.
 RoomServiceProcessor::RoomServiceProcessor()
     : AudioProcessor(BusesProperties().withInput("Input", juce::AudioChannelSet::create5point1(), true)
                                       .withOutput("Output", juce::AudioChannelSet::create5point1(), true)) {
-    paramBySlider.assign(257, nullptr);
+    paramBySlider.assign(257, nullptr);          // (slider numbers run from 1 to 256)
     lastPushed.reset(new std::atomic<float>[257]);
     for (int i = 0; i < 257; i++) lastPushed[i] = 0.0f;
     touching.assign(257, 0);
@@ -36,7 +40,7 @@ RoomServiceProcessor::RoomServiceProcessor()
     }
     engine.onAutomate = [this](int idx, int mode) { scriptAutomate(idx, mode); };
     engine.onChanged = [this](int idx) { scriptChanged(idx); };
-    startTimerHz(30);
+    startTimerHz(30);                            // delivers the script's parameter edits to the host, see timerCallback
 }
 
 RoomServiceProcessor::~RoomServiceProcessor() { stopTimer(); }
@@ -60,12 +64,15 @@ void RoomServiceProcessor::applyHeldState() {
     heldSer.clear(); heldAny = false;
 }
 
+// The host opens the window before it has processed audio (or even before prepareToPlay): the script must have run
+// @init and read a waiting state before @gfx draws it.
 void RoomServiceProcessor::initForEditor() {
     const juce::ScopedLock l(engineLock);
     engine.ensureInit();
     applyHeldState();
 }
 
+// the host announces sample rate and block size, before playback and whenever they change
 void RoomServiceProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     int lat = 0;
     {
@@ -111,6 +118,8 @@ void RoomServiceProcessor::scriptAutomate(int idx, int mode) {
     pendingAny = true;
 }
 
+// Message thread: hands one script edit to the host - with the gesture brackets hosts need to record automation
+// (touch / latch): begin on the first move of a drag, end when the script reports the release.
 void RoomServiceProcessor::notifyAutomate(int idx, int mode) {
     auto* p = paramBySlider[(size_t)idx];
     const float v = (float)engine.getSlider(idx);
@@ -131,6 +140,7 @@ void RoomServiceProcessor::scriptChanged(int idx) {
     pendingAny = true;
 }
 
+// Message thread: the host's display follows a value the script set (a preset, a snapshot, undo) - no gesture
 void RoomServiceProcessor::notifyChanged(int idx) {
     for (int i = 0; i < rs::kNumSliders; i++) {
         const int n = rs::kSliders[i].idx;
@@ -144,6 +154,8 @@ void RoomServiceProcessor::notifyChanged(int idx) {
     }
 }
 
+// 30 times a second on the message thread: what the script raised on the audio thread since the last call.
+// Flags per slider (pending[]): 1 value, 2 touch begins, 4 touch ends, 8 display only.
 void RoomServiceProcessor::timerCallback() {
     if (!pendingAny.exchange(false)) return;
     for (int i = 0; i < rs::kNumSliders; i++) {
@@ -157,6 +169,7 @@ void RoomServiceProcessor::timerCallback() {
     }
 }
 
+// One audio block: parameters in, transport in, audio through the engine, latency out.
 template <class Real>
 void RoomServiceProcessor::process(juce::AudioBuffer<Real>& buffer) {
     // no ScopedNoDenormals: the script handles denormals itself (assignments flush them, as in EEL2), and FTZ/DAZ
@@ -181,7 +194,7 @@ void RoomServiceProcessor::process(juce::AudioBuffer<Real>& buffer) {
     const int ni = juce::jmin(6, juce::jmax(2, nIn)), no = juce::jmin(6, nOut);
     for (int c = 0; c < ni; c++) ins[c] = buffer.getReadPointer(c < nIn ? c : 0);
     for (int c = 0; c < no; c++) outs[c] = buffer.getWritePointer(c);
-    engine.inputChannels = nIn;
+    engine.inputChannels = nIn;                  // (for the input meters: 1 mono, 2 stereo, 6 5.1)
     engine.processT<Real>(ins, outs, ni, no, n, ti);
     const int lat = engine.latency();
     if (lat != lastLatency) { lastLatency = lat; setLatencySamples(lat); }
@@ -209,6 +222,8 @@ void RoomServiceProcessor::getStateInformation(juce::MemoryBlock& dest) {
     for (float f : ser) os.writeFloat(f);
 }
 
+// The host hands a state back: a project being loaded, or a preset / an undo step into a running instance. Layout as
+// written above. Unknown slider numbers (a state from a newer version) are ignored, missing ones keep their value.
 void RoomServiceProcessor::setStateInformation(const void* data, int size) {
     juce::MemoryInputStream is(data, (size_t)size, false);
     if (is.readInt() != 0x31565352) return;
@@ -232,6 +247,7 @@ void RoomServiceProcessor::setStateInformation(const void* data, int size) {
             else { heldSer = ser; heldAny = true; }   // sample rate not known yet: read in prepareToPlay
         }
     }
+    // the host's own parameter values follow (it shows and automates them)
     for (auto& [n, v] : sl) {
         if (n < 1 || n > 256 || !paramBySlider[(size_t)n]) continue;
         auto* p = paramBySlider[(size_t)n];
@@ -240,6 +256,8 @@ void RoomServiceProcessor::setStateInformation(const void* data, int size) {
     }
 }
 
+// (opening the window counts as "has run": a state that arrives afterwards is a preset, the view stays)
 juce::AudioProcessorEditor* RoomServiceProcessor::createEditor() { hasRun = true; return new RoomServiceEditor(*this); }
 
+// JUCE's entry point: every plug-in format creates its instances through this
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new RoomServiceProcessor(); }

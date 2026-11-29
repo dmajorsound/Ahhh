@@ -1,3 +1,6 @@
+// The runtime: everything the generated code (gen/) needs around it - the arithmetic rules of the script language
+// (EEL2), the script's memory and strings, and its library functions (memset, fft, file_var, gfx_* ...).
+// The generated class Gen derives from Runtime; Engine (engine.h) runs it.
 // roomservice native port - EEL2 runtime semantics in C++
 // Mirrors the REAPER / ysfx x64 EEL2 JIT:
 //  * all values double; memory is 8M doubles, index = trunc(x + 0.00001), out of range -> one shared dummy slot
@@ -17,7 +20,7 @@
 
 namespace rs {
 
-constexpr int64_t MEMSIZE = 8388608;
+constexpr int64_t MEMSIZE = 8388608;                 // the script's memory: 8 M numbers (as in REAPER)
 constexpr double RT_INF = std::numeric_limits<double>::infinity();
 constexpr double RT_NAN = std::numeric_limits<double>::quiet_NaN();
 
@@ -25,9 +28,12 @@ constexpr double RT_NAN = std::numeric_limits<double>::quiet_NaN();
 double rt_sin(double); double rt_cos(double); double rt_tan(double); double rt_exp(double);
 double rt_log(double); double rt_log10(double); double rt_pow(double, double); double rt_atan2(double, double);
 
+// truth and comparison as the script language defines them (see the head of this file)
 inline bool B(double x) { return std::fabs(x) >= 0.00001; }
 inline bool EQ(double a, double b) { return std::fabs(a - b) < 0.00001; }
 inline bool NE(double a, double b) { return std::fabs(a - b) >= 0.00001; }
+// "denormal flush": what an assignment stores - 0 instead of a tiny value, an infinity or a NaN (decided from the
+// exponent bits, exactly as the original's machine code does)
 inline double dnf(double v) {
     uint64_t u; std::memcpy(&u, &v, 8);
     const uint32_t hw = (uint32_t)(u >> 32);
@@ -47,8 +53,8 @@ inline double rt_ceil(double x) {
     if (t == x) return x;
     return t < x ? t + 1.0 : (t == 0.0 ? -0.0 : t);   // ceil(-0.3) = -0.0
 }
-inline double& ASG(double& d, double v) { d = dnf(v); return d; }
-inline double& CASG(double& d, double v) { d = v; return d; }
+inline double& ASG(double& d, double v) { d = dnf(v); return d; }   // the script's "=" for a computed value
+inline double& CASG(double& d, double v) { d = v; return d; }      // "=" for a plain copy or a constant: stored as it is
 inline int64_t rt_i64(double x) {   // cvttsd2si semantics
     if (!(x > -9223372036854775808.0 && x < 9223372036854775808.0)) return INT64_MIN;
     return (int64_t)x;
@@ -57,6 +63,7 @@ inline int32_t rt_i32(double x) {
     if (!(x > -2147483649.0 && x < 2147483648.0)) return INT32_MIN;
     return (int32_t)x;
 }
+// the integer operators: the script's numbers are doubles, these work on their whole parts
 inline double rt_mod(double a, double b) {
     const uint64_t ib = (uint64_t)rt_i64(std::fabs(b)), ia = (uint64_t)rt_i64(std::fabs(a));
     return ib ? (double)(ia % ib) : 0.0;
@@ -126,11 +133,12 @@ struct Runtime {
     virtual ~Runtime() = default;
 
     Mem mem;
-    double fakeTime = -1.0;
+    double fakeTime = -1.0;     // tests: the value time_precise() returns (< 0: the real clock)
     double memLimit = 0.0;      // MEMSIZE, or 0 when the memory could not be reserved (every access then hits memfail)
     double memfail = 0.0;
-    double sl[257] = {};
-    double spl[64] = {};
+    double sl[257] = {};        // slider1 ... slider256 (index = slider number)
+    double spl[64] = {};        // spl0 ... spl63: the audio channels of the current sample
+    // the script language's built-in variables (sample rate, transport, drawing state, mouse)
     double v_srate = 48000, v_samplesblock = 0, v_play_state = 0, v_play_position = 0, v_beat_position = 0,
            v_tempo = 120, v_ts_num = 4, v_ts_denom = 4, v_num_ch = 2, v_ext_noinit = 0, v_ext_nodenorm = 0,
            v_pdc_delay = 0, v_pdc_bot_ch = 0, v_pdc_top_ch = 0, v_pdc_midi = 0,
@@ -141,6 +149,7 @@ struct Runtime {
     GfxBackend* gfx = nullptr;
     HostCallbacks* host = nullptr;
 
+    // memory access buf[i] and slider(n): an index outside the range lands in one harmless spare slot
     inline double& M(double a) {
         const double x = a + 0.00001;
         if (!(x > -1.0 && x < memLimit)) return memfail;
@@ -161,7 +170,7 @@ struct Runtime {
     virtual void S_gfx() = 0;
     virtual void initStrings() = 0;
 
-    // memory
+    // memory (block functions on the script's memory; addresses and lengths are script numbers)
     double memset(double dest, double v, double len);
     double memcpy(double dest, double src, double len);
     double fft(double start, double len);
@@ -177,7 +186,8 @@ struct Runtime {
     double fft_permute(double start, double len);
     double fft_ipermute(double start, double len);
 
-    // strings
+    // strings: the script names them by number - 0 ... 1023 its own slots, higher numbers literals and named strings
+    // (#name); literals are read-only
     struct Str { std::string s; bool ro = false; };
     std::unordered_map<int, Str> strs;
     void setLiteral(int id, const char* s) { strs[id] = Str{s, true}; }
@@ -201,14 +211,14 @@ struct Runtime {
     double file_var(double h, double& v);
     double file_mem(double h, double off, double len);
 
-    // sliders / host
+    // sliders / host: the script reports that it changed a slider (by number, or several at once as a bit mask)
     double slider_automate_idx(std::initializer_list<double> a);
     double slider_automate_mask(std::initializer_list<double> a);
     double sliderchange_idx(double i);
     double sliderchange_mask(double m);
     double time_precise();
 
-    // gfx
+    // gfx: the script's drawing calls with their optional arguments unpacked, passed on to the backend
     double gfx_rect(std::initializer_list<double> a);
     double gfx_line(std::initializer_list<double> a);
     double gfx_circle(std::initializer_list<double> a);

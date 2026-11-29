@@ -1,7 +1,7 @@
 desc: Ahh
 //tags: reverb room acoustics image-source filter education surround
 //author: Bernd Dormayer
-//version: 1.3.5
+//version: 1.4.0
 //
 // Physical room reverb:
 //   Direct sound  : delay r/c, level 1/r, air absorption, stereo by facing direction (level + delay)
@@ -185,7 +185,7 @@ options:want_all_kb
 
 @init
 // THE VERSION, once: the footer text (the desc line and //version above must say the same)
-strcpy(#verstr, "V 1.3.5 - developed with AI assistance");
+strcpy(#verstr, "V 1.4.0 - developed with AI assistance");
 ext_noinit = 1;                            // do not re-run @init at every playback start
 gfx_ext_retina = 1;
 C_SND = 343;
@@ -326,6 +326,7 @@ function qlclear() ( memset(qlIn, 0, 2048); memset(qlOut, 0, 2048); memset(qlMg,
 function dqclear() ( dqF = dqS = dqPk = 0; dqAct = 0; dqHold = 0; dqAg = dqGg = 1; dqDip = dqCool = 0; dqRs = 977; );
 qlsetup(); qlclear(); dqclear(); qlOnL = 0; lastqlBW = -1;
 GONN = 512; gonB = alloc(2 * GONN); memset(gonB, 0, 2 * GONN); gonP = gonC = 0; gonPk = 0.001;   // goniometer: every 4th output sample, L / R
+LAPN = 4096; lapA = alloc(32 * LAPN); lapL = alloc(32); lapR = alloc(32); lapK = alloc(16); lapC = alloc(16); memset(lapA, 0, 32 * LAPN); lapi = 0;   // in-loop allpasses (see lapset)
 EDN = 1024; edB0 = alloc(4 * EDN); edB1 = edB0 + EDN; edB2 = edB1 + EDN; edB3 = edB2 + EDN; memset(edB0, 0, 4 * EDN); edi = 0;   // early scattering allpasses
 // ---- RoomservicePro: the 5.1 renderer - direct sound and early reflections per loudspeaker (see vbap5 in settap, and @sample) ----
 // per tap: five loudspeaker gains (L R C Ls Rs; the LFE is not panned) - target qG5x, current qG5c, old set qG5o (scene crossfade);
@@ -611,6 +612,36 @@ function rdh(b, n, rp) local(i0, im, i1, i2, t, xm, x0, x1, x2)
 // 96 kHz: a dropout). A line has up to two readers: the current length and, during a crossfade, the old length. Cursor scC
 // runs ahead of the newer reader up to scE (= first sample written after the change); cursor scD runs ahead of the older
 // reader up to scN (where the newer reader started) - so no sample is scaled twice.
+// A line that suddenly reads further back (its length jumped up) would play again what it has played already - the same
+// sound twice, the tail gets louder with every such step. What lies between the old and the new read point is silenced:
+// bp the line's buffer, cap its size, wr the write index, a0 / a1 the old and the new length in samples (a1 > a0).
+function lnstale(bp, cap, wr, a0, a1) local(q, n)
+(
+  n = min(cap - 2, floor(a1 - a0)); q = wr - floor(a1) - 1; q < 0 ? q += cap;
+  n > 0 ? ( q + n <= cap ? memset(bp + q, 0, n) : ( memset(bp + q, 0, cap - q); memset(bp, 0, n - (cap - q)); ); );
+);
+// IN-LOOP ALLPASSES: two short allpasses in every line of the front and of the rear network (fixed lengths 2.4 ... 9.6 ms,
+// all different). Every pass through a line multiplies the echoes: the tail gets dense quickly even with long lines, and
+// the loop gets longer (more resonances per Hz = less ringing). They are lossless - the decay design counts their length in.
+// lapL: lengths in samples - [0..7] front A, [8..15] front B, [16..23] rear A, [24..31] rear B
+function lapset() local(k)
+(
+  lapR[0] = 0.235; lapR[1] = 0.405; lapR[2] = 0.482; lapR[3] = 0.416; lapR[4] = 0.261; lapR[5] = 0.426; lapR[6] = 0.252; lapR[7] = 0.248;
+  lapR[8] = 0.161; lapR[9] = 0.127; lapR[10] = 0.196; lapR[11] = 0.288; lapR[12] = 0.135; lapR[13] = 0.298; lapR[14] = 0.163; lapR[15] = 0.265;
+  lapR[16] = 0.283; lapR[17] = 0.371; lapR[18] = 0.447; lapR[19] = 0.229; lapR[20] = 0.461; lapR[21] = 0.317; lapR[22] = 0.401; lapR[23] = 0.269;
+  lapR[24] = 0.143; lapR[25] = 0.277; lapR[26] = 0.181; lapR[27] = 0.211; lapR[28] = 0.119; lapR[29] = 0.247; lapR[30] = 0.301; lapR[31] = 0.173;
+  k = 0; loop(32, lapL[k] = min(LAPN - 4, max(3, floor(0.020 * lapR[k] * srate) | 1)); k += 1; );
+);
+function lapclear() ( memset(lapA, 0, 32 * LAPN); lapi = 0; );
+// what the allpasses of line j hold is scaled with the line (j: 0 ... 7 front, 12 ... 19 rear) - the burst guard, see below
+function lapscale(j, r) local(bp, q, n, m, o)
+(
+  o = j < 8 ? j : j + 4;                                       // (rear line 12 + k -> allpass 16 + k)
+  m = 0; loop(2,
+    bp = lapA + (o + m * 8) * LAPN; n = lapL[o + m * 8] + 2; q = lapi - n; q < 0 ? q += LAPN;
+    loop(n, bp[q] *= r; q += 1; q >= LAPN ? q = 0; );
+    m += 1; );
+);
 function scbase(j) ( j < 8 ? fdnbase + j * LINEMAX : (j < 12 ? fdn2base + (j - 8) * LINEMAX : fdnBbase + (j - 12) * LINEMAXB); );
 function sclen(j) ( j < 12 ? LINEMAX : LINEMAXB; );   // (the rear lines may be shorter, see srlayout)
 // Multiplies samples [a,b) (wrapping at LINEMAX) of FDN delay line j by its pending scale ratio scRat[j].
@@ -623,6 +654,7 @@ function scfinish(j) ( scrng(j, scC[j], scE[j]); scC[j] = scE[j]; scrng(j, scD[j
 // Starts a lazy gain rescale of FDN line j by sratio, computing the sample ranges the new and old readers will touch.
 function scstart(j, sratio, dnew, dold) local(sa, sb)
 (
+  j < 8 || j >= 12 ? lapscale(j, sratio);                    // (the line's allpasses hold sound of the same level)
   scfinish(j);                                                 // a job still running: finish it first
   sa = max(fwn - sclen(j) + 1, fwn - ceil(dnew + 2 * moddep) - 8); sb = max(fwn - sclen(j) + 1, fwn - ceil(dold + 2 * moddep) - 8);
   scRat[j] = sratio; scE[j] = fwn; scC[j] = max(sa, sb); scD[j] = min(sa, sb); scN[j] = scC[j];
@@ -914,8 +946,9 @@ loop(5, j = -2; loop(5, m = -2; loop(5,
   abs(i) + abs(j) + abs(m) == 2 ? ( tIX[k] = i; tIY[k] = j; tIZ[k] = m; k += 1; );
   m += 1; ); j += 1; ); i += 1; );
 // FDN line length ratios of the main network (8 lines, 1 … 2): mutually 'irrational' spacing so the lines share few common modes
-fac[0] = 1.000; fac[1] = 1.137; fac[2] = 1.271; fac[3] = 1.418;
-fac[4] = 1.559; fac[5] = 1.703; fac[6] = 1.861; fac[7] = 1.997;
+// (uneven steps: with nearly equal steps the echoes of the lines lined up to a pattern, heard as a fine flutter in the tail)
+fac[0] = 1.000; fac[1] = 1.113; fac[2] = 1.297; fac[3] = 1.409;
+fac[4] = 1.627; fac[5] = 1.741; fac[6] = 1.913; fac[7] = 2.089;
 // (modph / modrt: the former sine LFOs of the FDN lines - the delay modulation is the random walk (modstep); no longer computed, the slots stay reserved so the memory layout does not move)
 modph = apLen + 16; modrt = modph + 8;
 fac2[0] = 1.083; fac2[1] = 1.297; fac2[2] = 1.533; fac2[3] = 1.811;           // other ratios than net 1: no shared modes
@@ -1328,7 +1361,10 @@ function mdcalc() local(qWx, qDy, qHz, y0, mVol, mTb, fc, nx, ny, nz, mx, my, mz
     );
     n = min(96, n);
     n >= 2 ? (
-      mdBw = 2.2 / mTb;                                       // modal bandwidth: delta / pi, delta = 6.91 / T
+      // modal bandwidth. A mode alone would have 2.2 / T (delta / pi, delta = 6.91 / T). But the resonators are fed by the
+      // tail, which already decays with T: one decay after the other rings on clearly longer than T (measured: + 40 to
+      // 60 % in the bass). With twice the bandwidth - the resonators decay in T / 2 - the two together come out at T again.
+      mdBw = 4.4 / mTb;
       fmin = mdT[0]; fA = 0.85 * fmin;
       fc > 1.3 * fA ? (
         k = 0;
@@ -2666,12 +2702,39 @@ local(hfW, hfE, hfN, hfS, hfFl, fcturn, k, ddx, ddy, g0, gh, lsum, gm, ghm, gkey
   );
 
   // FDN geometry (only when the room size changes)
-  abs(mfp - last_mfp) > 0.0001 ? (
-    // 8 delay lines: base length = 1.2 mean free paths (20 - 110 ms) x the spread factors fac[], rounded to an odd sample count; 4 allpass lengths scaled with the room (ds 0.5 ... 2.5)
+  // A LONG DECAY NEEDS LONG LINES: the network has one resonance per Hz for every second of loop length, and a tail rings
+  // (single tones stand out, "metallic") when too few of them share the decay. So the loop grows with the RT60: all
+  // lines together are at least 3.5 % of it x the sum of the spread factors (in quarter-octave steps; each step is a
+  // jump - the lines crossfade, nothing glides).
+  // BUT THE SHORT LINES STAY SHORT: the tail starts with the first sound that comes back from a line. Were all lines
+  // made longer, the reverb would begin late - a hole after the first reflections, heard as a doubled hit. So only
+  // the spread grows: line k is base x fac[k] ^ fxp. The shortest line keeps the room's own length (the tail begins
+  // as early as before), the longest reaches up to 280 ms and brings the resonances.
+  lapL[0] < 1 ? lapset();
+  rtst = floor(4 * log(max(1, 0.035 * rt / min(0.11, max(0.02, 1.2 * mfp / C_SND)))) / log(2) + 0.5);
+  abs(mfp - last_mfp) > 0.0001 || rtst != last_rtst ? (
+    last_rtst = rtst;
+    // 8 delay lines: base length = 1.2 mean free paths (20 - 110 ms) x the spread factors fac[] ^ fxp, rounded to an odd sample count; 4 allpass lengths scaled with the room (ds 0.5 ... 2.5)
     base = min(0.11, max(0.02, 1.2 * mfp / C_SND));
+    // the exponent fxp: the one that makes the lines together 2 ^ (rtst / 4) times as long as with fxp = 1 (found by
+    // halving the interval 1 ... 6), and never lets the longest line pass 280 ms
+    fxp = 1;
+    rtst > 0 ? (
+      fxlo = 1; fxhi = 6;
+      loop(30,
+        fxp = 0.5 * (fxlo + fxhi); lsum = 0; k = 0; loop(8, lsum += fac[k] ^ fxp; k += 1; );
+        lsum > 12.189 * 2 ^ (rtst / 4) ? fxhi = fxp : fxlo = fxp;       // (12.189 = the sum of fac[])
+      );
+      fxp = max(1, min(fxp, log(0.28 / base) / log(fac[7])));
+    );
     k = 0;
-    loop(8, flen[k] = min(LINEMAX - 2, floor(base * fac[k] * srate) | 1); k += 1; );
-    k = 0; loop(8, flenB[k] = min(LINEMAXB - 2, floor(base * facB[k] * srate) | 1); k += 1; );   // (RoomservicePro: the rear lines)
+    loop(8, flen[k] = min(LINEMAX - 2, floor(base * fac[k] ^ fxp * srate) | 1); k += 1; );
+    k = 0; loop(8, flenB[k] = min(LINEMAXB - 2, floor(base * facB[k] ^ fxp * srate) | 1); k += 1; );   // (RoomservicePro: the rear lines)
+    // the in-loop allpasses are for LONG lines (there the echoes come sparsely and the allpasses fill the gaps; their own
+    // delay is a small part of the round). In a short line the tail is dense anyway, and an allpass that makes up a
+    // third of the round lets single frequencies decay visibly slower than others - so there it is nearly off:
+    // lapK, per line: 15 % up to 25 ms, full from 65 ms ([0..7] front, [8..15] rear)
+    k = 0; loop(8, lapK[k] = min(1, max(0.15, (flen[k] / srate - 0.025) / 0.04)); lapK[8 + k] = min(1, max(0.15, (flenB[k] / srate - 0.025) / 0.04)); k += 1; );
     ds = min(2.5, max(0.5, mfp / 3.5));
     apLen[0] = floor(0.0047 * ds * srate); apLen[1] = floor(0.0036 * ds * srate);
     apLen[2] = floor(0.0127 * ds * srate); apLen[3] = floor(0.0093 * ds * srate);
@@ -2702,29 +2765,34 @@ local(hfW, hfE, hfN, hfS, hfFl, fcturn, k, ddx, ddy, g0, gh, lsum, gm, ghm, gkey
   // cache key: the loop gains are redesigned only when one of the decay inputs changes (prime weights keep the sum from colliding)
   gkey = rt * 1000003 + hfr * 1009 + last_mfp + lfrP * 7919 + fqR[2] * 104729 + fqR[3] * 7907 + fqR[4] * 6053 + fqR[5] * 5821 + fqR[7] * 4643;
   gkey != last_gkey ? (
-    lsum = 0; k = 0;
+    lsum = 0; k = 0; gsq = 0; ghsq = 0;
     loop(8,
-      g0 = 10 ^ (-3 * flen[k] / (rt * srate));
-      gh = 10 ^ (-3 * flen[k] / (rt * hfr * srate));
+      fle = flen[k] + lapL[k] + lapL[8 + k];   // what one round takes: the line and its two allpasses
+      g0 = 10 ^ (-3 * fle / (rt * srate));
+      gh = 10 ^ (-3 * fle / (rt * hfr * srate));
       // one-pole damping matched at 4 kHz (not at Nyquist): DC gain g0, gain gh at 4 kHz
       // -> the tail really decays with RT60 x hfr at 4 kHz (Nyquist-matched poles left 4 kHz almost undamped)
       hr = gh / g0; hc = cos(2 * $pi * 4000 / srate);
       hr < 0.99999 ? ( hB = (2 - 2 * hr * hr * hc) / (hr * hr - 1); fb[k] = (-hB - sqrt(hB * hB - 4)) / 2; ) : ( fb[k] = 0; );
       fg[k] = g0;
-      fgL[k] = g0 + (10 ^ (-3 * flen[k] / (min(20, rt * lfrP) * srate)) - g0) / 0.8944;   // bass RT60 at 125 Hz (shelf corner 250 Hz compensated)
-      fqdesign(k, flen[k]);                                                    // per octave (what the lines play)
-      lsum += flen[k]; k += 1;
+      fgL[k] = g0 + (10 ^ (-3 * fle / (min(20, rt * lfrP) * srate)) - g0) / 0.8944;   // bass RT60 at 125 Hz (shelf corner 250 Hz compensated)
+      fqdesign(k, fle);                                                        // per octave (what the lines play)
+      lsum += fle; gsq += g0 * g0; ghsq += gh * gh; k += 1;
     );
-    gm  = 10 ^ (-3 * (lsum / 8) / (rt * srate));
-    ghm = 10 ^ (-3 * (lsum / 8) / (rt * hfr * srate));
+    // THE TAIL'S LEVEL: a sound in the network is heard once per round and keeps g^2 of its energy; after each round the
+    // matrix hands it to all lines alike. So it is heard 1 / (1 - mean(g^2)) times in all - with the mean over the lines'
+    // OWN g^2. (Up to 1.3.5 the g of the mean length stood here: the same for lines of similar length, but 3 - 4 dB
+    // too loud a tail once the lines differ as much as they do now for a long decay.)
+    gm  = sqrt(gsq / 8);
+    ghm = sqrt(ghsq / 8);
     tailn = sqrt((1 - gm * gm) / (gm * gm));     // tail energy normalized to 1 in the low/mid band (highs decay faster on purpose)
     // RoomservicePro: the rear network - the same decay per octave, the highs a little shorter (2 kHz x 0.9, 4 kHz x 0.8,
     // 8 kHz x 0.7 of the front's ratio), normalized to the same energy as the front (its mean length differs)
     pro_on ? (
       qr5 = fqR[5]; qr6 = fqR[6]; qr7 = fqR[7]; fqR[5] *= 0.9; fqR[6] *= 0.8; fqR[7] *= 0.7; fqCt = fqCB; fqGt = fqGB;
-      lsum = 0; k = 0; loop(8, fqdesign(k, flenB[k]); lsum += flenB[k]; k += 1; );
+      lsum = 0; gsq = 0; k = 0; loop(8, fle = flenB[k] + lapL[16 + k] + lapL[24 + k]; fqdesign(k, fle); lsum += fle; gsq += 10 ^ (-6 * fle / (rt * srate)); k += 1; );
       fqCt = fqC; fqGt = fqG; fqR[5] = qr5; fqR[6] = qr6; fqR[7] = qr7;
-      gm = 10 ^ (-3 * (lsum / 8) / (rt * srate)); qTailR = sqrt((1 - gm * gm) / (gm * gm)) / max(0.000001, tailn);
+      gm = sqrt(gsq / 8); qTailR = sqrt((1 - gm * gm) / (gm * gm)) / max(0.000001, tailn);
     );
     last_gkey = gkey;
   );
@@ -5709,6 +5777,7 @@ function srsetup() local(k)
   srini = srate;
   srlayout();
   memset(ibuf, 0, dlL - ibuf); memset(dlL, 0, 2 * DLMAX + 2 * MAXIN); qBclear();
+  lapset(); lapclear();   // the in-loop allpasses: their lengths at this sample rate
   // reverb modulation (Hz -> radians per sample), depth
   moddep = 0.00015 * srate;   // (see @init)
   edL0 = min(EDN - 1, floor(0.0043 * srate)); edL1 = min(EDN - 1, floor(0.0067 * srate)); edL2 = min(EDN - 1, floor(0.0049 * srate)); edL3 = min(EDN - 1, floor(0.0079 * srate)); memset(edB0, 0, 4 * EDN); q5edset(); memset(qED, 0, 10 * EDN);
@@ -5851,6 +5920,7 @@ plst && (!plstl || (time_precise() - lastblk > 0.05 && abs(plpos - plexp) > 0.05
 plexp = plpos + samplesblock / srate; plstl = plst;
 fpanic ? (
   memset(ibuf, 0, dlL - ibuf);                         // all delay lines (input, FDN, allpasses)
+  lapclear();
   qBclear();   // (RoomservicePro: the rear lines)
   memset(lpL, 0, 2 * TS); memset(olpL, 0, 2 * TS);
   memset(fst, 0, 8); memset(fhs, 0, 8); memset(fls, 0, 8); memset(fqS, 0, 96); memset(fst2, 0, 8); memset(fhs2, 0, 8); memset(fls2, 0, 8);
@@ -6193,6 +6263,16 @@ abs(dopD) > 0.0001 ? ( k0 = 0; loop(NT, xDL[k0] += dopD; xDR[k0] += dopD; k0 += 
       k0 = 0; loop(4, xfS[8 + k0] = abs(flen2[k0] - cFL2[k0]) < JTS; !xfS[8 + k0] ? ( oFL2[k0] = cFL2[k0]; cFL2[k0] = flen2[k0]; ); k0 += 1; );
       k0 = 0; loop(8, xfS[k0] = abs(flen[k0] - cFL[k0]) < JTS; !xfS[k0] ? ( oFL[k0] = cFL[k0]; cFL[k0] = flen[k0]; ); k0 += 1; );
       k0 = 0; loop(8, xfSB[k0] = abs(flenB[k0] - cFLB[k0]) < JTS; !xfSB[k0] ? ( oFLB[k0] = cFLB[k0]; cFLB[k0] = flenB[k0]; ); k0 += 1; );   // (RoomservicePro: the rear lines - in Stereo they just follow)
+      // the room is the same and still its lines jump: the decay moved (automation, the Decay knob) and the long lines
+      // follow it. A line that got longer must not play its old sound a second time (lnstale) - with every step of a
+      // slow Decay move the tail would gain level. (A new room is another matter: there the lines read on, see xfG.)
+      abs(mfp - jmfp) <= 0.0001 ? (
+        k0 = 0; loop(8,
+          !xfS[k0] && cFL[k0] > oFL[k0] ? lnstale(fdnbase + k0 * LINEMAX, LINEMAX, fwi, oFL[k0] + 2 * moddep + 8, cFL[k0] + 2 * moddep + 8);
+          pro_on && !xfSB[k0] && cFLB[k0] > oFLB[k0] ? lnstale(fdnBbase + k0 * LINEMAXB, LINEMAXB, fwiB, oFLB[k0] + 2 * moddep + 8, cFLB[k0] + 2 * moddep + 8);
+          k0 += 1; );
+      );
+      jmfp = mfp;
       // The reverb network changes room at once - three things keep that from producing a burst:
       // 1. its input level jumps to the new room's value now (a small room feeds its reverb far hotter than a hall; that
       //    level must not keep feeding lines that already have the hall's long decay)
@@ -6203,6 +6283,7 @@ abs(dopD) > 0.0001 ? ( k0 = 0; loop(NT, xDL[k0] += dopD; xDR[k0] += dopD; k0 += 
       // only when the new room's reverb is clearly quieter (more than 3 dB): between similar rooms - e.g. while a size knob
       // is turned - the lines keep reading on without a gap
       xfG = xfR < 0.7; xfcnt = 0;
+      xfG ? ( k0 = 0; loop(8, lapscale(k0, xfR); pro_on ? lapscale(12 + k0, xfR); k0 += 1; ); );   // (the in-loop allpasses hold the old room at its old level)
       // a room with a longer decay is fed far more gently (vocal booth -> staircase: about 20 dB less input): the lower input
       // level applies at once - fed for even 30 ms at the old, hot level, the nearly lossless new lines would build up a burst
       xLG < cLG || xfG ? ( cLG = xLG; );
@@ -6477,7 +6558,7 @@ rmskip ? ( rmwas = 1; dirL = dirR = erL = erR = 0; lateL = lateR = 0;
 ) : (
 rmwas ? (
   rmwas = 0;
-  memset(fdnbase, 0, 8 * LINEMAX); memset(fdn2base, 0, 4 * LINEMAX); memset(apbase, 0, 4 * APMAX); memset(edB0, 0, 4 * EDN);
+  memset(fdnbase, 0, 8 * LINEMAX); memset(fdn2base, 0, 4 * LINEMAX); memset(apbase, 0, 4 * APMAX); memset(edB0, 0, 4 * EDN); lapclear();
   pro_on ? ( qBclear(); memcpy(fqCcB, fqCB, 240); fqmovB = 0; );
   memset(lpL, 0, 2 * TS); memset(olpL, 0, 2 * TS); memset(fst, 0, 8); memset(fhs, 0, 8); memset(fls, 0, 8); memset(fqS, 0, 96); memcpy(fqCc, fqC, 240); fqmov = 0;
   memset(fst2, 0, 8); memset(fhs2, 0, 8); memset(fls2, 0, 8); memset(stS, 0, 16);
@@ -6626,7 +6707,7 @@ cBNG += (xBNG - cBNG) * sm; bndS += (dv0 - bndS) * xBNA; dv0 += bndS * cBNG;   /
 // directivity of the source: it radiates about Q = 2.2 in the mids (taken out of the reverb level, see barE), nearly round
 // in the bass (Q ~ 1.3: +2.3 dB back below ~250 Hz) and narrower in the highs (-3 dB at 4 kHz, -5 dB at 8 kHz, like a voice)
 dirB += (dv0 - dirB) * dirCB; dirS += (dv0 - dirS) * dirC; dv0 += dirB * dirBG; dv0 = dirS + (dv0 - dirS) * dirShG;
-cDEN += (xDEN - cDEN) * sm; apg = 0.72 * cDEN;
+cDEN += (xDEN - cDEN) * sm; apg = 0.72 * cDEN; lapgD = 0.6875 * cDEN;   // (in-loop allpasses: 0.55 at Density 80 %, x lapK of the line - see the geometry)
 cTH += (xTH - cTH) * sm; sTH += (xSH - sTH) * sm;
 
 ak = 0;
@@ -6652,6 +6733,9 @@ loop(8,
   ov = dlyread(fbp, LINEMAX, fwi, cFL[fk] + mdOf);
   xfG && !xfS[fk] ? ov *= min(1, max(0, (xfcnt - (cFL[fk] + 2 * moddep + 4)) * xfRI));   // new room: nothing to read yet - then a 3 ms fade-in (no step)
   xfade > 0 && !xfS[fk] ? ov = ov * xgN + dlyread(fbp, LINEMAX, fwi, oFL[fk] + mdOf) * xgO * cXR;
+  lapC[fk] += (lapK[fk] - lapC[fk]) * sm; lapg = lapgD * lapC[fk];   // (lapC: lapK on its way - a coefficient that jumps would click)
+  lpp = lapA + fk * LAPN; lpq = lapi - lapL[fk]; lpq < 0 ? lpq += LAPN; dv = lpp[lpq]; ww = ov - lapg * dv; lpp[lapi] = ww; ov = dv + lapg * ww;   // the line's two allpasses
+  lpp += 8 * LAPN; lpq = lapi - lapL[8 + fk]; lpq < 0 ? lpq += LAPN; dv = lpp[lpq]; ww = ov + lapg * dv; lpp[lapi] = ww; ov = dv - lapg * ww;
   // per line: the loop filter - every octave 125 Hz ... 8 kHz loses what the room's RT60 in that octave asks for
   fqG[fk] > fqGc[fk] * 1.26 ? fqGc[fk] = fqG[fk] : fqGc[fk] += (fqG[fk] - fqGc[fk]) * smQ; fst[fk] = fqGc[fk] * bqrun(ov, fqCc + fk * 30, fqS + fk * 12, 6);   // glides up as well (a jump of more than 2 dB still snaps - the hot-content scaling counts on it) // loop gain glides (5 ms) - a decay change no longer clicks
   fk += 1;
@@ -6739,6 +6823,9 @@ pro_on ? (
     ov = dlyread(fbp, LINEMAXB, fwiB, cFLB[fk] + mdOf);
     xfG && !xfSB[fk] ? ov *= min(1, max(0, (xfcnt - (cFLB[fk] + 2 * moddep + 4)) * xfRI));
     xfade > 0 && !xfSB[fk] ? ov = ov * xgN + dlyread(fbp, LINEMAXB, fwiB, oFLB[fk] + mdOf) * xgO * cXR;
+    lapC[8 + fk] += (lapK[8 + fk] - lapC[8 + fk]) * sm; lapg = lapgD * lapC[8 + fk];
+    lpp = lapA + (16 + fk) * LAPN; lpq = lapi - lapL[16 + fk]; lpq < 0 ? lpq += LAPN; dv = lpp[lpq]; ww = ov - lapg * dv; lpp[lapi] = ww; ov = dv + lapg * ww;
+    lpp += 8 * LAPN; lpq = lapi - lapL[24 + fk]; lpq < 0 ? lpq += LAPN; dv = lpp[lpq]; ww = ov + lapg * dv; lpp[lapi] = ww; ov = dv - lapg * ww;
     fqGB[fk] > fqGcB[fk] * 1.26 ? fqGcB[fk] = fqGB[fk] : fqGcB[fk] += (fqGB[fk] - fqGcB[fk]) * smQ; fstB[fk] = fqGcB[fk] * bqrun(ov, fqCcB + fk * 30, fqSB + fk * 12, 6);
     fk += 1;
   );
@@ -6755,7 +6842,7 @@ pro_on ? (
   fbp[fwiB] = cTH * f6 + sn * s6 - inj; fbp += LINEMAXB; fbp[fwiB] = cTH * f7 + sn * s7 + inj;
   fwiB += 1; fwiB >= LINEMAXB ? fwiB = 0;
 );
-fwi += 1; fwi >= LINEMAX ? fwi = 0; fwn += 1;
+fwi += 1; fwi >= LINEMAX ? fwi = 0; fwn += 1; lapi += 1; lapi >= LAPN ? lapi = 0;
 
 // ---- ROOM MODES: the late bass between the lowest mode and fS becomes the sum of the room's modes (see mdcalc) ----
 xMD = mdN > 0 && !mdOff && !mdPend;
@@ -7243,7 +7330,7 @@ function rtband(f) local(k, gdb, acc)
   acc = 0; k = 0;
   loop(8,
     gdb = min(-0.0000001, 20 * log10(max(0.0000001, fqG[k])) + fqrespG(fqC + k * 30, 0, min(f, 0.45 * srate)));
-    acc += -60 * flen[k] / srate / gdb;
+    acc += -60 * (flen[k] + lapL[k] + lapL[8 + k]) / srate / gdb;
     k += 1;
   );
   min(99, acc / 8);

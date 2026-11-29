@@ -1,6 +1,9 @@
+// The plug-in window: see PluginEditor.h for the overview.
 #include "PluginEditor.h"
 #include <cstdlib>
 
+// Sets the window up as the script expects it (size from its @gfx line, all keys wanted) and connects the two things
+// the script asks the system for: whether a key is held, and the mouse cursor.
 RoomServiceEditor::RoomServiceEditor(RoomServiceProcessor& p)
     : AudioProcessorEditor(&p), proc(p), gfx(*p.engine.gen) {
     setOpaque(true);
@@ -8,6 +11,7 @@ RoomServiceEditor::RoomServiceEditor(RoomServiceProcessor& p)
     setResizable(true, true);
     setResizeLimits(480, 360, 4000, 3000);
     setSize(760, 574);              // @gfx 760 574
+    // the script names special keys by REAPER's codes (four characters packed into a number: 'left', 'rght', ...)
     gfx.isKeyDown = [](int c) {
         using K = juce::KeyPress;
         switch (c) {
@@ -26,7 +30,7 @@ RoomServiceEditor::RoomServiceEditor(RoomServiceProcessor& p)
         if (id == lastCursor) return;   // the script sets the cursor every frame; only real changes go to the OS
         lastCursor = id;
         using C = juce::MouseCursor;
-        C::StandardCursorType t = C::NormalCursor;
+        C::StandardCursorType t = C::NormalCursor;   // (the numbers are the Windows cursor IDs REAPER uses)
         switch (id) {
             case 32513: t = C::IBeamCursor; break;
             case 32642: t = C::BottomRightCornerResizeCursor; break;
@@ -45,6 +49,8 @@ RoomServiceEditor::RoomServiceEditor(RoomServiceProcessor& p)
     startTimerHz(30);
 }
 
+// Diagnostics, only when ~/Desktop/ahh-debug.txt exists: once a second one line with the frame count, the time spent
+// in the script's drawing, in painting, in host notifications and in state calls - to find what makes a host slow.
 void RoomServiceEditor::diagTick() {
     const double now = juce::Time::getMillisecondCounterHiRes();
     if (diagT0 == 0) diagT0 = now;
@@ -66,6 +72,8 @@ void RoomServiceEditor::diagTick() {
 
 RoomServiceEditor::~RoomServiceEditor() { stopTimer(); }
 
+// The script can ask to draw at the screen's real pixel size (gfx_ext_retina > 0, sharp text on HiDPI screens);
+// then all its coordinates are in device pixels and the mouse position is scaled accordingly.
 double RoomServiceEditor::scale() const {
     const auto* g = proc.engine.gen.get();
     return g->v_gfx_ext_retina > 0 ? (double)lastPaintScale : 1.0;
@@ -73,6 +81,11 @@ double RoomServiceEditor::scale() const {
 
 void RoomServiceEditor::resized() { repaint(); }
 
+// ONE FRAME, 30 times a second:
+//   1. skip it if the window is hidden, the last frame was expensive, or the window is being resized
+//   2. tell the script what it cannot know itself (pixel scale, mouse buttons, update state, the system's dark mode)
+//   3. run @gfx - the script draws into the image
+//   4. act on what the script asked for (update click, manual) and repaint the areas that changed
 void RoomServiceEditor::timerCallback() {
     if (!isShowing() || getWidth() <= 0 || getHeight() <= 0) return;   // closed or hidden window: no frames
     // a frame that took long is followed by a pause at least as long: the host's own window, mouse and keyboard
@@ -133,6 +146,7 @@ void RoomServiceEditor::timerCallback() {
     // (it only knew a reopened window by a pause of 0.25 s - a quick close and open in the host left the window blank)
     if (freshEditor) { g->g_fbw = 0.0; freshEditor = false; }
     { static const bool layoutTest = std::getenv("AHH_TEST_TEXTLOG") != nullptr; if (layoutTest) g->g_fbw = 0.0; }   // layout test: every frame drawn in full
+    // --- the frame itself ---
     const double t0 = juce::Time::getMillisecondCounterHiRes();
     gfx.beginFrame(w, h);
     proc.engine.runGfx(&gfx, w, h);
@@ -170,6 +184,9 @@ void RoomServiceEditor::timerCallback() {
     }
 }
 
+// Puts the script's image on screen. Three cases: the image has the window's size in points (1:1 copy), it has the
+// window's size in device pixels (HiDPI: copied 1:1 in device pixels), or it still has the previous size (stretched
+// for the one frame until the script has drawn at the new size).
 void RoomServiceEditor::paint(juce::Graphics& g) {
     const double pt0 = juce::Time::getMillisecondCounterHiRes();
     const juce::ScopeGuard sg { [&] { lastPaintMs = juce::Time::getMillisecondCounterHiRes() - pt0; if (diagFile != juce::File()) { const double dt = juce::Time::getMillisecondCounterHiRes() - pt0; dPaints++; dPaint += dt; dPaintMax = juce::jmax(dPaintMax, dt); } } };
@@ -199,6 +216,8 @@ void RoomServiceEditor::paint(juce::Graphics& g) {
     g.drawImage(img, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
 }
 
+// mouse_cap as REAPER defines it: 1 left, 2 right, 64 middle button; 4 Ctrl (Cmd on a Mac), 8 Shift, 16 Alt,
+// 32 Ctrl on a Mac. A button press is also latched until the next frame has seen it.
 void RoomServiceEditor::mouse(const juce::MouseEvent& e, bool up) {
     dEvents++;
     auto* g = proc.engine.gen.get();
@@ -225,6 +244,7 @@ void RoomServiceEditor::mouse(const juce::MouseEvent& e, bool up) {
     g->v_mouse_cap = cap | latchedButtons;
 }
 
+// the wheel adds up in mouse_wheel until the script reads and clears it
 void RoomServiceEditor::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) {
     mouse(e);
     auto* g = proc.engine.gen.get();
@@ -236,6 +256,8 @@ void RoomServiceEditor::mouseWheelMove(const juce::MouseEvent& e, const juce::Mo
     if (!shiftSideways) g->v_mouse_hwheel += w.deltaX * 857.0;
 }
 
+// Keys go into a queue the script empties with gfx_getchar, as REAPER's codes: plain characters as themselves,
+// Ctrl/Cmd + letter as 1 ... 26, special keys as their packed names.
 bool RoomServiceEditor::keyPressed(const juce::KeyPress& k) {
     using K = juce::KeyPress;
     const int kc = k.getKeyCode();

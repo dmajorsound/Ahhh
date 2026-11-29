@@ -1,3 +1,4 @@
+// The engine: see engine.h. Each function here stands for one thing REAPER does with a JSFX.
 #include "engine.h"
 
 namespace rs {
@@ -17,11 +18,14 @@ void Engine::reset() {
 void Engine::setSampleRate(double sr) { if (sr != srate) { srate = sr; mustInit = true; } }
 void Engine::setBlockSize(int bs) { if (bs != blockSize) { blockSize = bs; mustInit = true; } }
 
+// a parameter change from the host or the editor; @slider runs once before the next block, however many sliders moved
 void Engine::setSlider(int n, double v) {
     if (n < 1 || n > 256) return;
     if (gen->sl[n] != v) { gen->sl[n] = v; mustSlider = true; }
 }
 
+// @init: the script sets up its memory and tables for this sample rate. It also resets what the script reported to
+// the host (latency), and makes @slider and the drawing state start afresh.
 void Engine::init() {
     Gen& g = *gen;
     g.v_samplesblock = blockSize;
@@ -31,6 +35,8 @@ void Engine::init() {
     mustInit = false; mustSlider = true; gfxMustInit = true;
 }
 
+// One audio block. Order as in REAPER: transport info -> @init if pending -> @slider if pending -> @block -> @sample
+// for every sample (spl0, spl1, ... hold the input before and the output after).
 template <class Real>
 void Engine::processT(const Real* const* in, Real* const* out, int nIn, int nOut, int frames, const TimeInfo& ti) {
     Gen& g = *gen;
@@ -50,17 +56,18 @@ void Engine::processT(const Real* const* in, Real* const* out, int nIn, int nOut
     const int ni = nIn < codeIns ? nIn : codeIns, no = nOut < codeOuts ? nOut : codeOuts;
     g.v_samplesblock = frames;
     g.v_num_ch = nOut > nIn ? nOut : nIn;
+    // the input bus as the host connected it (the script shows one input meter per channel); a test can force it
     { static const char* ti_ = std::getenv("AHH_TEST_INCH"); g.g_inch = ti_ ? std::atof(ti_) : (double)inputChannels; }
     if (mustSlider) { g.S_slider(); mustSlider = false; }
     g.S_block();
     for (int i = 0; i < frames; i++) {
         for (int c = 0; c < ni; c++) g.spl[c] = (double)in[c][i];
-        for (int c = ni; c < codeIns; c++) g.spl[c] = 0;
-        for (int c = codeIns; c < codeOuts; c++) g.spl[c] = 0;
+        for (int c = ni; c < codeIns; c++) g.spl[c] = 0;          // input pins the host does not feed: silence
+        for (int c = codeIns; c < codeOuts; c++) g.spl[c] = 0;    // output-only pins start from silence
         g.S_sample();
         for (int c = 0; c < no; c++) out[c][i] = (Real)g.spl[c];
     }
-    for (int c = no; c < nOut; c++) for (int i = 0; i < frames; i++) out[c][i] = 0;
+    for (int c = no; c < nOut; c++) for (int i = 0; i < frames; i++) out[c][i] = 0;   // host channels the script has no pin for
 }
 template void Engine::processT<float>(const float* const*, float* const*, int, int, int, const TimeInfo&);
 template void Engine::processT<double>(const double* const*, double* const*, int, int, int, const TimeInfo&);
@@ -69,6 +76,7 @@ void Engine::process(const double* const* in, double* const* out, int nIn, int n
     processT<double>(in, out, nIn, nOut, frames, ti);
 }
 
+// @serialize in write mode (serMode 1): every file_var of the script appends one float to serBuf
 std::vector<float> Engine::saveState() {
     Gen& g = *gen;
     ensureInit();
@@ -84,6 +92,8 @@ std::vector<float> Engine::saveState() {
 // tools/check_vopt.py checks this split against the JSFX on every build.
 static bool isViewOption(int i) { return (i >= 1 && i <= 51 && i != 18 && i != 49) || i == 67 || i == 70 || i == 71; }   // 70 Interface (System / Dark / Light), 71 Labels off
 
+// @serialize in read mode (serMode 0): every file_var takes the next float. With keepView the view options the
+// script just read are put back to what they were (see isViewOption) - a preset must not rearrange the window.
 void Engine::loadState(const std::vector<float>& data, bool keepView) {
     Gen& g = *gen;
     ensureInit();
@@ -98,6 +108,8 @@ void Engine::loadState(const std::vector<float>& data, bool keepView) {
     mustSlider = true;
 }
 
+// @gfx: the script draws one frame through the backend (JuceGfx). The first frame of a fresh instance starts with
+// REAPER's defaults: white, opaque, pen at 0,0, drawing to the screen (gfx_dest -1).
 void Engine::runGfx(GfxBackend* b, int w, int h) {
     Gen& g = *gen;
     g.gfx = b;

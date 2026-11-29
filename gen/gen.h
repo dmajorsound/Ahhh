@@ -878,6 +878,7 @@ struct Gen : Runtime {
   double g_itdn = 0;
   double g_ix = 0;
   double g_iy = 0;
+  double g_jmfp = 0;
   double g_jthr = 0;
   double g_jthrf = 0;
   double g_jts = 0;
@@ -929,12 +930,20 @@ struct Gen : Runtime {
   double g_ky = 0;
   double g_kzp = 0;
   double g_l0 = 0;
+  double g_lapa = 0;
+  double g_lapc = 0;
+  double g_lapi = 0;
+  double g_lapk = 0;
+  double g_lapl = 0;
+  double g_lapn = 0;
+  double g_lapr = 0;
   double g_last_gkey = 0;
   double g_last_gkey2 = 0;
   double g_last_mdkey = 0;
   double g_last_mfp = 0;
   double g_last_pkey = 0;
   double g_last_pro_on = 0;
+  double g_last_rtst = 0;
   double g_lastair = 0;
   double g_lastanim = 0;
   double g_lastblk = 0;
@@ -2500,6 +2509,9 @@ struct Gen : Runtime {
   double F_krow(double, double, double, double, double, double);
   double F_kscale(double);
   double F_lanno();
+  double F_lapclear();
+  double F_lapscale(double, double);
+  double F_lapset();
   double F_lbox(double, double, double, double, double);
   double F_lcb(double);
   double F_lcond(double, double);
@@ -2518,6 +2530,7 @@ struct Gen : Runtime {
   double F_lnname(double);
   double F_lnpx(double, double, double, double);
   double F_lnshort(double);
+  double F_lnstale(double, double, double, double, double);
   double F_lnw(double, double, double, double, double);
   double F_loadroom(double);
   double F_loadslot(double);

@@ -1,3 +1,5 @@
+# The lexer of the script language (EEL2): splits a JSFX file into its sections (@init, @slider, @block, @sample,
+# @serialize, @gfx) and each section into tokens. First step of tools/transpile.py.
 import re
 TOK = re.compile(r'''
  (?P<ws>\s+) | (?P<lc>//[^\n]*) | (?P<bc>/\*.*?\*/)

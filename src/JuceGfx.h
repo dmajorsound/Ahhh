@@ -1,4 +1,7 @@
-// JSFX gfx_* (LICE) on top of JUCE Graphics: framebuffer + offscreen images 0..1023, fonts 0..16
+// The script's drawing functions (gfx_rect, gfx_line, gfx_drawstr, gfx_blit, ...), as REAPER's JSFX has them, built on
+// JUCE: one image for the screen, off-screen images 0 ... 1023 (gfx_setimgdim, gfx_dest), font slots 0 ... 16.
+// The script draws a frame into the screen image; the editor shows it. Position, color and target are the script's
+// own variables (gfx_x, gfx_y, gfx_r/g/b/a, gfx_dest), read from the Runtime.
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "rt.h"
@@ -26,7 +29,7 @@ public:
     std::function<bool(int)> isKeyDown;
     std::function<void(int)> onCursor;
 
-    // GfxBackend
+    // GfxBackend: one function per gfx_* call of the script (coordinates in pixels of the current target)
     void rect(double x, double y, double w, double h, bool filled) override;
     void line(double x1, double y1, double x2, double y2, bool aa) override;
     void circle(double x, double y, double r, bool fill, bool aa) override;
@@ -60,22 +63,22 @@ private:
     float textWidth(const std::string& s);
     float plainWidth(const juce::Font& f, const std::string& s) const;
     void drawRuns(juce::Graphics& tg, const juce::Font& f, bool bold, const std::string& s, float th);
-    FontSlot fonts[17];
+    FontSlot fonts[17];           // the script's font slots (gfx_setfont)
     int curFont = 0;
     bool inClip = false;   // a clip region is active (direct pixel writes would ignore it)
-    const juce::Font& font();
+    const juce::Font& font();     // the current slot's font (a slot never set: the regular face, 13 px)
 
-    Runtime& rt;
-    juce::Image screenImg;
+    Runtime& rt;                  // the script's variables
+    juce::Image screenImg;        // the frame the script draws (gfx_dest -1)
     juce::Image shownImg;         // what the editor has been told about (takeDirty)
-    std::map<int, juce::Image> images;
+    std::map<int, juce::Image> images;   // the script's off-screen images
     int gDest = -2;               // which image the cached Graphics draws into
     std::unique_ptr<juce::Graphics> g;
     std::unique_ptr<juce::Image::BitmapData> raw;   // the pixels of the image g draws into
     bool* rawOpaque = nullptr;
     std::map<int, bool> opaque;                     // images known to hold no transparent pixel
     bool screenOpaque = false;
-    void dropG();
+    void dropG();                 // lets go of the cached Graphics (the target changes or its image is replaced)
     bool rawFill(int x, int y, int w, int h, juce::Colour c);
 };
 

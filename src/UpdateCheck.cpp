@@ -1,3 +1,5 @@
+// The update check and the download of a newer installer: see UpdateCheck.h. Everything that comes from the network
+// is checked before it is used: tags, page addresses and file addresses must have exactly the expected form.
 #include "UpdateCheck.h"
 #include <juce_data_structures/juce_data_structures.h>
 #include <cstring>
@@ -11,10 +13,11 @@ namespace rs {
 static const char* kApi = "https://api.github.com/repos/dmajorsound/Ahhh/releases?per_page=1";   // newest, betas included
 static const char* kPages = "https://github.com/dmajorsound/";   // (any repository of ours: the page survives a rename)
 
-static std::atomic<int> g_state { 0 };
-static std::atomic<bool> g_started { false };
-static std::mutex g_mu;
-static std::string g_tag, g_url, g_asset;
+// the result of the check, shared by all instances
+static std::atomic<int> g_state { 0 };          // 0 asking, 1 a newer release, 2 none / no answer
+static std::atomic<bool> g_started { false };   // the check has been started in this host session
+static std::mutex g_mu;                         // guards the three strings
+static std::string g_tag, g_url, g_asset;       // the newer release: its tag, its page, its installer for this system
 
 // the installers of our own releases, and nothing else
 static const char* kAssets = "https://github.com/dmajorsound/Ahhh/releases/download/";
@@ -44,6 +47,7 @@ static bool installerForThisSystem(const std::string& u) {
 #endif
 }
 
+// "v1.3.5" -> {1, 3, 5}: the numbers of a version tag, at least three
 static std::vector<int> versionParts(const std::string& v) {
     std::vector<int> r;
     int cur = -1;
@@ -70,6 +74,7 @@ static bool plainTag(const std::string& t) {
     return true;
 }
 
+// a page address is opened in the browser: only our own pages on github.com, without odd characters
 static bool ownPage(const std::string& u) {
     if (u.size() > 200 || u.compare(0, std::strlen(kPages), kPages) != 0) return false;
     for (char c : u)
@@ -77,6 +82,7 @@ static bool ownPage(const std::string& u) {
     return true;
 }
 
+// the first instance in a host session starts the check; the others share its result
 UpdateCheck::UpdateCheck() : juce::Thread("Ahh update check") {
     if (g_started.exchange(true)) return;   // once per host session
     mine = true;
@@ -109,6 +115,7 @@ double d_prog = 0.0;
 std::string d_path, d_err;
 juce::File d_folder;
 
+// opens a downloaded installer (runs on the background thread: mounting a disk image takes seconds)
 void openInstallerNow(const juce::File& f) {
 #if JUCE_MAC
     // the installer inside the disk image; no shell: every argument goes to the program as it is
@@ -127,6 +134,8 @@ void openInstallerNow(const juce::File& f) {
 #endif
 }
 
+// One background job: downloads url (and opens the installer afterwards when install is set), or - with an empty
+// url - only opens the installer at openPath. Destroying it cancels the transfer and waits for the thread.
 struct Job final : juce::Thread {
     Job(std::string urlToGet, std::string fileToOpen, bool installAfter)
         : juce::Thread("Ahh update download"), url(std::move(urlToGet)), openPath(std::move(fileToOpen)), install(installAfter) { startThread(juce::Thread::Priority::low); }
@@ -192,6 +201,7 @@ struct Job final : juce::Thread {
 };
 std::unique_ptr<Job> d_job;     // (message thread and the object's destructor only)
 
+// the plug-in's small settings file (the download folder), in the user's application data: dmajorsound/Ahh.settings
 juce::PropertiesFile::Options settingsFile() {
     juce::PropertiesFile::Options o;
     o.applicationName = "Ahh"; o.folderName = "dmajorsound"; o.filenameSuffix = ".settings"; o.osxLibrarySubFolder = "Application Support";
@@ -247,6 +257,8 @@ void UpdateCheck::installStart(const std::string& path) {
 
 void UpdateCheck::reveal(const std::string& path) { juce::File(path).revealToUser(); }
 
+// The check itself (background thread): asks GitHub for the newest release, and accepts it only if its tag is a plain
+// version newer than this build, its page is ours and - for the direct download - its installer is ours.
 void UpdateCheck::run() {
     juce::String js;
     {

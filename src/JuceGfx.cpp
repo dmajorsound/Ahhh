@@ -1,3 +1,5 @@
+// The script's drawing functions on JUCE: see JuceGfx.h. Most of the work here is speed - the script redraws a lot
+// every frame, so plain fills, lines, texts and copies take short cuts around JUCE's general renderer.
 #include "JuceGfx.h"
 #include "RsData.h"
 #include <map>
@@ -10,6 +12,8 @@ namespace rs {
 static inline bool fin(double v) { return std::isfinite(v) && std::fabs(v) < 1.0e6; }
 static inline int ti(double v) { return fin(v) ? (int)v : 0; }   // LICE takes ints: truncation like the C cast
 
+// Mulish against the Arial the script's sizes were made for: the same letter size needs 10 % more font height
+// (see setfont)
 static const double kFontScale = 1.10;
 static const float kRegularWidth = 0.965f;   // Mulish Regular runs a little wider than Arial: brought back, so every text keeps the room the layout gives it
 // Layout test (tools/check_layout.py): with AHH_TEST_TEXTLOG=<file> every frame writes its texts and filled areas there.
@@ -19,12 +23,15 @@ static std::set<int> gLayoutNow;
 static std::string& layoutLog(int dest) { if (gLayoutNow.insert(dest).second) gLayout[dest].clear(); return gLayout[dest]; }
 static const char kCheck[] = "\xE2\x9C\x93";   // U+2713
 
+// the two built-in faces (binary data from resources/fonts): Mulish Regular, and SemiBold for what the script asks in bold
 juce::Typeface::Ptr JuceGfx::typeface(bool bold) {
     static juce::Typeface::Ptr regular = juce::Typeface::createSystemTypefaceFor(RsData::MulishRegular_ttf, (size_t)RsData::MulishRegular_ttfSize);
     static juce::Typeface::Ptr strong = juce::Typeface::createSystemTypefaceFor(RsData::MulishSemiBold_ttf, (size_t)RsData::MulishSemiBold_ttfSize);
     return bold ? strong : regular;
 }
 
+// Compares the new frame with the one last shown, row by row, and returns the changed areas (rows close together
+// form one rectangle, rows more than 12 apart their own). The shown copy is brought up to date on the way.
 void JuceGfx::takeDirty(juce::RectangleList<int>& out) {
     out.clear();
     if (!screenImg.isValid()) return;
@@ -52,6 +59,7 @@ void JuceGfx::takeDirty(juce::RectangleList<int>& out) {
     flush();
 }
 
+// before @gfx: the screen image gets the window's size (what was drawn stays, so a partial redraw still has its picture)
 void JuceGfx::beginFrame(int w, int h) {
     if (!screenImg.isValid() || screenImg.getWidth() != w || screenImg.getHeight() != h) {
         juce::Image n(juce::Image::ARGB, juce::jmax(1, w), juce::jmax(1, h), true, juce::SoftwareImageType());
@@ -69,6 +77,7 @@ void JuceGfx::beginFrame(int w, int h) {
     }
 }
 
+// after @gfx: the image is free for the editor to read; the layout test writes its log
 void JuceGfx::endFrame() {
     dropG();
     if (kLayoutLog != nullptr) {
@@ -81,6 +90,7 @@ void JuceGfx::endFrame() {
     }
 }
 
+// the image gfx_dest points to (-1 = the screen), or null when the script never created it
 juce::Image* JuceGfx::destImage() {
     const int d = (int)rt.v_gfx_dest;
     if (d < 0) return &screenImg;
@@ -89,6 +99,7 @@ juce::Image* JuceGfx::destImage() {
     return &it->second;
 }
 
+// The JUCE Graphics for the current target. Creating one is costly, so it is kept until the script changes gfx_dest.
 juce::Graphics& JuceGfx::G() {
     int d = (int)rt.v_gfx_dest;
     if (d >= 0 && images.find(d) == images.end()) d = -1000;   // no such image: draw nowhere
@@ -121,11 +132,13 @@ bool JuceGfx::rawFill(int x, int y, int w, int h, juce::Colour c) {
     return true;
 }
 
+// the script's current color: gfx_r, gfx_g, gfx_b, gfx_a (each 0 ... 1)
 juce::Colour JuceGfx::colour() const {
     auto cl = [](double v) { return (float)juce::jlimit(0.0, 1.0, v); };
     return juce::Colour::fromFloatRGBA(cl(rt.v_gfx_r), cl(rt.v_gfx_g), cl(rt.v_gfx_b), cl(rt.v_gfx_a));
 }
 
+// gfx_rect: whole pixels, as LICE
 void JuceGfx::rect(double x, double y, double w, double h, bool filled) {
     if (!(fin(x) && fin(y) && fin(w) && fin(h))) return;
     auto& gr = G(); gr.setColour(colour());
@@ -135,6 +148,7 @@ void JuceGfx::rect(double x, double y, double w, double h, bool filled) {
     if (filled) { if (!rawFill(ix, iy, iw, ih, colour())) gr.fillRect(ix, iy, iw, ih); } else gr.drawRect(ix, iy, iw, ih, 1);
 }
 
+// gfx_line
 void JuceGfx::line(double x1, double y1, double x2, double y2, bool) {
     if (!(fin(x1) && fin(y1) && fin(x2) && fin(y2))) return;
     auto& gr = G(); gr.setColour(colour());
@@ -173,6 +187,7 @@ void JuceGfx::line(double x1, double y1, double x2, double y2, bool) {
     }
 }
 
+// gfx_circle (the + 0.5: the script's coordinates name pixel centers, JUCE's name pixel corners)
 void JuceGfx::circle(double x, double y, double r, bool fill, bool) {
     if (!(fin(x) && fin(y) && fin(r)) || r < 0 || r > 1.0e5) return;
     auto& gr = G(); gr.setColour(colour());
@@ -181,6 +196,7 @@ void JuceGfx::circle(double x, double y, double r, bool fill, bool) {
     else gr.drawEllipse(cx - rr, cy - rr, 2 * rr, 2 * rr, 1.0f);
 }
 
+// gfx_arc: angles in radians, clockwise from the top
 void JuceGfx::arc(double x, double y, double r, double a1, double a2, bool) {
     if (!(fin(x) && fin(y) && fin(r) && fin(a1) && fin(a2)) || r < 0 || r > 1.0e5) return;
     auto& gr = G(); gr.setColour(colour());
@@ -189,6 +205,7 @@ void JuceGfx::arc(double x, double y, double r, double a1, double a2, bool) {
     gr.strokePath(p, juce::PathStrokeType(1.0f));
 }
 
+// gfx_triangle: a filled polygon of npts points (x, y pairs)
 void JuceGfx::triangle(const double* xy, int npts) {
     if (npts < 3) return;
     for (int i = 0; i < 2 * npts; i++) if (!fin(xy[i])) return;
@@ -200,6 +217,7 @@ void JuceGfx::triangle(const double* xy, int npts) {
     gr.fillPath(p);
 }
 
+// gfx_roundrect: the outline only
 void JuceGfx::roundrect(double x, double y, double w, double h, double radius, bool) {
     if (!(fin(x) && fin(y) && fin(w) && fin(h) && fin(radius)) || w <= 0 || h <= 0) return;
     auto& gr = G(); gr.setColour(colour());
@@ -217,6 +235,8 @@ void JuceGfx::ahhicon(double x, double y, double s) {
     icon->drawWithin(gr, juce::Rectangle<float>((float)x, (float)y, (float)s, (float)s), juce::RectanglePlacement::centred, 1.0f);
 }
 
+// gfx_gradrect: p = x, y, w, h, the color at the top left (r g b a) and its change per pixel to the right (4 values)
+// and downwards (4 values). Used for the spectrum and meter fills.
 void JuceGfx::gradrect(const double* p, int n) {
     juce::Image* im = destImage();
     if (!im || n < 8) return;
@@ -255,13 +275,16 @@ const juce::Font& JuceGfx::font() {
     return fonts[curFont].font;
 }
 
+// the width of a text without check marks, as JUCE lays it out
 float JuceGfx::plainWidth(const juce::Font& f, const std::string& s) const {
     return s.empty() ? 0.0f : juce::GlyphArrangement::getStringWidth(f, juce::String::fromUTF8(s.c_str()));
 }
 
-// width of the drawn check mark, in units of the font height (the em is height / 1.117 for Arial metrics)
-static const float kCheckWidth = 0.72f;
+// width of the drawn check mark, in units of the font height. Mulish: the em is height / 1.255, the base line sits
+// at 0.80 of the height (see drawRuns)
+static const float kCheckWidth = 0.655f;
 
+// the width of a text in the current font (cached per font and text - the script measures the same labels every frame)
 float JuceGfx::textWidth(const std::string& s) {
     font();
     std::string k = fonts[curFont].key; k += '\x01'; k += s;
@@ -296,7 +319,7 @@ void JuceGfx::drawRuns(juce::Graphics& tg, const juce::Font& f, bool bold, const
             x += w;
         }
         if (c == std::string::npos) break;
-        const float em = th / 1.117f, base = th * 0.81f, cw = kCheckWidth * th;
+        const float em = th / 1.255f, base = th * 0.80f, cw = kCheckWidth * th;
         juce::Path p;
         p.startNewSubPath(x + cw * 0.12f, base - em * 0.30f);
         p.lineTo(x + cw * 0.40f, base - em * 0.03f);
@@ -307,6 +330,8 @@ void JuceGfx::drawRuns(juce::Graphics& tg, const juce::Font& f, bool bold, const
     }
 }
 
+// gfx_setfont(slot, face, size, flags): selects a slot, and with a face name also defines it. flags: the characters
+// 'b' (bold) and 'u' (underline), packed into a number as REAPER does.
 void JuceGfx::setfont(int idx, const std::string* face, double sz, int flags) {
     if (idx < 0 || idx > 16) idx = 0;
     curFont = idx;
@@ -332,11 +357,14 @@ void JuceGfx::setfont(int idx, const std::string* face, double sz, int flags) {
     rt.v_gfx_texth = font().getHeight();
 }
 
+// gfx_measurestr
 void JuceGfx::measurestr(const std::string& s, double& w, double& h) {
     w = textWidth(s);
     h = font().getHeight();
 }
 
+// gfx_drawstr: text at gfx_x, gfx_y; with flags inside the box up to (right, bottom) - 1 centered, 2 right, 4 middle,
+// 8 bottom, 256 not clipped to the box. gfx_x moves on by the text's width.
 void JuceGfx::drawstr(const std::string& s, int flags, double right, double bottom) {
     const juce::Font& f = font();
     const float tw = textWidth(s), th = f.getHeight();
@@ -386,6 +414,7 @@ void JuceGfx::drawstr(const std::string& s, int flags, double right, double bott
     }
 }
 
+// gfx_setimgdim: creates, resizes (cleared) or frees (size 0) an off-screen image; at most 8192 x 8192
 void JuceGfx::setimgdim(int img, int w, int h) {
     if (img < 0 || img > 1023) return;
     if (gDest == img) { dropG(); }
@@ -396,6 +425,8 @@ void JuceGfx::setimgdim(int img, int w, int h) {
     opaque[img] = false;
 }
 
+// gfx_blit(source, scale, rotation[, sx, sy, sw, sh[, dx, dy, dw, dh]]): copies (a part of) an image to the current
+// target, at gfx_x, gfx_y or into the given rectangle, with gfx_a as its opacity. Rotation is not used by the script.
 void JuceGfx::blit(const double* p, int n) {
     const int src = (int)p[0];
     const juce::Image* si = nullptr;
@@ -431,6 +462,8 @@ void JuceGfx::blit(const double* p, int n) {
     gr.setOpacity(1.0f);
 }
 
+// gfx_getchar(): the next key from the queue (0 = none). gfx_getchar(65536): the window state (bit 1 exists, 2 has
+// the focus, 4 visible, 8 the mouse is inside). gfx_getchar(key): is this key held right now.
 double JuceGfx::getchar(double c, bool hasArg) {
     if (!hasArg) {
         if (keyQueue.empty()) return 0;

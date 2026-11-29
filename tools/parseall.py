@@ -1,3 +1,5 @@
+# Reads a whole JSFX: every section through the lexer and the parser, user functions collected. Used by
+# tools/transpile.py and by the checks.
 import sys, eellex, eelparse
 sys.setrecursionlimit(100000)
 def load(path):

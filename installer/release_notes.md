@@ -28,7 +28,7 @@ The uninstaller also removes Roomservice, as the plug-in was called up to versio
 > [!CAUTION]
 > **Mac: "Install Ahh can't be opened"**
 >
-> The installer is free and not signed by Apple, so macOS asks once:
+> The installer is not signed by Apple, so macOS blocks it the first time:
 > 1. Click **Done** in the warning.
 > 2. Double-click **Blocked? Open Privacy & Security** in the .dmg window, scroll down and click **Open Anyway**.
 > 3. Double-click **Install Ahh** again and choose **Open**.

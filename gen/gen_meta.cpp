@@ -166,8 +166,9 @@ const SliderInfo kSliders[] = {
   {161, 0.0, (-24.0), 6.0, 0.1, "Level Rtm (dB)", true, nullptr},
   {162, 0.0, (-24.0), 6.0, 0.1, "Level Ltr (dB)", true, nullptr},
   {163, 0.0, (-24.0), 6.0, 0.1, "Level Rtr (dB)", true, nullptr},
+  {164, 0.0, 0.0, 1.0, 1.0, "Atmos: delay echoes (left / right) above, on the height loudspeakers", true, "Off|On"},
 };
-const int kNumSliders = 163;
+const int kNumSliders = 164;
 const int kNumInPins = 16;
 const int kNumOutPins = 16;
 }

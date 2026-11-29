@@ -28,7 +28,9 @@ struct Gen : Runtime {
   double g_airm4k = 0;
   double g_airm5 = 0;
   double g_airob = 0;
+  double g_alb = 0;
   double g_alc = 0;
+  double g_aln = 0;
   double g_altdct = 0;
   double g_amu = 0;
   double g_amv = 0;
@@ -552,6 +554,8 @@ struct Gen : Runtime {
   double g_eslx2 = 0;
   double g_esly = 0;
   double g_esx = 0;
+  double g_euc = 0;
+  double g_eux = 0;
   double g_ew = 0;
   double g_ex = 0;
   double g_ex0s = 0;
@@ -1485,6 +1489,7 @@ struct Gen : Runtime {
   double g_qg5c = 0;
   double g_qg5o = 0;
   double g_qg5x = 0;
+  double g_qhug = 0;
   double g_qil = 0;
   double g_qir = 0;
   double g_qlbad = 0;
@@ -2311,6 +2316,8 @@ struct Gen : Runtime {
   double F_ahhicon(double, double, double);
   double F_ahhmark(double, double, double, double, double, double);
   double F_airdb(double, double, double);
+  double F_albadd(double, double, double, double);
+  double F_albfree(double, double, double, double);
   double F_alloc(double);
   double F_alloca(double);
   double F_amfit(double, double, double, double, double);
@@ -2328,8 +2335,9 @@ struct Gen : Runtime {
   double F_areab(double, double, double, double, double, double, double, double, double);
   double F_areax(double, double, double, double, double, double, double, double, double);
   double F_arrow3d(double, double, double, double, double, double, double);
+  double F_atlab(double, double, double, double, double, double, double);
   double F_atmap(double, double, double);
-  double F_atspk(double, double, double, double, double, double, double);
+  double F_atspk(double, double, double, double);
   double F_autom(double);
   double F_autonote(double);
   double F_axcon(double, double, double, double);

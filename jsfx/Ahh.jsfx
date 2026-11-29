@@ -175,6 +175,7 @@ slider160:0<-24,6,0.1>-Level Ltm (dB)
 slider161:0<-24,6,0.1>-Level Rtm (dB)
 slider162:0<-24,6,0.1>-Level Ltr (dB)
 slider163:0<-24,6,0.1>-Level Rtr (dB)
+slider164:0<0,1,1{Off,On}>-Atmos: delay echoes (left / right) above, on the height loudspeakers
 
 in_pin:left input
 in_pin:right input
@@ -1054,7 +1055,7 @@ dlsm = 1 - exp(-1 / (0.08 * srate));   // delay time: 80 ms glide (like tape - n
 dwr1 = 2 * $pi * 0.53 / srate; dwr2 = 2 * $pi * 0.61 / srate; dwr3 = 2 * $pi * 6.1 / srate; dwr4 = 2 * $pi * 6.7 / srate;   // tape: wow / flutter rates L, R
 dwA = 0.001 * srate; dfA = 0.00008 * srate; dwp2 = 1.9; dwp4 = 0.7;     // tape: wow depth 1 ms (dwA) and flutter depth 0.08 ms (dfA), in samples; dwp2 / dwp4 = start phases of the R oscillators (L start at 0)
 gwarn = 0;
-eFc = eFx = 1; eRc = eRx = 0; lpSe = 0;
+eFc = eFx = 1; eRc = eRx = 0; lpSe = 0; eUc = eUx = 0;   // (eU: the echoes' side on the height loudspeakers, slider164)
 
 pkIL = pkIR = pkOL = pkOR = 0; hIL = hIR = hOL = hOR = -150; hO5 = -150; tO5 = 0; VSN = 24; vsB = alloc(2 * VSN); memset(vsB, 0, 2 * VSN); vsP = 0; tIL = tIR = tOL = tOR = 0; hTl = 0;
 pmdec = exp(-1 / (0.15 * srate));      // level meters: ~58 dB/s fall (time constant 150 ms)
@@ -2347,6 +2348,7 @@ function vbapset() local(f, k, n, i, j, t, nf, nr)
 (
   f = qFmt; qNS = FMN[f]; qNE = qNH = 0;
   k = 0; loop(qNS, FME[f * 16 + k] > 0 ? ( qRH[qNH] = k; qNH += 1; ) : ( qRE[qNE] = k; qNE += 1; ); k += 1; );
+  qHUg = qNH > 0 ? sqrt(2 / qNH) : 0;   // the echoes' side on the height loudspeakers ("above"): the power of one pair
   // insertion sort of both lists by azimuth (the azimuths come from SPKL - the ITU sliders move L / R / Ls / Rs)
   i = 1; loop(qNE - 1, j = i; while(j > 0 && SPKL[pinof(qRE[j - 1]) * 8 + 3] > SPKL[pinof(qRE[j]) * 8 + 3] ? ( t = qRE[j]; qRE[j] = qRE[j - 1]; qRE[j - 1] = t; j -= 1; 1; ) : 0); i += 1; );
   i = 1; loop(qNH - 1, j = i; while(j > 0 && SPKL[pinof(qRH[j - 1]) * 8 + 3] > SPKL[pinof(qRH[j]) * 8 + 3] ? ( t = qRH[j]; qRH[j] = qRH[j - 1]; qRH[j - 1] = t; j -= 1; 1; ) : 0); i += 1; );
@@ -4804,11 +4806,36 @@ function pskspk(x, y, ang, lab, hot, inw) local(ux, uy)
 // source or the listener. ITU = a circle round the middle of the room with L C R Rs Ls on it; Film = L C R across the screen wall, the surrounds as arrays on the side walls.
 // ATMOS / 7.1 LOUDSPEAKER (plan and 3D): ear level = a white circle with a gray outline, height = a smaller gray dot
 // (on the dashed inner ring, seen from above); the name sits outside, away from the listener. hot: the source snaps to it
-function atspk(x, y, ux, uy, lab, hot, hgt)
+function atspk(x, y, hot, hgt)
 (
   hgt ? ( col(hot ? cACTO : cDIM2, 1); CIF(x, y, 3.6, 1); col(hot ? cACTO : cMUTED, 1); CIF(x, y, 3.6, 0); )
       : ( col(cSURF, 1); CIF(x, y, 5.2, 1); col(hot ? cACTO : cMUTED, 1); CIF(x, y, 5.2, 0); hot ? CIF(x, y, 4.4, 0); );
-  !rvTX ? ( gfx_setfont(4); col(hot ? cACTO : (hgt ? cMUTED : cTEXT), 1); txt(lab, x - ux * (hgt ? 12 : 15), y - uy * (hgt ? 10 : 13), 1); );
+);
+// LABEL PLACEMENT for the loudspeaker names: a list of boxes already taken (the source, the listener, every loudspeaker,
+// the names placed so far). A name tries outside (away from the listener), then inside, then left and right of its
+// loudspeaker; when all four are taken it is left out - pointing at the loudspeaker shows it (see prospkA)
+ALB = alloc(4 * 64); alN = 0;
+function albadd(x0, y0, x1, y1) ( alN < 64 ? ( ALB[alN * 4] = x0; ALB[alN * 4 + 1] = y0; ALB[alN * 4 + 2] = x1; ALB[alN * 4 + 3] = y1; alN += 1; ); );
+function albfree(x0, y0, x1, y1) local(k, ok)
+(
+  ok = x0 >= VX + 2 && x1 <= VX + VW - 2 && y0 >= VY + 46 && y1 <= VY + VH - 2;   // inside the view, under the chip
+  k = 0; loop(alN, ok && x1 > ALB[k * 4] && x0 < ALB[k * 4 + 2] && y1 > ALB[k * 4 + 1] && y0 < ALB[k * 4 + 3] ? ok = 0; k += 1; );
+  ok;
+);
+function atlab(x, y, ux, uy, lab, hot, hgt) local(w, h, t, d, cx2, cy2, done)
+(
+  gfx_setfont(4); w = tws(lab) + 2; h = 9; d = hgt ? 11 : 14; done = 0; t = 0;
+  loop(4,
+    !done ? (
+      cx2 = t == 0 ? x - ux * d : (t == 1 ? x + ux * d : (t == 2 ? x - uy * (d + 2) : x + uy * (d + 2)));
+      cy2 = t == 0 ? y - uy * d : (t == 1 ? y + uy * d : (t == 2 ? y + ux * (d - 3) : y - ux * (d - 3)));
+      albfree(cx2 - w / 2, cy2 - h / 2, cx2 + w / 2, cy2 + h / 2) ? (
+        albadd(cx2 - w / 2, cy2 - h / 2, cx2 + w / 2, cy2 + h / 2);
+        col(hot ? cACTO : (hgt ? cMUTED : cTEXT), 1); txt(lab, cx2, cy2, 1); done = 1;
+      );
+    );
+    t += 1;
+  );
 );
 // the formats after 5.1: the ear ring, the dashed height ring (60 %), every loudspeaker of the format with its Dolby name, the LFE
 function prospkA() local(i, k, z, zh, cx, cy, ang, px, py, rr, tw, nh, f, p)
@@ -4829,12 +4856,27 @@ function prospkA() local(i, k, z, zh, cx, cy, ang, px, py, rr, tw, nh, f, p)
       i > 0 && (i & 1) ? ( col(cBORD, 0.7); LNW(px, py, qx, qy, 1); ); px = qx; py = qy; i += 1;
     );
   );
+  // the loudspeakers first (their dots are taken places), then the names around them
+  alN = 0;
+  PJ(sx, sy, sz); albadd(qx - 13, qy - 13, qx + 13, qy + 13); PJ(lx, ly, lz); albadd(qx - 13, qy - 13, qx + 13, qy + 13);
   k = 0;
   loop(FMN[f],
-    p = (k < 3 ? k : k + 1) * 8;
-    PJ(SPKG[p], SPKG[p + 1], SPKG[p + 2]);
-    ang = atan2(cy - qy, cx - qx);
-    atspk(qx, qy, cos(ang), sin(ang), spknm(FMID[f * 16 + k]), slider146 >= 0.5 && pro_on && qSnapK == k, FME[f * 16 + k] > 0);
+    p = (k < 3 ? k : k + 1) * 8; PJ(SPKG[p], SPKG[p + 1], SPKG[p + 2]);
+    atspk(qx, qy, slider146 >= 0.5 && pro_on && qSnapK == k, FME[f * 16 + k] > 0); albadd(qx - 6, qy - 6, qx + 6, qy + 6);
+    k += 1;
+  );
+  k = 0;
+  loop(FMN[f],   // ear level first: their names matter most
+    p = (k < 3 ? k : k + 1) * 8; PJ(SPKG[p], SPKG[p + 1], SPKG[p + 2]); ang = atan2(cy - qy, cx - qx);
+    !rvTX && FME[f * 16 + k] <= 0 ? atlab(qx, qy, cos(ang), sin(ang), spknm(FMID[f * 16 + k]), slider146 >= 0.5 && pro_on && qSnapK == k, 0);
+    k += 1;
+  );
+  k = 0;
+  loop(FMN[f],
+    p = (k < 3 ? k : k + 1) * 8; PJ(SPKG[p], SPKG[p + 1], SPKG[p + 2]); ang = atan2(cy - qy, cx - qx);
+    !rvTX && FME[f * 16 + k] > 0 ? atlab(qx, qy, cos(ang), sin(ang), spknm(FMID[f * 16 + k]), slider146 >= 0.5 && pro_on && qSnapK == k, 1);
+    // pointing at a loudspeaker: its name and level slider as a tip (also when its name had no room)
+    sqr(mx - qx) + sqr(my - qy) < 49 && !(mouse_cap & 1) ? ( tipon = 1; tipforce = 1; tipx = qx; tipy = qy + 14; sprintf(#atip, "%s – %s", spknm(FMID[f * 16 + k]), FME[f * 16 + k] > 0 ? "height loudspeaker" : "ear-level loudspeaker"); tipstr = #atip; );
     k += 1;
   );
   // LFE: a small dashed circle behind the listener, on the floor (not a direction - it is not panned)
@@ -4879,7 +4921,9 @@ function prospk() local(i, j, k, z, cx, cy, ang, px, py, lab, rr, tw, az, a)
         j += 1; );
     ) : (
       PJ(SPKG[k * 8], SPKG[k * 8 + 1], z);
-      pskspk(qx, qy, atan2(cy - qy, cx - qx), lab, slider146 >= 0.5 && pro_on && qSnapK == (i == 0 ? 2 : (i == 1 ? 0 : (i == 2 ? 1 : i))), i >= 3);   // hot: the loudspeaker the source snaps to
+      // (the name moves to the inner side when the source ball sits on its usual place - "C" under the "S" could not be read)
+      ang = atan2(cy - qy, cx - qx); px = qx; py = qy; PJ(sx, sy, sz);
+      pskspk(px, py, ang, lab, slider146 >= 0.5 && pro_on && qSnapK == (i == 0 ? 2 : (i == 1 ? 0 : (i == 2 ? 1 : i))), i >= 3 || sqr(px - cos(ang) * 16 - qx) + sqr(py - sin(ang) * 16 - qy) < 300);   // hot: the loudspeaker the source snaps to
     );
     i += 1;
   );
@@ -4939,13 +4983,18 @@ function srcpill(x, y) local(on, nf, hit, dpw)
       chip(x + 314 + dpw, y + 2, 64, 16, "Snap spk", slider146 >= 0.5, cSRTT) ? ( slider146 = slider146 >= 0.5 ? 0 : 1; slider_automate(slider146); click = 0; );
       tipbox(x + 314 + dpw, y + 2, 64, 16, "Snap to loudspeaker: the direct sound sits on the one loudspeaker nearest to the source's direction - a hard channel assignment. Reflections and reverb still come from the room");
     );
-    // DELAY ECHOES: their left / right difference in front (L / R), behind (Ls / Rs) or all around
-    x + 384 + dpw + 150 <= VX + VW - 8 ? (
-      segtrack(x + 384 + dpw, y + 2, 150, 16);
-      segp(x + 384 + dpw, y + 2, 150, 16, 3, 0, "Echo front", slider152 < 0.5, cDLTT) ? ( slider152 = 0; slider_automate(slider152); click = 0; );
-      segp(x + 384 + dpw, y + 2, 150, 16, 3, 1, "rear", slider152 >= 0.5 && slider152 < 1.5, cDLTT) ? ( slider152 = 1; slider_automate(slider152); click = 0; );
-      segp(x + 384 + dpw, y + 2, 150, 16, 3, 2, "around", slider152 >= 1.5, cDLTT) ? ( slider152 = 2; slider_automate(slider152); click = 0; );
-      tipbox(x + 384 + dpw, y + 2, 150, 16, "Delay in 5.1: where the left / right width of the echoes (Stereo or Ping-pong) plays – in front on L / R, behind on Ls / Rs, or around on all four. The echoes themselves still come from the source's place in the room");
+    // DELAY ECHOES: their left / right difference in front (L / R), behind (Ls / Rs / Lrs / Rrs), all around - or, in a
+    // format with height loudspeakers, above (slider164; the other three are slider152)
+    ehn = 0; ehk = 0; loop(FMN[fmcur()], FME[fmcur() * 16 + ehk] > 0 ? ehn += 1; ehk += 1; ); ehs = ehn > 0 ? 4 : 3; ehw = ehn > 0 ? 196 : 150;
+    eab = ehn > 0 && slider164 >= 0.5;
+    x + 384 + dpw + ehw <= VX + VW - 8 ? (
+      segtrack(x + 384 + dpw, y + 2, ehw, 16);
+      segp(x + 384 + dpw, y + 2, ehw, 16, ehs, 0, "Echo front", !eab && slider152 < 0.5, cDLTT) ? ( slider152 = 0; slider_automate(slider152); slider164 = 0; slider_automate(slider164); click = 0; );
+      segp(x + 384 + dpw, y + 2, ehw, 16, ehs, 1, "rear", !eab && slider152 >= 0.5 && slider152 < 1.5, cDLTT) ? ( slider152 = 1; slider_automate(slider152); slider164 = 0; slider_automate(slider164); click = 0; );
+      segp(x + 384 + dpw, y + 2, ehw, 16, ehs, 2, "around", !eab && slider152 >= 1.5, cDLTT) ? ( slider152 = 2; slider_automate(slider152); slider164 = 0; slider_automate(slider164); click = 0; );
+      ehn > 0 ? ( segp(x + 384 + dpw, y + 2, ehw, 16, ehs, 3, "above", eab, cDLTT) ? ( slider164 = 1; slider_automate(slider164); click = 0; ); );
+      tipbox(x + 384 + dpw, y + 2, ehw, 16, ehn > 0 ? "Delay in surround: where the left / right width of the echoes (Stereo or Ping-pong) plays – in front on L / R, behind on the rear pair, around on both, or above on the height loudspeakers. The echoes themselves still come from the source's place in the room"
+        : "Delay in surround: where the left / right width of the echoes (Stereo or Ping-pong) plays – in front on L / R, behind on the rear pair, or around on both. The echoes themselves still come from the source's place in the room");
     );
   );
   kchg && !(on || devm) ? setp(98, nf * 200); kchg = 0;
@@ -5663,7 +5712,7 @@ function axcon(which, nx, ny, thr)
 // They glide there in 0.35 s (prstep, every frame): the sound follows smoothly instead of jumping with a click.
 
 // MOTION PRESETS: practical moves for film - set the pattern and start it (from where the balls are)
-NMP = 14;
+NMP = 15;
 // SHAPES of the new patterns (audio thread copy - the GUI has its own, gmtpt): phase ph 0 … 1 -> amU, amV in -1 … 1
 // 5 Square: along the edge of a square (starts right of the center, like the circle); 6 Wave: left - right like the auto pan,
 // on a sine line (two waves across); 7 Drawn: the path drawn with the mouse, one round per cycle
@@ -5694,10 +5743,10 @@ function amtpt(p, ph) local(s, i0, i1, f)
 );
 // Returns the name of motion preset k.
 function mpname(k) ( k == 0 ? "Circle around the listener" : (k == 1 ? "Insect around the head" : (k == 2 ? "Car passing by" : (k == 3 ? "Motorbike, fast pass-by" : (k == 4 ? "Someone walks past" :
-  (k == 5 ? "Comes closer and goes away" : (k == 6 ? "Auto pan left - right" : (k == 7 ? "Up and down (ladder, lift)" : (k == 8 ? "Listener walks around the room" : (k == 9 ? "Listener walks through the room" : (k == 10 ? "Square around the listener" : (k == 11 ? "Slalom in front" : (k == 12 ? "Lying eight (∞)" : "Standing eight (8)")))))))))))); );
+  (k == 5 ? "Comes closer and goes away" : (k == 6 ? "Auto pan left - right" : (k == 7 ? "Up and down (ladder, lift)" : (k == 8 ? "Listener walks around the room" : (k == 9 ? "Listener walks through the room" : (k == 10 ? "Square around the listener" : (k == 11 ? "Slalom in front" : (k == 12 ? "Lying eight (∞)" : (k == 13 ? "Standing eight (8)" : "Fly over the listener"))))))))))))); );
 // Returns a one-line description of motion preset k.
 function mpdesc(k) ( k == 0 ? "the source circles the listener at its present distance, slowly" : (k == 1 ? "small and fast circles close to the ears" : (k == 2 ? "from where the source is to the right, 3 s" : (k == 3 ? "1.2 s, the pitch drops as it passes" : (k == 4 ? "a few meters from here to the right, 5 s" :
-  (k == 5 ? "forward and back from where it is" : (k == 6 ? "a sine across the room, 4 s per swing" : (k == 7 ? "the source rises and sinks" : (k == 8 ? "the listener circles the room center" : (k == 9 ? "the listener walks left and right" : (k == 10 ? "along the edges of a square around the listener" : (k == 11 ? "a wave line left and right from where it is, 10 s" : (k == 12 ? "a figure of eight lying on its side, from where it is" : "a figure of eight from front to back, from where it is")))))))))))); );
+  (k == 5 ? "forward and back from where it is" : (k == 6 ? "a sine across the room, 4 s per swing" : (k == 7 ? "the source rises and sinks" : (k == 8 ? "the listener circles the room center" : (k == 9 ? "the listener walks left and right" : (k == 10 ? "along the edges of a square around the listener" : (k == 11 ? "a wave line left and right from where it is, 10 s" : (k == 12 ? "a figure of eight lying on its side, from where it is" : (k == 13 ? "a figure of eight from front to back, from where it is" : "front to back over the head and back – the height speakers in Atmos"))))))))))))); );
 // the presets start from where source and listener are now - nothing is moved first; the size is kept inside the room
 function mpapply(k) local(rsc, W, D, lx0, ly0, sx0, sy0, sz0, mv, pat, ar, rate, sz, st, gl, mx0, my0, dx, dy, dd, j, a)
 (
@@ -5719,6 +5768,9 @@ function mpapply(k) local(rsc, W, D, lx0, ly0, sx0, sy0, sz0, mv, pat, ar, rate,
 // FIGURE EIGHT (lying / standing): written as a path into the slot in use, then run as Drawn
   k >= 12 ? ( pat = 7; ar = 1; rate = 0.1; sz = 2 / rsc; j = 0;
     loop(256, a = 2 * $pi * j / 256; MTDP[2 * j] = k == 12 ? sin(a) : 0.6 * sin(2 * a); MTDP[2 * j + 1] = k == 12 ? 0.6 * sin(2 * a) : sin(a); MTDP[514 + j] = 0; j += 1; );
+    // FLY OVER: a line from front to back through the listener and back again (cosine: it turns softly at both ends); the
+    // height is an arc with its top over the listener's head - half the Size above the ears
+    k == 14 ? ( ar = 0; rate = 0.08; sz = 3 / rsc; j = 0; loop(256, a = 2 * $pi * j / 256; MTDP[2 * j] = 0; MTDP[2 * j + 1] = -cos(a); MTDP[514 + j] = 0.5 * sqr(sin(a)); j += 1; ); );   // (-y = in front of the listener)
     MTDP[512] = 256; MTDP[513] = 0; memcpy(MTDS + 770 * min(3, max(0, floor(MTDS[3080] + 0.5))), MTDP, 770); );
   // a circle around the listener: radius and start = where the source is now (it does not jump)
   dx = sx0 - lx0; dy = sy0 - ly0; dd = sqrt(dx * dx + dy * dy);
@@ -5774,6 +5826,7 @@ function set51(i, v) (
   i == 149 ? ( slider149 = v; slider_automate(slider149); );
   i == 150 ? ( slider150 = v; slider_automate(slider150); );
   i == 151 ? ( slider151 = v; slider_automate(slider151); );
+  i == 164 ? ( slider164 = v; slider_automate(slider164); );
   i == 154 ? ( slider154 = v; slider_automate(slider154); );
   i == 155 ? ( slider155 = v; slider_automate(slider155); );
   i == 156 ? ( slider156 = v; slider_automate(slider156); );
@@ -6564,6 +6617,9 @@ k0 != qLFfc ? (
 );
 xLFG = slider141 >= 0.5 ? 10 ^ (min(10, max(-24, slider143)) / 20) : 0;
 eFx = slider152 < 0.5 ? 1 : (slider152 < 1.5 ? 0 : 0.70710678); eRx = slider152 < 0.5 ? 0 : (slider152 < 1.5 ? 1 : 0.70710678);   // 5.1: where the echoes' left / right difference plays
+// "Above" (slider164, formats with height loudspeakers): the echoes' side plays on the height loudspeakers only
+eUx = 0; slider164 >= 0.5 ? ( k0 = 0; loop(FMN[max(1, fmcur())], FME[max(1, fmcur()) * 16 + k0] > 0 ? eUx = 1; k0 += 1; ); );
+eUx ? ( eFx = 0; eRx = 0; );
 // the level of every loudspeaker of the format (its slider: FMS - 5.1: 147 ... 151 as before; Lrs ... Rtr: 154 ... 163)
 k0 = 0; loop(FMN[max(1, fmcur())], qTG[k0] = 10 ^ (min(6, max(-24, slider(FMS[max(1, fmcur()) * 16 + k0]))) / 20); k0 += 1; );
 mdcmov = 0; k0 = 0; loop(mdN, abs(mdM[k0 * 6] - mdC0[k0]) > 0.000000001 || abs(mdM[k0 * 6 + 1] - mdC1[k0]) > 0.000000001 ? ( mdcmov = 1; mdD0[k0] = (mdM[k0 * 6] - mdC0[k0]) / samplesblock; mdD1[k0] = (mdM[k0 * 6 + 1] - mdC1[k0]) / samplesblock; ) : ( mdD0[k0] = mdD1[k0] = 0; ); k0 += 1; );
@@ -6880,12 +6936,14 @@ dlhold > 0 || shold > 0 ? (                   // (also the input's stereo width,
   dsv *= (cGL[0] + cGR[0]) * 0.5; dirL += dsv; dirR -= dsv;
   pro_on ? (
     // 5.1: the input's own side stays on L / R; the ECHOES' side sits in front (L / R), behind (Ls / Rs) or on all four (slider152)
-    eFc += (eFx - eFc) * sm; eRc += (eRx - eRc) * sm;
+    eFc += (eFx - eFc) * sm; eRc += (eRx - eRc) * sm; eUc += (eUx - eUc) * sm;
     eRc > 0.00001 || eFc < 0.99999 ? (
       dse = dlyreadhq(esbuf, MAXIN, wi, cDL[0]);
       lpSe = dse + (lpSe - dse) * cA[0]; dse = lpSe + (dse - lpSe) * cSM[0];
       dse *= (cGL[0] + cGR[0]) * 0.5;
       qDR[0] += dsv - dse * (1 - eFc); qDR[1] -= dsv - dse * (1 - eFc); qDR[qBK0] += dse * eRc; qDR[qBK1] -= dse * eRc;   // (qBK0 / qBK1: the back pair)
+      // above: every height loudspeaker, the left ones + and the right ones - (qHUg keeps the power of one pair)
+      eUc > 0.00001 ? ( qjj = 0; loop(qNH, qkk = qRH[qjj]; qDR[qkk] += (FMA[qFmt * 16 + qkk] < 0 ? dse : -dse) * eUc * qHUg; qjj += 1; ); );
     ) : ( qDR[0] += dsv; qDR[1] -= dsv; lpSe = 0; );
   );
 ) : ( lpSd = 0; lpSe = 0; );
@@ -7816,7 +7874,7 @@ function fmwarn() (
   sprintf(#fmw, "This track has %d channels – %s needs %d. Set the track (or the plug-in's output) to %s; until then Ahh plays stereo", num_ch, fmname(fmcur()), fmch(fmcur()), fmname(fmcur()));
   #fmw;
 );
-FMMW = 196; FMIH = 18; FMMH = 10 * FMIH + 8;
+FMMW = 196; FMIH = 18; FMMH = 10 * FMIH + 8 + 26;   // (+ the trademark note at the end)
 function fmmhit() local(px, py, k)   // the row under the mouse (0 ... 9), -1 inside the box, -2 outside
 (
   px = (mouse_x - fmGX) / fmGS; py = (mouse_y - fmGY) / fmGS;
@@ -7842,6 +7900,8 @@ function fmmdraw() local(gsS, gxS, gyS, r, f, iy, hv, sel)
     );
     r += 1;
   );
+  col(cHAIR, 1); R(fmmx + 8, fmmy + 4 + 10 * FMIH + 2, FMMW - 16, 1);
+  col(cDIM2, 1); gfx_setfont(7); txt("Dolby Atmos is a registered trademark", fmmx + 12, fmmy + 4 + 10 * FMIH + 10, 0); txt("of Dolby Laboratories.", fmmx + 12, fmmy + 4 + 10 * FMIH + 20, 0);
   gs = gsS; gox = gxS; goy = gyS; setfonts();
 );
 // the View list (Expert): six switches with a check mark and a help line each; a click switches one and keeps the list
@@ -8174,17 +8234,24 @@ secopen(7) ? (
     // Input | Dry / wet | Output; bottom row: correlation and the limiter's gain reduction
 // BASIC: the same look, compact - spectrum | output meters, faders Dry / wet | Output
     q51 = !basic && slider136 >= 0.5;   // RoomservicePro: the 5.1 output - six meters, the vectorscope, the LFE / Center controls
+    omNH = 0; omA = fmcur() >= 2; omA ? ( hok = 0; loop(FMN[fmcur()], FME[fmcur() * 16 + hok] > 0 ? omNH += 1; hok += 1; ); );   // omNH: height loudspeakers (the last channels)
     om51 = slider136 >= 0.5;   // surround: a meter per output channel in every view (Basic too); the surround controls only in Expert (q51)
     omN = om51 ? outN() : 2; omA = fmcur() >= 2;   // omA: 7.1 / Atmos - Basic has no spectrum then, the meters take the width
-    in6 = inN() == 6; mon1 = inN() == 1; omw = in6 ? 128 : 64; omw2 = om51 ? max(128, omN * 18 + 20) : 64; omy = IOY + (basic ? 44 : 54); omh = IOH - (basic ? 44 + 46 : 54 + 80); omx1 = IOX + 14; omx2 = IOX + IOW - 14 - omw2; basic && om51 ? ( omh -= 10; ); basic && omA ? ( omx2 = IOX + 14; omw2 = IOW - 28; ); omp = om51 ? min(18, (omw2 - 20) / omN) : 26; omst = omp < 15; omst ? ( omh -= 9; );   // omst: the names in two rows (the bars a little shorter)   // (Basic, 5.1: the six channel names stay clear of the Output fader's text)   // 8 px more under the meters - L / R sat on the fader names
+    in6 = inN() == 6; mon1 = inN() == 1; omw = in6 ? 128 : 64; omw2 = om51 ? max(128, omN * 18 + 20 + (omNH > 0 ? 6 : 0)) : 64; omy = IOY + (basic ? 44 : 54); omh = IOH - (basic ? 44 + 46 : 54 + 80); omx1 = IOX + 14; omx2 = IOX + IOW - 14 - omw2; basic && om51 ? ( omh -= 10; ); basic && omA ? ( omx2 = IOX + 14; omw2 = IOW - 28; ); omHS = omN - omNH; omp = om51 ? min(18, (omw2 - 20 - (omNH > 0 ? 6 : 0)) / omN) : 26;   // omHS: the first height channel (a 6 px gap before it)
+    omst = omp < 15; omst ? ( omh -= 9; );   // omst: the names in two rows (the bars a little shorter)   // (Basic, 5.1: the six channel names stay clear of the Output fader's text)   // 8 px more under the meters - L / R sat on the fader names
     gj = basic ? 1 : 0;
     loop(basic ? 1 : 2,
       omx = gj == 0 ? omx1 : omx2; omwj = gj == 0 ? omw : omw2; om6 = om51 && gj == 1; io6 = om6 || (in6 && gj == 0);   // io6: six bars in this group (5.1 output, or a 5.1 input)
-      !basic ? ( col(cMUTED, 1); gfx_setfont(4); gj == 1 && om6 ? sprintf(#omt, "Output %s", fmname(fmcur())) : strcpy(#omt, gj == 0 ? (in6 ? "Input 5.1" : (mon1 ? "Input mono" : "Input")) : "Output"); txt(#omt, omx + omwj / 2, IOY + 30, 1); );
+      !basic ? ( col(cMUTED, 1); gfx_setfont(4); gj == 1 && om6 ? sprintf(#omt, "Output %s", fmname(fmcur())) : strcpy(#omt, gj == 0 ? (in6 ? "Input 5.1" : (mon1 ? "Input mono" : "Input")) : "Output");
+        gj == 1 && om6 && omNH > 0 ? (   // Atmos: "Bed 7.1" over the ear-level channels, "Height" over the height channels
+          sprintf(#omt, "Bed %s", fmcur() <= 4 ? "5.1" : (fmcur() <= 6 ? "7.1" : "9.1")); txt(#omt, omx + 10 + omHS * omp / 2 - 2, IOY + 30, 1);
+          txt("Height", omx + 10 + 6 + (omHS + omNH / 2) * omp - 2, IOY + 30, 1);
+          col(cHAIR, 1); R(omx + 12, IOY + 38, omHS * omp - 8, 1); R(omx + 10 + 6 + omHS * omp + 2, IOY + 38, omNH * omp - 8, 1);
+        ) : txt(#omt, omx + omwj / 2, IOY + 30, 1); );
       gk = 0;
       loop(om6 ? omN : (io6 ? 6 : (gj == 0 && mon1 ? 1 : 2)),
         omv = gj == 0 ? (in6 ? (gk == 0 ? mIL : (gk == 1 ? mIR : (gk == 2 ? mJC : (gk == 3 ? mJF : (gk == 4 ? mJS : mJT))))) : (gk == 0 ? mIL : mIR)) : (gk == 0 ? mOL : (gk == 1 ? mOR : (aidle ? 0 : mmout(gk)))); mdb = dbs(omv);
-        bx = omx + 10 + gk * (om6 ? omp : (io6 ? 18 : 26)) + (gj == 0 && mon1 ? 13 : 0);   // (mono: the one bar in the middle of the group)
+        bx = omx + 10 + gk * (om6 ? omp : (io6 ? 18 : 26)) + (om6 && omNH > 0 && gk >= omHS ? 6 : 0) + (gj == 0 && mon1 ? 13 : 0);   // (mono: the one bar in the middle of the group)
         om6 && omp < 16 ? mbarV(bx + 8 - (omp - 4) / 2, omy, omp - 4, omh, mdb) : mbarV(bx + 2, omy, 12, omh, mdb);   // a smooth bar (narrower when many)
         gk == 0 ? ( col(cDIM2, 1); i = 0; loop(5, sdb = i == 0 ? -3 : (i == 1 ? -6 : (i == 2 ? -12 : (i == 3 ? -24 : -48))); sy0 = omy + omh * (1 - lin2f(sdb, -60, 0)); R(bx - 2, sy0 - 0.4, 3, 0.8); i += 1; ); );
         col(cMUTED, 1); gfx_setfont(7); txt(om6 ? outnm(gk) : (io6 ? (gk == 0 ? "L" : (gk == 1 ? "R" : (gk == 2 ? "C" : (gk == 3 ? "LFE" : (gk == 4 ? "Ls" : "Rs"))))) : (gj == 0 && mon1 ? "M" : (gk == 0 ? "L" : "R"))), bx + 8, omy + omh + 8 + (om6 && omst && (gk & 1) ? 9 : 0), 1);
@@ -8197,7 +8264,7 @@ secopen(7) ? (
         gk += 1;
       );
       io6 ? ( mdh = gj == 0 ? hIn : hOut; col(mdh > -0.05 ? cIOTT : cTEXT, 1); gfx_setfont(6); mdh < -59.9 ? strcpy(#w1, "-inf") : sprintf(#w1, "%.1f", mdh); txt(#w1, om6 ? omx + 10 + omN * omp / 2 - 2 : omx + 10 + 54, omy - 8, 1); );   // (surround: one held peak over all channels)
-      mh = gj == 0 ? hIn : hOut; mh > -60 ? ( col(mh > -1 ? cIOTT : cTEXT, 1); R(omx + 8 + (gj == 0 && mon1 ? 13 : 0), omy + omh * (1 - lin2f(mh, -60, 0)) - 0.6, io6 ? (om6 ? omN * omp - 6 : 110) : (gj == 0 && mon1 ? 20 : 46), 1.2); );   // peak hold
+      mh = gj == 0 ? hIn : hOut; mh > -60 ? ( col(mh > -1 ? cIOTT : cTEXT, 1); R(omx + 8 + (gj == 0 && mon1 ? 13 : 0), omy + omh * (1 - lin2f(mh, -60, 0)) - 0.6, io6 ? (om6 ? omN * omp - 6 + (omNH > 0 ? 6 : 0) : 110) : (gj == 0 && mon1 ? 20 : 46), 1.2); );   // peak hold
       gj == 1 ? (                                                        // limiter gain reduction: a thin bar from the top (output color)
         grdb = -dbs(mGV); clipon && grdb > 0.05 ? ( col(cIOTT, 1); R(omx + omwj - 4, omy, 3, omh * min(1, grdb / 12)); );
       );
@@ -10964,9 +11031,12 @@ function hlpdraw() local(cw, two, cx, cy, hpch, x1, x2, w1, y, ya, yb)
   ya = y; y = two ? cy + 54 : y;
   y += hlpsec(x2, y, w1, "Four ways to keep a sound", "A / B = compare quickly while you work (not saved; Match level plays both equally loud). Snapshots 1–16 = saved in this project: click = load, Save then a slot = store (a slot in use asks once), right-click = rename / overwrite / clear, keys 1–8 and Shift+1–8 (Tabs view: Shift+1–8 only, 1–8 open the tabs, 0 = All); Snapshot Morph blends them and can be automated. Room presets = typical rooms for every project. My rooms = your own rooms, kept on this computer.");
   y += hlpsec(x2, y, w1, "Motion (Expert)", "Moves the source, the listener or both on a pattern: Circle or Square (around the listener, its own spot or the room center), Left – right, Front – back, Up – down, Wave, a Drawn path (Draw: draw it in the Stage View) or Pass-by (once along a straight line through its own spot, A to B in one cycle time – the status shows the speed in m/s; it starts again with every playback start and loop). Rate in Hz or locked to the tempo (bars and notes), Size in meters, Start = where it begins, Glide = fade in / out. It runs with REAPER's transport, so every playback sounds the same; free-running while stopped. On / off, pattern, rate and size are automatable and stored in snapshots and A / B. The positions are written to the Source / Listener X, Y and height parameters, so REAPER can record the movement as automation (Write or Latch); an envelope in read mode on them overrides the pattern. The Stage View draws the path; Stop on its sign switches it off.");
+  y += hlpsec(x2, y, w1, "Surround and Dolby Atmos", "The switch beside the logo: Stereo, or a surround format – 5.1, 7.1 or a Dolby Atmos® bed (5.1.2 … 9.1.6). The track needs that many channels; a yellow dot says when it has fewer. The Stage View shows every loudspeaker (ear level on the ring, height loudspeakers on the dashed inner ring), Output has a meter and a level field for each channel.");
   y += hlpsec(x2, y, w1, "Layout", "Drag the edges and corners of the modules and the column divider. Tabs: drag the corner of the module = larger / smaller (double-click = automatic), the bar over the tabs = height of the Stage View, Fit = the module as large as the window allows. Fit all = every module in the window, Lock GUI = the layout stays. V hides the Stage View, the magnifier enlarges a module – or key Z: in Tabs the open module, in All / Fit the module or the Stage View under the mouse (Z again or Esc = back).");
   y += hlpsec(x2, y, w1, "Most used keys", "1 … 9 tabs (Tabs view) or snapshots  ·  Ctrl/Cmd+Z undo  ·  arrows move the listener  ·  [ ] tabs  ·  0 Tabs / All  ·  Z zoom  ·  V Stage View  ·  Esc closes  ·  hold Ctrl/Cmd = help text under the mouse  ·  ? every key");
   yb = max(ya, y) + 4;
+  // trademark notice, full width at the end of the page
+  col(cDIM2, 1); gfx_setfont(7); yb += wrapt("Dolby and Dolby Atmos are registered trademarks of Dolby Laboratories Licensing Corporation. Ahh! is not affiliated with, sponsored or endorsed by Dolby Laboratories.", x1, yb + 4, cw - 40, 12) + 10;
   // the keys page (its screen place is kept for the click test at the start of the next frame)
   hlpYr = yb - pgBY; hlpH = hlpYr + 10;                                               // the body as tall as its text (next frame)
   );

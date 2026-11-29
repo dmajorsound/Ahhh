@@ -1,7 +1,7 @@
 desc: Ahh
 //tags: reverb room acoustics image-source filter education surround
 //author: Bernd Dormayer
-//version: 1.4.0
+//version: 1.4.1
 //
 // Physical room reverb:
 //   Direct sound  : delay r/c, level 1/r, air absorption, stereo by facing direction (level + delay)
@@ -216,7 +216,7 @@ options:want_all_kb
 
 @init
 // THE VERSION, once: the footer text (the desc line and //version above must say the same)
-strcpy(#verstr, "V 1.4.0 - developed with AI assistance");
+strcpy(#verstr, "V 1.4.1 - developed with AI assistance");
 ext_noinit = 1;                            // do not re-run @init at every playback start
 gfx_ext_retina = 1;
 C_SND = 343;
@@ -8925,7 +8925,7 @@ thm_open && click ? (
 roombx = 242 + tbOff; roomby = 11; roombw = 98; roombh = 17;
 roommx = roombx; roommy = roomby + roombh + 4; roomih = 16; RMCW = 240; RMHH = 16; roommw = 2 * RMCW + 12;
 NOPOS = -99999;
-rmhy = roommy + 6; rsqx = roommx + 8; rsqw = 116; rsvw = 104; rsvx = roommx + roommw - 8 - rsvw;   // header: search field, Save room
+rmhy = roommy + 6; rsqx = roommx + 8; rsqw = 106; rsvw = 92; rsvx = roommx + roommw - 8 - rsvw;   // header: search field, Save room
 rmyl = roommy + 30; rmyr = rmyl; rmfirst = -1; urfirst = -1;
 // MY ROOMS (the ones the search finds): two columns under one heading
 urnv = 0; u = 0; loop(URM, urX[u] = NOPOS; urb[u * URL] && bmatch(urb + u * URL + 2, rqb, rqlen) ? ( urX[u] = 0; urnv += 1; ); u += 1; );

@@ -1,6 +1,6 @@
-# Ahh! 1.4.1 – stereo and 5.1 in one (formerly Roomservice) – nativer VST3/AU/CLAP-Port (JUCE)
+# Ahh! 1.5.0 – stereo, 5.1, 7.1 and Dolby Atmos beds in one (formerly Roomservice) – nativer VST3/AU/CLAP-Port (JUCE)
 
-Nativer C++-Port von `Roomservice.jsfx` (Version 1.4.1, Stereo and 5.1) als VST3 und CLAP (macOS zusätzlich AU).
+Nativer C++-Port von `Roomservice.jsfx` (Version 1.5.0, Stereo, 5.1, 7.1 und Dolby-Atmos-Beds bis 9.1.6) als VST3 und CLAP (macOS zusätzlich AU).
 Audio und Oberfläche sind die der JSFX. Es läuft keine EEL2-Engine mit, der ganze Code ist kompiliertes C++.
 
 ## Wie der Port gebaut ist
@@ -54,3 +54,5 @@ Wichtig: `-ffp-contract=off` (bzw. `/fp:precise`) nicht entfernen, sonst stimmt 
 - Oberfläche: Basic- und Expert-Ansicht gezeichnet, Klicks und Drags (Quelle im Stage View) funktionieren,
   Drags melden Touch-Automation an den Host
 - Getestet nur unter Linux (Xvfb, eigener Test-Host). Nicht getestet: REAPER, andere DAWs, macOS, Windows, Retina.
+
+Dolby and Dolby Atmos are registered trademarks of Dolby Laboratories Licensing Corporation. Ahh! is not affiliated with, sponsored or endorsed by Dolby Laboratories.

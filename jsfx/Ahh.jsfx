@@ -7661,7 +7661,7 @@ function tabrow() local(n, i, id, q, x, w, on, act, c, hit, dhit, shit, cy, sq, 
     id = tbo[i]; q = tabq(id); c = tabc(id); act = id == tabsel; on = id == 15 ? isfree : (id == 4 && isfree ? vopt[RFB + 14] < 0.5 && (vopt[RFB] >= 0.5 || vopt[RFB + 6] >= 0.5) : (q > 0 ? (id == 1 ? ston(q) && !isfree : ston(q)) : 1)); sq = q > 0 ? stsolo(q) : 0; tdq = q > 0 || id == 15 || (id == 4 && isfree);   // Reflectors (Walls tab outdoors) - a round on / off button like Barrier // Free field and Room switch each other (the dot of the one that is off brings it back)
     q > 0 ? ststat(q == 6 ? 6 : q) : ( id == 7 ? ststat(6) : ( id == 14 ? mtstat() : ( id == 15 ? strcpy(#sts, isfree ? "outdoors" : "off") : ( id == 4 && isfree ? sprintf(#sts, "R1 %s · R2 %s", rflName(vopt[RFB]), rflName(vopt[RFB + 6])) : strcpy(#sts, #wmt) ) ) ) );
     gfx_setfont(7); stw2 = tws(tabref(id));   // a fixed width per tab - it does not jump with its values (longer status text is shortened)
-    gfx_setfont(2); nw = max(tws(tabname(id)), stw2); nw -= (nw - tws(tabname(id))) * tbcut; mmtw = act && id != 7 ? mmWd() + 10 : 0; w = 28 + nw + (sq > 0 ? 22 : 0) + 2 + mmtw;
+    gfx_setfont(2); nw = max(tws(tabname(id)), stw2); nw -= (nw - tws(tabname(id))) * tbcut; w = 28 + nw + (sq > 0 ? 22 : 0) + 2;   // no level meter in the tab chips (saves width)
     hit = inbox(x, TBY + 2, w, TBH); dhit = tdq && sqr(mx - (x + 12)) + sqr(my - cy) < 56;
     sx = x + w - 24; shit = sq > 0 && inbox(sx - 2, cy - 9, 20, 18);
     act ? ( tbAX = x; tbAW = w; col(c, 1); cCTLon ? ( RR(x - 1.2, TBY - 1.2, w + 2.4, TBH + 6.6, 7.2); col(szoom ? cSURF : mixc(cSURF, c, cCTLon == 2 ? 0.22 : 0.16), 1); RR(x, TBY, w, TBH + 6, 6); R(x, TAY - 2, w, 6); ) : ( RR(x - 1.6, TBY - 1.6, w + 3.2, TBH + 7, 7.4); col(cSURF, 1); RR(x, TBY, w, TBH + 6, 6); R(x, TAY - 2, w, 6); ); )   // the active tab: a frame in the module color, 1.6 wide (no line over the title)
@@ -7670,7 +7670,6 @@ function tabrow() local(n, i, id, q, x, w, on, act, c, hit, dhit, shit, cy, sq, 
           : ( col(c, 1); RR(x + 9.5, cy - 6, 3, 12, 1.5); );
     col(act ? cTEXT : (on ? cMUTED : cDIM2), 1); gfx_setfont(2); txt(tabname(id), x + 24, cy - 5, 0);
     col(on ? cMUTED : cDIM2, 1); gfx_setfont(7); txtfit(#sts, x + 24, cy + 7, nw);
-    mmtw > 0 && mmN < MMCAP ? ( mmB[mmN * 5] = x + w - (sq > 0 ? 28 : 6); mmB[mmN * 5 + 1] = cy; mmB[mmN * 5 + 2] = gs; mmB[mmN * 5 + 3] = gox; mmB[mmN * 5 + 4] = goy; mmN += 1; );   // In / Out level of the open module
     sq > 0 ? (
       soloM == sq ? ( col(cAMB, 1); RR(sx, cy - 7, 16, 14, 4); col(0xFFFFFF, 1); ) : ( col(shit ? cTEXT : cBORD, 1); RRO(sx, cy - 7, 16, 14, 4); col(shit ? cTEXT : cMUTED, 1); );   // (S centered on both lines)
       gfx_setfont(6); txt("S", sx + 8, cy, 1);
@@ -11142,6 +11141,12 @@ zrh ? ( tipon = 1; tipforce = 0; tipstr = zoomv ? "Back to the normal view (Esc 
   SIX = INX + 14;
 );
 zoomv ? ( SIX = ZBX + 14; );
+// IN / OUT METER in the Stage View heading (every view, Basic and Expert, also in the zoom): the plugin's input and output, always on.
+// Small bars right after the title buttons; the mouse over it opens the large meter with channel names (mmflush / mmpop)
+mmN < MMCAP ? (
+  mmB[mmN * 5] = SIX + mmWd(); mmB[mmN * 5 + 1] = vay; mmB[mmN * 5 + 2] = gs; mmB[mmN * 5 + 3] = gox; mmB[mmN * 5 + 4] = goy; mmN += 1;   // (x = its right edge)
+  SIX += mmWd() + 12;   // the view tabs start after it
+);
 // MORPH in the heading (tabs): a fader beside the snapshot name - off, 1 … 16 = that snapshot, between = a blend; automatable
 tabm && !zoomv ? (
   mrk = slider64; mphx = VX + VW - 78 - 212 - 134;

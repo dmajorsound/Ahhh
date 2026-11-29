@@ -1,7 +1,7 @@
 desc: Ahh
 //tags: reverb room acoustics image-source filter education surround
 //author: Bernd Dormayer
-//version: 1.3.4
+//version: 1.3.5
 //
 // Physical room reverb:
 //   Direct sound  : delay r/c, level 1/r, air absorption, stereo by facing direction (level + delay)
@@ -185,7 +185,7 @@ options:want_all_kb
 
 @init
 // THE VERSION, once: the footer text (the desc line and //version above must say the same)
-strcpy(#verstr, "V 1.3.4 - developed with AI assistance");
+strcpy(#verstr, "V 1.3.5 - developed with AI assistance");
 ext_noinit = 1;                            // do not re-run @init at every playback start
 gfx_ext_retina = 1;
 C_SND = 343;
@@ -3651,7 +3651,7 @@ function baricon(t, cx, cy, c)
   );
 );
 // Draws a rounded surface card (radius 8; bordered in mono mode) and stores its position/width in crdX, crdY, crdW.
-function card(x, y, w, h) ( crdX = x; crdY = y; crdW = w; crdH = h; col(cSURF, 1); RR(x, y, w, h, 10); monoOn ? ( col(cBORD, 1); RRO(x, y, w, h, 10); ); );
+function card(x, y, w, h) ( crdX = x; crdY = y; crdW = w; crdH = h; col(cSURF, 1); RR(x, y, w, h, 10); monoOn ? ( col(cBORD, 1); RRO(x, y, w, h, 10); ) : ( !darkmode ? ( col(0xD9DADF, 1); RRO(x, y, w, h, 10); ); ); );   // light: white on white - a fine outline holds the panel
 // (the module ON / OFF switch is the round power button tgl() below; chip is the pill toggle)
 // pill toggle: filled in its color when on, outlined when off; returns 1 on click
 function chip(x, y, w, h, s, act, c) local(hit)
@@ -8974,14 +8974,15 @@ monoOn ? (
   cACT = 0x2F5382; cACTX = 0xEAF3FF; cACTO = 0x7FBEFF; cSRC = 0x9DEBC0; cLIS = 0xFFFFFF; cWALLV = 0xC6C7CD;
   cCTL = 0xE4E5E9; cCTLon = 2;
   ) : (
-  cBG = 0xE6E6E8; cSURF = 0xF8F8F9; cBORD = 0xBABBC0; cTEXT = 0x2B2E33; cMUTED = 0x62666D; cLINE = 0xEAEAEC; cHAIR = 0xCDCED2;
-  cDIM = 0xA2A4A9; cDIM2 = 0x82848A; cSTAGE = 0xF8F8F9; cVIEWT = 0xDFDFE2; cINK = 0x2B2E33;
+  cBG = 0xFFFFFF; cSURF = 0xFFFFFF; cBORD = 0xBABBC0; cTEXT = 0x2B2E33; cMUTED = 0x62666D; cLINE = 0xEAEAEC; cHAIR = 0xCDCED2;
+  cDIM = 0xA2A4A9; cDIM2 = 0x82848A; cSTAGE = 0xFFFFFF; cVIEWT = 0xDFDFE2; cINK = 0x2B2E33;
   cRMTT = cBARTT = cWALTT = cIOTT = cRVTT = cFLTT = cDLTT = cMOTT = 0x4C93DC;
   cSRTT = cFFTT = 0x3FA874;
   cACT = 0xD3E5F8; cACTX = 0x1A4A86; cACTO = 0x4C93DC; cSRC = 0x3FA874; cLIS = 0x3A3E46; cWALLV = 0x585C64;
   cCTL = 0x565A62; cCTLon = 1;
   );
 );
+cBARG = !monoOn && !darkmode ? 0xE6E6E8 : cBG;   // light: the page is white, the top bar and the footer stay gray
 cBARV = darkmode ? 0xC9D1DB : 0x5A5F67; cCRV = darkmode ? 0xA7B4C4 : 0x6A7580; cAMB = darkmode ? 0xB5A9E0 : 0x8D80BB; cWARN = darkmode ? 0xD9C66A : 0xB59B2A;
 cGLS = monoOn ? cTEXT : (darkmode ? 0x6FB1F0 : 0x185FA5);
 cDLS = monoOn ? cTEXT : (darkmode ? 0xE59BD0 : 0xB9529A);   // the delay echoes as a signal (Timeline, waves, plate) - magenta, apart from the blue early reflections // glass (window), the direct sound line, the wave ring - a light blue on the dark stage (the dark blue had no contrast there)
@@ -12417,6 +12418,7 @@ function updnote(ty) local(x, w, h, mh, mw, xr, cx, cy)
 // (the same in every dmajorsound plugin; the mark stays 8 units clear of the window resize corner)
 function dmfoot(ly, ty) local(tw, th, mh, mw)
 (
+  cBARG != cBG ? ( col(cBARG, 1); gfx_rect(0, floor(goy + (ly - 1.5) * gs + 0.5), gfx_w, gfx_h); );   // the gray footer, window wide down to the edge
   col(cHAIR, 1); PXR(12, ly, WT - 24, 1); gfx_rect(gpx0, gpy0, gpw, max(1, floor(gs * 0.5 + 0.5)));
   mh = 10; mw = mh * LGW / LGH;
   dmlogo(WT - 20 - mw, ty - mh / 2, mh);
@@ -12462,6 +12464,7 @@ gclp = 0;   // the clipping of the room view never reaches the top bar
 col(cBG, 1); gfx_rect(0, 0, gfx_w, gfx_h);
 
 szoom ? ( gs = gsN; gox = goxN; goy = goyN; WT = WTN; HT = HTN; setfonts(); mx = (mouse_x - gox) / gs; my = (mouse_y - goy) / gs; );
+cBARG != cBG ? ( col(cBARG, 1); gfx_rect(0, 0, gfx_w, floor(goy + (basic || learn ? 34 : 41) * gs + 0.5)); );   // the gray top bar, window wide
 // ---------- top bar ----------
 // THE NAME AND THE MARK keep one size in every view (Basic, Expert, Tabs, All, Learn): drawn at gT (window only), not at the page scale;
 // vertically centered on the switch row, the view switches start after them (tbOff)

@@ -206,6 +206,7 @@ struct Gen : Runtime {
   double g_cacto = 0;
   double g_cactx = 0;
   double g_camb = 0;
+  double g_cbarg = 0;
   double g_cbartt = 0;
   double g_cbarv = 0;
   double g_cbg = 0;

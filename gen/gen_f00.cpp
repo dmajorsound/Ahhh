@@ -343,7 +343,7 @@ double Gen::F_bxing(double l_fx, double l_fz, double l_d1, double l_d2) {
 
 double Gen::F_card(double l_x, double l_y, double l_w, double l_h) {
   
-  return ((void)((g_crdx = l_x)), (void)((g_crdy = l_y)), (void)((g_crdw = l_w)), (void)((g_crdh = l_h)), (void)(F_col(g_csurf, 1.0)), (void)(F_rr(l_x, l_y, l_w, l_h, 10.0)), (B(g_monoon) ? (double)((void)(F_col(g_cbord, 1.0)), F_rro(l_x, l_y, l_w, l_h, 10.0)) : 0.0));
+  return ((void)((g_crdx = l_x)), (void)((g_crdy = l_y)), (void)((g_crdw = l_w)), (void)((g_crdh = l_h)), (void)(F_col(g_csurf, 1.0)), (void)(F_rr(l_x, l_y, l_w, l_h, 10.0)), (B(g_monoon) ? (double)((void)(F_col(g_cbord, 1.0)), F_rro(l_x, l_y, l_w, l_h, 10.0)) : (double)((!B(g_darkmode)) ? (double)((void)(F_col(14277343.0, 1.0)), F_rro(l_x, l_y, l_w, l_h, 10.0)) : 0.0)));
 }
 
 double Gen::F_chev(double l_x, double l_y, double l_dx, double l_dy, double l_len, double l_wd) {
@@ -468,7 +468,7 @@ double Gen::F_dl(double l_x1, double l_y1, double l_x2, double l_y2, double l_da
 
 double Gen::F_dmfoot(double l_ly, double l_ty) {
   double l_mh = 0.0, l_mw = 0.0, l_th = 0.0, l_tw = 0.0; 
-  return ((void)(F_col(g_chair, 1.0)), (void)(F_pxr(12.0, l_ly, (g_wt - 24.0), 1.0)), (void)(gfx_rect({g_gpx0, g_gpy0, g_gpw, rt_max(1.0, rt_floor(((g_gs * 0.5) + 0.5)))})), (void)((l_mh = 10.0)), (void)((l_mw = (l_mh * (g_lgw / g_lgh)))), (void)(F_dmlogo(((g_wt - 20.0) - l_mw), (l_ty - (l_mh / 2.0)), l_mh)), (void)(gfx_setfont({7.0})), (void)(strcpy(90006.0, 10068.0)), (void)(gfx_measurestr(90006.0, l_tw, l_th)), (void)(F_col(g_cmuted, 1.0)), F_txt(90006.0, (((g_wt - 20.0) - l_mw) - (l_mh / 2.0)), l_ty, 2.0));
+  return ((void)((NE(g_cbarg, g_cbg) ? (double)((void)(F_col(g_cbarg, 1.0)), gfx_rect({0.0, rt_floor(((g_goy + ((l_ly - 1.5) * g_gs)) + 0.5)), v_gfx_w, v_gfx_h})) : 0.0)), (void)(F_col(g_chair, 1.0)), (void)(F_pxr(12.0, l_ly, (g_wt - 24.0), 1.0)), (void)(gfx_rect({g_gpx0, g_gpy0, g_gpw, rt_max(1.0, rt_floor(((g_gs * 0.5) + 0.5)))})), (void)((l_mh = 10.0)), (void)((l_mw = (l_mh * (g_lgw / g_lgh)))), (void)(F_dmlogo(((g_wt - 20.0) - l_mw), (l_ty - (l_mh / 2.0)), l_mh)), (void)(gfx_setfont({7.0})), (void)(strcpy(90006.0, 10068.0)), (void)(gfx_measurestr(90006.0, l_tw, l_th)), (void)(F_col(g_cmuted, 1.0)), F_txt(90006.0, (((g_wt - 20.0) - l_mw) - (l_mh / 2.0)), l_ty, 2.0));
 }
 
 double Gen::F_dmlogo(double l_x, double l_y, double l_hu) {

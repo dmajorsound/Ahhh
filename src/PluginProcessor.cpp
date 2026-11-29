@@ -142,7 +142,10 @@ void RoomServiceProcessor::syncParamsToEngine() {
             // precision of the script's own double it is the same value - keep the double
             const double cur = engine.getSlider(n);
             const double tol = 4.0e-7 * juce::jmax(1.0, std::fabs(cur), std::fabs(rs::kSliders[i].hi - rs::kSliders[i].lo));
-            if (std::fabs((double)v - cur) > tol) engine.setSlider(n, (double)v);
+            if (std::fabs((double)v - cur) > tol) {
+                engine.setSlider(n, (double)v);
+                engine.hostMoveMs[n].store(juce::Time::getMillisecondCounterHiRes(), std::memory_order_relaxed);   // (for the automation note)
+            }
         }
     }
 }

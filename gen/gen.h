@@ -82,6 +82,7 @@ struct Gen : Runtime {
   double g_as = 0;
   double g_asy = 0;
   double g_asz = 0;
+  double g_autn = 0;
   double g_aw = 0;
   double g_ax0 = 0;
   double g_ax1 = 0;
@@ -2087,6 +2088,15 @@ struct Gen : Runtime {
   double g_vtab = 0;
   double g_vvi = 0;
   double g_vw = 0;
+  double g_vwgs = 0;
+  double g_vwgx = 0;
+  double g_vwgy = 0;
+  double g_vwih = 0;
+  double g_vwmenu = 0;
+  double g_vwmh = 0;
+  double g_vwmw = 0;
+  double g_vwmx = 0;
+  double g_vwmy = 0;
   double g_vwopen = 0;
   double g_vx = 0;
   double g_vy = 0;
@@ -2307,6 +2317,7 @@ struct Gen : Runtime {
   double F_areax(double, double, double, double, double, double, double, double, double);
   double F_arrow3d(double, double, double, double, double, double, double);
   double F_autom(double);
+  double F_autonote(double);
   double F_axcon(double, double, double, double);
   double F_ball3d(double, double, double, double, double);
   double F_bargraph(double, double, double, double);
@@ -2630,6 +2641,8 @@ struct Gen : Runtime {
   double F_oslin(double, double);
   double F_osup(double);
   double F_osup0();
+  double F_outn();
+  double F_outnm(double);
   double F_padlock(double, double, double);
   double F_pang(double);
   double F_pdefsy(double, double);
@@ -2782,6 +2795,7 @@ struct Gen : Runtime {
   double F_spdesc(double);
   double F_spdraw(double, double, double, double);
   double F_spkgeo(double, double, double, double);
+  double F_spknm(double);
   double F_spkset(double, double, double, double, double, double, double);
   double F_spmatch(double);
   double F_spname(double);
@@ -2865,6 +2879,12 @@ struct Gen : Runtime {
   double F_vedplace(double, double, double);
   double F_viewgrp(double, double);
   double F_vsdraw(double, double, double);
+  double F_vwflip(double);
+  double F_vwhelp(double);
+  double F_vwmdraw();
+  double F_vwmhit();
+  double F_vwname(double);
+  double F_vwon(double);
   double F_vzfbox();
   double F_vzfit();
   double F_wallcol(double, double);

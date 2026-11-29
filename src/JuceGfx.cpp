@@ -224,15 +224,28 @@ void JuceGfx::roundrect(double x, double y, double w, double h, double radius, b
     gr.drawRoundedRectangle((float)ti(x) + 0.5f, (float)ti(y) + 0.5f, (float)ti(w), (float)ti(h), (float)radius, 1.0f);
 }
 
-// the plug-in icon (resources/Ahh_icon.svg) as vector paths: sharp at every size and screen scale
+// the plug-in icon (resources/Ahh_icon.svg) as vector paths: sharp at every size and screen scale.
+// Drawing the SVG paths costs about 11 ms per frame on a Retina screen, so the icon is drawn once into a small image
+// (for its size and its position inside the pixel) and that image is copied on the next frames - the same pixels.
 void JuceGfx::ahhicon(double x, double y, double s) {
     if (!(fin(x) && fin(y) && fin(s)) || s < 2) return;
     static std::unique_ptr<juce::Drawable> icon = [] {
         return juce::Drawable::createFromSVGString(juce::String::fromUTF8(RsData::Ahh_icon_svg, RsData::Ahh_icon_svgSize));
     }();
     if (!icon) return;
+    const int ix = (int)std::floor(x), iy = (int)std::floor(y);
+    const float fx = (float)(x - ix), fy = (float)(y - iy);
+    // a new image only when the size or the position inside the pixel changed (window scale, layout)
+    if (!iconImg.isValid() || iconS != s || iconFx != fx || iconFy != fy) {
+        const int n = (int)std::ceil(s + 1.0);
+        iconImg = juce::Image(juce::Image::ARGB, n, n, true, juce::SoftwareImageType());
+        juce::Graphics ig(iconImg);
+        icon->drawWithin(ig, juce::Rectangle<float>(fx, fy, (float)s, (float)s), juce::RectanglePlacement::centred, 1.0f);
+        iconS = s; iconFx = fx; iconFy = fy;
+    }
     auto& gr = G();
-    icon->drawWithin(gr, juce::Rectangle<float>((float)x, (float)y, (float)s, (float)s), juce::RectanglePlacement::centred, 1.0f);
+    gr.setOpacity(1.0f);
+    gr.drawImageAt(iconImg, ix, iy);
 }
 
 // gfx_gradrect: p = x, y, w, h, the color at the top left (r g b a) and its change per pixel to the right (4 values)

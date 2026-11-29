@@ -91,6 +91,10 @@ void RoomServiceEditor::timerCallback() {
     // a frame that took long is followed by a pause at least as long: the host's own window, mouse and keyboard
     // handling always get half of the time, however large the window is (the picture slows down, nothing freezes)
     if (juce::Time::getMillisecondCounterHiRes() < nextFrameMs) return;
+    // A STILL PICTURE: after 2 s without a change on screen and without mouse or keyboard, only every third frame is
+    // drawn (10 a second) - nothing moves, so nothing looks slower, and the host gets the time. Any input, any meter or
+    // value that moves brings back 30 frames a second at once.
+    if (quietFrames > 60 && !inputSeen && (++quietTick % 3) != 0) return;
     // WHILE THE WINDOW IS BEING RESIZED: no new frames - the last one is stretched to the window (paint), which costs nothing.
     // Every new size means new fonts and every text drawn anew; doing that 30 times a second made the resize stutter.
     // 150 ms after the last size change the frame is drawn once at the final size.
@@ -142,6 +146,28 @@ void RoomServiceEditor::timerCallback() {
         else sysDark = juce::Desktop::getInstance().isDarkModeActive();
     }
     g->g_sysdark = sysDark ? 1.0 : 0.0;
+    // AUTOMATION NOTE: the parameters the host moved in the last 1.5 s (automation lanes, the host's own parameter
+    // window) - the script shows them in the footer: autn = how many, string 1002 = "Automation: Room size, Morph +2"
+    {
+        const double now = juce::Time::getMillisecondCounterHiRes();
+        std::string names; int n = 0;
+        for (int i = 0; i < rs::kNumSliders; i++) {
+            const double t = proc.engine.hostMoveMs[rs::kSliders[i].idx].load(std::memory_order_relaxed);
+            if (t <= 0.0 || now - t > 1500.0) continue;
+            if (++n <= 3) {
+                std::string lb = rs::kSliders[i].label ? rs::kSliders[i].label : "";
+                const auto cut = lb.find(" ("); if (cut != std::string::npos) lb.resize(cut);   // "Level Lrs (dB)" -> "Level Lrs"
+                names += (n > 1 ? ", " : "") + lb;
+            }
+        }
+        if (n > 3) names += " +" + std::to_string(n - 3);
+        if (n != autoN || names != autoNames) {
+            autoN = n; autoNames = names;
+            g->setString(1002, ("Automation: " + names).c_str());
+            g->g_autn = (double)n;
+            g->g_fbw = 0.0;   // the footer is part of the full frame: draw one
+        }
+    }
     // a newly opened editor has empty images: the script must draw a whole frame, whatever it believes is still on screen
     // (it only knew a reopened window by a pause of 0.25 s - a quick close and open in the host left the window blank)
     if (freshEditor) { g->g_fbw = 0.0; freshEditor = false; }
@@ -177,6 +203,8 @@ void RoomServiceEditor::timerCallback() {
     g->v_mouse_cap = liveCap;                     // the next frame sees the release
     // only what changed goes to the screen: nothing when the picture stands still, a meter's own area when it moves
     gfx.takeDirty(dirty);
+    quietFrames = dirty.isEmpty() ? quietFrames + 1 : 0;   // (see A STILL PICTURE above)
+    inputSeen = false;
     for (const auto& r : dirty) {
         const int x0 = (int)std::floor(r.getX() / s) - 1, y0 = (int)std::floor(r.getY() / s) - 1;
         const int x1 = (int)std::ceil(r.getRight() / s) + 1, y1 = (int)std::ceil(r.getBottom() / s) + 1;
@@ -220,6 +248,7 @@ void RoomServiceEditor::paint(juce::Graphics& g) {
 // 32 Ctrl on a Mac. A button press is also latched until the next frame has seen it.
 void RoomServiceEditor::mouse(const juce::MouseEvent& e, bool up) {
     dEvents++;
+    inputSeen = true;
     auto* g = proc.engine.gen.get();
     const double s = scale();
     g->v_mouse_x = std::floor(e.position.x * s);
@@ -260,6 +289,7 @@ void RoomServiceEditor::mouseWheelMove(const juce::MouseEvent& e, const juce::Mo
 // Ctrl/Cmd + letter as 1 ... 26, special keys as their packed names.
 bool RoomServiceEditor::keyPressed(const juce::KeyPress& k) {
     using K = juce::KeyPress;
+    inputSeen = true;
     const int kc = k.getKeyCode();
     int c = 0;
     if (kc == K::returnKey) c = 13;

@@ -37,6 +37,7 @@ public:
     void triangle(const double* xy, int npts) override;
     void roundrect(double x, double y, double w, double h, double radius, bool aa) override;
     void ahhicon(double x, double y, double s) override;
+    juce::Image iconImg; double iconS = -1; float iconFx = 0, iconFy = 0;   // the icon, drawn once per size (see ahhicon)
     void gradrect(const double* p, int n) override;
     void drawstr(const std::string& s, int flags, double right, double bottom) override;
     void measurestr(const std::string& s, double& w, double& h) override;

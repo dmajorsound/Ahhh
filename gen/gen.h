@@ -628,9 +628,18 @@ struct Gen : Runtime {
   double g_fma = 0;
   double g_fme = 0;
   double g_fmenu = 0;
+  double g_fmgs = 0;
+  double g_fmgx = 0;
+  double g_fmgy = 0;
   double g_fmh = 0;
   double g_fmid = 0;
+  double g_fmih = 0;
   double g_fmk = 0;
+  double g_fmmenu = 0;
+  double g_fmmh = 0;
+  double g_fmmw = 0;
+  double g_fmmx = 0;
+  double g_fmmy = 0;
   double g_fmn = 0;
   double g_fmov = 0;
   double g_fms = 0;
@@ -1348,6 +1357,7 @@ struct Gen : Runtime {
   double g_osp = 0;
   double g_osu = 0;
   double g_oy = 0;
+  double g_p51y = 0;
   double g_pbd = 0;
   double g_pbx0 = 0;
   double g_pbx1 = 0;
@@ -2277,6 +2287,8 @@ struct Gen : Runtime {
   double L_odsat_y = 0;
   double L_prospk_px = 0;
   double L_prospk_py = 0;
+  double L_prospka_px = 0;
+  double L_prospka_py = 0;
   double L_vedmap_f = 0;
   double F_a_bqmag2(double, double);
   double F_a_fomag2(double, double);
@@ -2316,6 +2328,8 @@ struct Gen : Runtime {
   double F_areab(double, double, double, double, double, double, double, double, double);
   double F_areax(double, double, double, double, double, double, double, double, double);
   double F_arrow3d(double, double, double, double, double, double, double);
+  double F_atmap(double, double, double);
+  double F_atspk(double, double, double, double, double, double, double);
   double F_autom(double);
   double F_autonote(double);
   double F_axcon(double, double, double, double);
@@ -2428,7 +2442,12 @@ struct Gen : Runtime {
   double F_fmcur();
   double F_fmdef(double, double, double, double, double, double);
   double F_fmgeo();
+  double F_fmmdraw();
+  double F_fmmhit();
+  double F_fmname(double);
+  double F_fmrow(double);
   double F_fmtop(double, double, double);
+  double F_fmwarn();
   double F_fold(double, double);
   double F_foldall();
   double F_foldsg(double, double);
@@ -2661,6 +2680,7 @@ struct Gen : Runtime {
   double F_prang(double, double, double);
   double F_presetrt(double);
   double F_prospk();
+  double F_prospka();
   double F_prstep();
   double F_pskspk(double, double, double, double, double, double);
   double F_pxr(double, double, double, double);

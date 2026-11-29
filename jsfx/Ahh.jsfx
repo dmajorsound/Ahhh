@@ -322,6 +322,9 @@ fm71(8); fmdef(8, 7, -60, 0, 156, 9); fmdef(8, 8, 60, 0, 157, 10); fmtop(8, 9, 6
 // the format in use (0 ... 8) and the channels it needs
 function fmcur() ( min(8, max(0, floor(slider136 + 0.5))); );
 function fmch(f) ( f < 1 ? 2 : FMN[f] + 1; );
+// the name of loudspeaker name id (see fmdef) and of format f
+function spknm(id) ( id == 0 ? "L" : (id == 1 ? "R" : (id == 2 ? "C" : (id == 3 ? "Ls" : (id == 4 ? "Rs" : (id == 5 ? "Lss" : (id == 6 ? "Rss" : (id == 7 ? "Lrs" : (id == 8 ? "Rrs" : (id == 9 ? "Lw" : (id == 10 ? "Rw" : (id == 11 ? "Ltf" : (id == 12 ? "Rtf" : (id == 13 ? "Ltm" : (id == 14 ? "Rtm" : (id == 15 ? "Ltr" : "Rtr"))))))))))))))); );
+function fmname(f) ( f == 0 ? "Stereo" : (f == 1 ? "5.1" : (f == 2 ? "7.1" : (f == 3 ? "5.1.2" : (f == 4 ? "5.1.4" : (f == 5 ? "7.1.2" : (f == 6 ? "7.1.4" : (f == 7 ? "9.1.4" : "9.1.6"))))))); );
 // the ring: ITU angles from the sliders (L / R +-front, Ls / Rs +-surround), Film with the fixed angles of a cinema seen from the
 // mixing position (L / R +-25, C 0, the surround arrays centered at +-100 degrees); radius 30 % of the smaller room side
 function spkgeo(base, rx, ry, rot) local(W, D, z, R, k, az, a) (
@@ -4799,10 +4802,59 @@ function pskspk(x, y, ang, lab, hot, inw) local(ux, uy)
 );
 // The ring belongs to the ROOM: the speakers sit on the walls (the list SPKL, see spkgeo), at one fixed height; they do not move with the
 // source or the listener. ITU = a circle round the middle of the room with L C R Rs Ls on it; Film = L C R across the screen wall, the surrounds as arrays on the side walls.
+// ATMOS / 7.1 LOUDSPEAKER (plan and 3D): ear level = a white circle with a gray outline, height = a smaller gray dot
+// (on the dashed inner ring, seen from above); the name sits outside, away from the listener. hot: the source snaps to it
+function atspk(x, y, ux, uy, lab, hot, hgt)
+(
+  hgt ? ( col(hot ? cACTO : cDIM2, 1); CIF(x, y, 3.6, 1); col(hot ? cACTO : cMUTED, 1); CIF(x, y, 3.6, 0); )
+      : ( col(cSURF, 1); CIF(x, y, 5.2, 1); col(hot ? cACTO : cMUTED, 1); CIF(x, y, 5.2, 0); hot ? CIF(x, y, 4.4, 0); );
+  !rvTX ? ( gfx_setfont(4); col(hot ? cACTO : (hgt ? cMUTED : cTEXT), 1); txt(lab, x - ux * (hgt ? 12 : 15), y - uy * (hgt ? 10 : 13), 1); );
+);
+// the formats after 5.1: the ear ring, the dashed height ring (60 %), every loudspeaker of the format with its Dolby name, the LFE
+function prospkA() local(i, k, z, zh, cx, cy, ang, px, py, rr, tw, nh, f, p)
+(
+  f = fmcur(); z = SPKG[2]; rr = SPKG[138];
+  PJ(SPKG[136], SPKG[137], z); cx = qx; cy = qy;
+  nh = 0; k = 0; loop(FMN[f], FME[f * 16 + k] > 0 ? nh += 1; k += 1; );
+  i = 0;
+  loop(65,   // the ear-level ring
+    ang = i / 64 * 2 * $pi; PJ(SPKG[136] + sin(ang) * rr, SPKG[137] - cos(ang) * rr, z);
+    i > 0 ? ( col(cBORD, 0.55); LNW(px, py, qx, qy, 1); ); px = qx; py = qy; i += 1;
+  );
+  nh > 0 ? (   // the height ring, dashed - at the height of the height loudspeakers
+    k = 0; zh = z; loop(FMN[f], FME[f * 16 + k] > 0 ? zh = SPKG[(k < 3 ? k : k + 1) * 8 + 2]; k += 1; );
+    i = 0;
+    loop(49,
+      ang = i / 48 * 2 * $pi; PJ(SPKG[136] + sin(ang) * rr * 0.6, SPKG[137] - cos(ang) * rr * 0.6, zh);
+      i > 0 && (i & 1) ? ( col(cBORD, 0.7); LNW(px, py, qx, qy, 1); ); px = qx; py = qy; i += 1;
+    );
+  );
+  k = 0;
+  loop(FMN[f],
+    p = (k < 3 ? k : k + 1) * 8;
+    PJ(SPKG[p], SPKG[p + 1], SPKG[p + 2]);
+    ang = atan2(cy - qy, cx - qx);
+    atspk(qx, qy, cos(ang), sin(ang), spknm(FMID[f * 16 + k]), slider146 >= 0.5 && pro_on && qSnapK == k, FME[f * 16 + k] > 0);
+    k += 1;
+  );
+  // LFE: a small dashed circle behind the listener, on the floor (not a direction - it is not panned)
+  ang = $pi + SPKG[139];
+  PJ(SPKG[136] + sin(ang) * rr * 0.35, SPKG[137] - cos(ang) * rr * 0.35, z * 0.25);
+  i = 0; loop(12, (i & 1) == 0 ? ( col(slider141 >= 0.5 ? cMUTED : cDIM2, 1); ARCS(qx, qy, 6, i / 12 * 2 * $pi, (i + 1) / 12 * 2 * $pi, 1); ); i += 1; );
+  !rvTX ? ( col(slider141 >= 0.5 ? cMUTED : cDIM, 1); gfx_setfont(4); txt("LFE", qx, qy + 13, 1); );
+  // the chip: format, the L / R angle, where the ring sits, the height of the ear ring
+  sprintf(#pskt, "%s   L / R %g deg   %s   height %g m", fmname(f), slider138, slider145 >= 0.5 ? "in the room" : "at the listener", min(z, 99));
+  !rvTX ? (
+    gfx_setfont(4); tw = tws(#pskt) + 22; p51y = VY + (isfree ? 48 : 28);
+    col(cSURF, 0.9); RR(VX + 10, p51y, tw, 16, 8); col(cBORD, 1); RRO(VX + 10, p51y, tw, 16, 8);
+    col(cMUTED, 1); txt(#pskt, VX + 10 + tw / 2, p51y + 8, 1);
+  );
+);
 function prospk() local(i, j, k, z, cx, cy, ang, px, py, lab, rr, tw, az, a)
 (
   gfx_mode = 0; gfx_a = 1;
   spkgeo(SPKG, slider13 * gsrs, slider14 * gsrs, face + $pi / 2);   // (the audio thread may not have run: playback stopped, or a screenshot host; face: the listener's facing, computed by the geometry)
+  fmcur() >= 2 ? prospkA() : (
   z = SPKG[2]; rr = SPKG[138];
   PJ(SPKG[136], SPKG[137], z); cx = qx; cy = qy;
   // the ring (all five loudspeakers the same distance from the listener)
@@ -4845,6 +4897,7 @@ function prospk() local(i, j, k, z, cx, cy, ang, px, py, lab, rr, tw, az, a)
   col(cSURF, 0.9); RR(VX + 10, p51y, tw, 16, 8); col(cBORD, 1); RRO(VX + 10, p51y, tw, 16, 8);
   col(cMUTED, 1); txt(#pskt, VX + 10 + tw / 2, p51y + 8, 1);
   );
+  );   // (end of 5.1)
 );
 // SOURCE PILL: stereo width and mono mix of the source, in the room view - visible and adjustable from every
 // module and in Basic, 136 x 20 (plus the Handles chip,) in the lower left corner of the plan / 3D view
@@ -5721,6 +5774,16 @@ function set51(i, v) (
   i == 149 ? ( slider149 = v; slider_automate(slider149); );
   i == 150 ? ( slider150 = v; slider_automate(slider150); );
   i == 151 ? ( slider151 = v; slider_automate(slider151); );
+  i == 154 ? ( slider154 = v; slider_automate(slider154); );
+  i == 155 ? ( slider155 = v; slider_automate(slider155); );
+  i == 156 ? ( slider156 = v; slider_automate(slider156); );
+  i == 157 ? ( slider157 = v; slider_automate(slider157); );
+  i == 158 ? ( slider158 = v; slider_automate(slider158); );
+  i == 159 ? ( slider159 = v; slider_automate(slider159); );
+  i == 160 ? ( slider160 = v; slider_automate(slider160); );
+  i == 161 ? ( slider161 = v; slider_automate(slider161); );
+  i == 162 ? ( slider162 = v; slider_automate(slider162); );
+  i == 163 ? ( slider163 = v; slider_automate(slider163); );
 );
 // SURROUND PRESETS (page "5.1" of the preset menu): each one loads a room, a scenario, a delay preset or a motion preset that
 // is already there, switches the output to 5.1 and sets what 5.1 adds - the ring, the Center, the LFE, where the echoes'
@@ -5762,7 +5825,7 @@ function s5load(k) local(b, g, W, D, px, py)
   g == 1 ? ( isfree ? modeset(0); scnload(b[1]); );
   g == 2 ? dpload(b[1]);
   g == 3 ? mpapply(b[1]);
-  set51(136, 1);
+  set51(136, slider136 >= 0.5 ? floor(slider136 + 0.5) : 1);   // (a 7.1 or Atmos output stays - only stereo becomes 5.1)
   b[2] >= 0 ? ( set51(145, b[2]); set51(146, 0); );
   b[3] >= 0 ? set51(144, b[3]);
   b[4] >= 0 ? ( set51(141, b[4]); set51(143, b[5]); );
@@ -7320,8 +7383,9 @@ function foldall() local(vi, allm) (
 // Click = type the level in dB, Alt+click = 0 dB. L R C Ls Rs: -24 … +6 dB (sliders 147 … 151), LFE: its level (143, -24 … +10)
 function o5field(k, cx, cy) local(si, v, lo, hi, id, hit)
 (
-  si = k == 3 ? 143 : (k < 3 ? 147 + k : 146 + k); lo = -24; hi = k == 3 ? 10 : 6;
-  v = slider(si); id = 93 + k;
+  // k = output channel in the host's order (L R C LFE ...): the LFE has its own slider, every loudspeaker its level slider (FMS)
+  si = k == 3 ? 143 : FMS[max(1, fmcur()) * 16 + (k < 3 ? k : k - 1)]; lo = -24; hi = k == 3 ? 10 : 6;
+  v = slider(si); id = k < 6 ? 93 + k : 600 + k;
   sprintf(#o5f, abs(v) < 0.05 ? "0.0" : (abs(v) >= 9.95 ? (v > 0 ? "+%.0f" : "%.0f") : (v > 0 ? "+%.1f" : "%.1f")), v);
   hit = inbox(cx - 8, cy - 6, 16, 12);
   col(hit ? cBORD : cLINE, 1); RR(cx - 8, cy - 6, 16, 12, 3);
@@ -7345,8 +7409,7 @@ function mmbar(bx, yc, w, hh, v, c) local(f)
 // output channel k in the host's order (L R C LFE, then the rest): its peak - loudspeaker k (k < 3) or k - 1 (after the LFE), LFE = qPK[15]
 function mmout(k) ( k == 0 ? pkOL : (k == 1 ? pkOR : (k == 3 ? qPK[15] : qPK[k < 3 ? k : k - 1])); );
 function outN() ( slider136 >= 0.5 ? fmch(fmcur()) : 2; );   // output meters: 2 (stereo) or every channel of the format
-// loudspeaker name by name id (see fmdef) and the name of output channel k of the format in use
-function spknm(id) ( id == 0 ? "L" : (id == 1 ? "R" : (id == 2 ? "C" : (id == 3 ? "Ls" : (id == 4 ? "Rs" : (id == 5 ? "Lss" : (id == 6 ? "Rss" : (id == 7 ? "Lrs" : (id == 8 ? "Rrs" : (id == 9 ? "Lw" : (id == 10 ? "Rw" : (id == 11 ? "Ltf" : (id == 12 ? "Rtf" : (id == 13 ? "Ltm" : (id == 14 ? "Rtm" : (id == 15 ? "Ltr" : "Rtr"))))))))))))))); );
+// the name of output channel k of the format in use (spknm: see the format tables)
 function outnm(k) ( slider136 < 0.5 ? (k == 0 ? "L" : "R") : (k == 3 ? "LFE" : spknm(FMID[fmcur() * 16 + (k < 3 ? k : k - 1)])); );
 function inN() ( inch >= 6 ? 6 : (inch >= 0.5 && inch < 1.5 ? 1 : 2); );   // input meters: 1 on a mono track, 2 on stereo, 6 on 5.1
 function mmin(k) ( inch >= 6 ? (k == 0 ? pkIL : (k == 1 ? pkIR : (k == 2 ? pkJC : (k == 3 ? pkJF : (k == 4 ? pkJS : pkJT))))) : (k == 0 ? pkIL : pkIR); );
@@ -7746,6 +7809,41 @@ loop(3,
 );
 );
 );
+// OUTPUT FORMAT LIST: two groups, "Surround" (5.1, 7.1) and "Dolby Atmos bed" (5.1.2 ... 9.1.6), with the channel count;
+// the track's own format is marked. Row r: 0 / 3 = a group heading, the others a format (fmrow)
+function fmrow(r) ( r == 0 || r == 3 ? -1 : (r < 3 ? r : r - 1); );   // the format of row r (-1 = heading)
+function fmwarn() (
+  sprintf(#fmw, "This track has %d channels – %s needs %d. Set the track (or the plug-in's output) to %s; until then Ahh plays stereo", num_ch, fmname(fmcur()), fmch(fmcur()), fmname(fmcur()));
+  #fmw;
+);
+FMMW = 196; FMIH = 18; FMMH = 10 * FMIH + 8;
+function fmmhit() local(px, py, k)   // the row under the mouse (0 ... 9), -1 inside the box, -2 outside
+(
+  px = (mouse_x - fmGX) / fmGS; py = (mouse_y - fmGY) / fmGS;
+  !(px >= fmmx && px < fmmx + FMMW && py >= fmmy && py < fmmy + FMMH) ? -2 : ( k = floor((py - fmmy - 4) / FMIH); k >= 0 && k < 10 ? k : -1; );
+);
+function fmmdraw() local(gsS, gxS, gyS, r, f, iy, hv, sel)
+(
+  gsS = gs; gxS = gox; gyS = goy; gs = fmGS; gox = fmGX; goy = fmGY; setfonts();
+  col(cINK, 0.12); RR(fmmx + 1, fmmy + 3, FMMW, FMMH, 8);
+  col(cSURF, 1); RR(fmmx, fmmy, FMMW, FMMH, 8); col(cBORD, 1); RRO(fmmx, fmmy, FMMW, FMMH, 8);
+  hv = fmmhit(); r = 0;
+  loop(10,
+    iy = fmmy + 4 + r * FMIH; f = fmrow(r);
+    f < 0 ? (
+      r > 0 ? ( col(cHAIR, 1); R(fmmx + 8, iy + 1, FMMW - 16, 1); );
+      col(cMUTED, 1); gfx_setfont(7); txt(r == 0 ? "Surround" : "Dolby Atmos bed", fmmx + 12, iy + FMIH / 2 + 1, 0);
+    ) : (
+      sel = f == fmcur();
+      sel ? ( col(cTEXT, 1); RR(fmmx + 4, iy + 1, FMMW - 8, FMIH - 2, 5); ) : ( hv == r ? ( col(cLINE, 1); RR(fmmx + 4, iy + 1, FMMW - 8, FMIH - 2, 5); ); );
+      col(sel ? cSURF : cTEXT, 1); gfx_setfont(6); txt(fmname(f), fmmx + 12, iy + FMIH / 2, 0);
+      sprintf(#fml, hostfmt == f ? "this track · %d ch" : "%d ch", fmch(f));
+      col(sel ? cSURF : cMUTED, 1); gfx_setfont(7); txt(#fml, fmmx + FMMW - 12, iy + FMIH / 2, 2);
+    );
+    r += 1;
+  );
+  gs = gsS; gox = gxS; goy = gyS; setfonts();
+);
 // the View list (Expert): six switches with a check mark and a help line each; a click switches one and keeps the list
 // open, a click outside closes it. Drawn last, at the scale of the heading it hangs from (vwGS / vwGX / vwGY)
 VWMW = 236; VWIH = 18; VWMH = 7 * VWIH + 8;
@@ -7974,6 +8072,33 @@ function vsdraw(gx, gy, gr) local(k, az, a, e, et, vsx, vsy, lv, vbl, xx, yy, d,
   col(cMUTED, 1); gfx_setfont(7); txt("LFE", gx + gr + 16.5, gy + d / 2 + 8, 1);
   tipbox(gx - gr - 4, gy - gr - 4, 2 * gr + 30, 2 * gr + 8, "5.1 vectorscope: the ring carries the five loudspeakers, the bars from the ring inward are their levels – green = the direct sound of the source, blue = reflections and reverb; the dot is where the energy of the five channels sits (with a short trail). Right: the LFE level");
 );
+// 7.1 / ATMOS SPEAKER MAP (Output module, in place of the 5.1 vectorscope): every loudspeaker of the format where it
+// stands, seen from above - ear level on the ring, height loudspeakers on the dashed inner ring; each one filled with
+// its level (-60 ... 0 dB: empty ... full output color). The LFE as a small bar at the right
+function atmap(gx, gy, gr) local(f, k, az, a, r, h, lv, i)
+(
+  f = fmcur();
+  col(cBG, 1); RR(gx - gr - 4, gy - gr - 4, 2 * gr + 8, 2 * gr + 8, 5);
+  col(cHAIR, 1); CI(gx, gy, gr, 0);
+  i = 0; loop(24, (i & 1) == 0 ? ARCS(gx, gy, gr * 0.6, i / 24 * 2 * $pi, (i + 1) / 24 * 2 * $pi, 1); i += 1; );
+  k = 0;
+  loop(FMN[f],
+    az = FMA[f * 16 + k]; k < 2 ? az = (k == 0 ? -slider138 : slider138);
+    (f == 3 || f == 4) && k >= 3 && k <= 4 ? az = (k == 3 ? -slider139 : slider139);
+    a = az * $pi / 180; h = FME[f * 16 + k] > 0; r = h ? gr * 0.6 : gr;
+    lv = aidle ? 0 : lin2f(dbs(mmout(k < 3 ? k : k + 1)), -60, 0);
+    col(cSURF, 1); CIF(gx + sin(a) * r, gy - cos(a) * r, h ? 3.8 : 5, 1);
+    lv > 0.01 ? ( col(cIOTT, 0.2 + 0.8 * lv); CIF(gx + sin(a) * r, gy - cos(a) * r, h ? 3.8 : 5, 1); );
+    col(cMUTED, 1); CIF(gx + sin(a) * r, gy - cos(a) * r, h ? 3.8 : 5, 0);
+    gfx_setfont(7); txt(spknm(FMID[f * 16 + k]), gx + sin(a) * (h ? r - 11 : r + 11 + 6 * abs(sin(a))), gy - cos(a) * (h ? r - 9 : r + 10), 1);   // (at the sides further out: the names are wider than high)
+    k += 1;
+  );
+  lv = lin2f(dbs(mOLf), -60, 0); r = gr * 1.2;
+  col(cHAIR, 1); RR(gx + gr + 28, gy - r / 2, 5, r, 2.5);
+  lv > 0.01 ? ( col(cIOTT, 1); RR(gx + gr + 28, gy + r / 2 - r * lv, 5, r * lv, 2.5); );
+  col(cMUTED, 1); gfx_setfont(7); txt("LFE", gx + gr + 30.5, gy + r / 2 + 8, 1);
+  tipbox(gx - gr - 4, gy - gr - 4, 2 * gr + 40, 2 * gr + 8, "Speakers: every loudspeaker of the format where it stands, seen from above – ear level on the ring, height speakers on the dashed inner ring. The fill shows its level; the bar at the right is the LFE");
+);
 // LEVEL BARS: one smooth bar in three zones (green up to -12 dB, amber up to -3 dB, red above) on a soft track
 function mzc(z) ( z == 0 ? (darkmode ? 0x4CC38A : 0x2E9E6A) : (z == 1 ? cWARN : 0xE5484D); );
 // Draws a vertical level bar at (x,y,w,h) for linear level lv (-60..0 dB scale), colored green/amber/red above 80% and 95%
@@ -8018,7 +8143,7 @@ secopen(7) ? (
   v = dbs(mOR); v >= hOR ? ( hOR = v; tOR = tnow; ) : ( tnow - tOR > 3 ? hOR = max(v, hOR - 20 * hdt); );
   v = inN() == 6 ? dbs(max(max(mJC, mJF), max(mJS, mJT))) : -150; v >= hI6 ? ( hI6 = v; tI6 = tnow; ) : ( tnow - tI6 > 3 ? hI6 = max(v, hI6 - 20 * hdt); );   // a 5.1 input: the held peak of its other four channels
   hIn = max(max(hIL, hIR), hI6); hOut = max(hOL, hOR);
-  slider136 >= 0.5 ? ( v = max(max(dbs(mOC), dbs(mOLf)), max(dbs(mOLs), dbs(mORs))); v >= hO5 ? ( hO5 = v; tO5 = tnow; ) : ( tnow - tO5 > 3 ? hO5 = max(v, hO5 - 20 * hdt); ); hOut = max(hOut, hO5); );
+  slider136 >= 0.5 ? ( v = -150; !aidle ? ( hok = 2; loop(outN() - 2, v = max(v, dbs(mmout(hok))); hok += 1; ); ); v >= hO5 ? ( hO5 = v; tO5 = tnow; ) : ( tnow - tO5 > 3 ? hO5 = max(v, hO5 - 20 * hdt); ); hOut = max(hOut, hO5); );
   limact = clipon && gwarn > 0 && !aidle;
   // icon buttons in the header (Expert only)
 // three icon buttons of one size (28 x 16) at the right end of the header - Detail, Equal loudness, Limiter
@@ -8049,20 +8174,21 @@ secopen(7) ? (
     // Input | Dry / wet | Output; bottom row: correlation and the limiter's gain reduction
 // BASIC: the same look, compact - spectrum | output meters, faders Dry / wet | Output
     q51 = !basic && slider136 >= 0.5;   // RoomservicePro: the 5.1 output - six meters, the vectorscope, the LFE / Center controls
-    om51 = slider136 >= 0.5;   // 5.1: six output meters in every view (Basic too); the 5.1 controls only in Expert (q51)
-    in6 = inN() == 6; mon1 = inN() == 1; omw = in6 ? 128 : 64; omw2 = om51 ? 128 : 64; omy = IOY + (basic ? 44 : 54); omh = IOH - (basic ? 44 + 46 : 54 + 80); omx1 = IOX + 14; omx2 = IOX + IOW - 14 - omw2; basic && om51 ? ( omh -= 10; );   // (Basic, 5.1: the six channel names stay clear of the Output fader's text)   // 8 px more under the meters - L / R sat on the fader names
+    om51 = slider136 >= 0.5;   // surround: a meter per output channel in every view (Basic too); the surround controls only in Expert (q51)
+    omN = om51 ? outN() : 2; omA = fmcur() >= 2;   // omA: 7.1 / Atmos - Basic has no spectrum then, the meters take the width
+    in6 = inN() == 6; mon1 = inN() == 1; omw = in6 ? 128 : 64; omw2 = om51 ? max(128, omN * 18 + 20) : 64; omy = IOY + (basic ? 44 : 54); omh = IOH - (basic ? 44 + 46 : 54 + 80); omx1 = IOX + 14; omx2 = IOX + IOW - 14 - omw2; basic && om51 ? ( omh -= 10; ); basic && omA ? ( omx2 = IOX + 14; omw2 = IOW - 28; ); omp = om51 ? min(18, (omw2 - 20) / omN) : 26; omst = omp < 15; omst ? ( omh -= 9; );   // omst: the names in two rows (the bars a little shorter)   // (Basic, 5.1: the six channel names stay clear of the Output fader's text)   // 8 px more under the meters - L / R sat on the fader names
     gj = basic ? 1 : 0;
     loop(basic ? 1 : 2,
       omx = gj == 0 ? omx1 : omx2; omwj = gj == 0 ? omw : omw2; om6 = om51 && gj == 1; io6 = om6 || (in6 && gj == 0);   // io6: six bars in this group (5.1 output, or a 5.1 input)
-      !basic ? ( col(cMUTED, 1); gfx_setfont(4); txt(gj == 0 ? (in6 ? "Input 5.1" : (mon1 ? "Input mono" : "Input")) : (om6 ? "Output 5.1" : "Output"), omx + omwj / 2, IOY + 30, 1); );
+      !basic ? ( col(cMUTED, 1); gfx_setfont(4); gj == 1 && om6 ? sprintf(#omt, "Output %s", fmname(fmcur())) : strcpy(#omt, gj == 0 ? (in6 ? "Input 5.1" : (mon1 ? "Input mono" : "Input")) : "Output"); txt(#omt, omx + omwj / 2, IOY + 30, 1); );
       gk = 0;
-      loop(io6 ? 6 : (gj == 0 && mon1 ? 1 : 2),
-        omv = gj == 0 ? (in6 ? (gk == 0 ? mIL : (gk == 1 ? mIR : (gk == 2 ? mJC : (gk == 3 ? mJF : (gk == 4 ? mJS : mJT))))) : (gk == 0 ? mIL : mIR)) : (gk == 0 ? mOL : (gk == 1 ? mOR : (gk == 2 ? mOC : (gk == 3 ? mOLf : (gk == 4 ? mOLs : mORs))))); mdb = dbs(omv);
-        bx = omx + 10 + gk * (io6 ? 18 : 26) + (gj == 0 && mon1 ? 13 : 0);   // (mono: the one bar in the middle of the group)
-        mbarV(bx + 2, omy, 12, omh, mdb);   // a smooth bar
+      loop(om6 ? omN : (io6 ? 6 : (gj == 0 && mon1 ? 1 : 2)),
+        omv = gj == 0 ? (in6 ? (gk == 0 ? mIL : (gk == 1 ? mIR : (gk == 2 ? mJC : (gk == 3 ? mJF : (gk == 4 ? mJS : mJT))))) : (gk == 0 ? mIL : mIR)) : (gk == 0 ? mOL : (gk == 1 ? mOR : (aidle ? 0 : mmout(gk)))); mdb = dbs(omv);
+        bx = omx + 10 + gk * (om6 ? omp : (io6 ? 18 : 26)) + (gj == 0 && mon1 ? 13 : 0);   // (mono: the one bar in the middle of the group)
+        om6 && omp < 16 ? mbarV(bx + 8 - (omp - 4) / 2, omy, omp - 4, omh, mdb) : mbarV(bx + 2, omy, 12, omh, mdb);   // a smooth bar (narrower when many)
         gk == 0 ? ( col(cDIM2, 1); i = 0; loop(5, sdb = i == 0 ? -3 : (i == 1 ? -6 : (i == 2 ? -12 : (i == 3 ? -24 : -48))); sy0 = omy + omh * (1 - lin2f(sdb, -60, 0)); R(bx - 2, sy0 - 0.4, 3, 0.8); i += 1; ); );
-        col(cMUTED, 1); gfx_setfont(7); txt(io6 ? (gk == 0 ? "L" : (gk == 1 ? "R" : (gk == 2 ? "C" : (gk == 3 ? "LFE" : (gk == 4 ? "Ls" : "Rs"))))) : (gj == 0 && mon1 ? "M" : (gk == 0 ? "L" : "R")), bx + 8, omy + omh + 8, 1);
-        om6 && !basic ? o5field(gk == 0 ? 0 : (gk == 1 ? 1 : (gk == 2 ? 2 : (gk == 3 ? 3 : (gk == 4 ? 4 : 5)))), bx + 8, omy + omh + 21);   // 5.1: the channel's level, typed in
+        col(cMUTED, 1); gfx_setfont(7); txt(om6 ? outnm(gk) : (io6 ? (gk == 0 ? "L" : (gk == 1 ? "R" : (gk == 2 ? "C" : (gk == 3 ? "LFE" : (gk == 4 ? "Ls" : "Rs"))))) : (gj == 0 && mon1 ? "M" : (gk == 0 ? "L" : "R"))), bx + 8, omy + omh + 8 + (om6 && omst && (gk & 1) ? 9 : 0), 1);
+        om6 && !basic ? o5field(gk, bx + 8, omy + omh + 21);   // surround: the channel's level, typed in
         !io6 ? (
           mdh = gj == 0 ? (gk == 0 ? hIL : hIR) : (gk == 0 ? hOL : hOR);   // the held peak (3 s), not the moving level
           col(mdh > -0.05 ? cIOTT : cTEXT, 1); gfx_setfont(6); mdh < -59.9 ? strcpy(#w1, "-inf") : sprintf(#w1, "%.1f", mdh); txt(#w1, bx + 8, omy - 8, 1);
@@ -8070,8 +8196,8 @@ secopen(7) ? (
         click && inbox(bx - 8, omy - 16, 32, 16) ? ( hIL = hIR = hOL = hOR = -150; hO5 = -150; hI6 = -150; click = 0; );
         gk += 1;
       );
-      io6 ? ( mdh = gj == 0 ? hIn : hOut; col(mdh > -0.05 ? cIOTT : cTEXT, 1); gfx_setfont(6); mdh < -59.9 ? strcpy(#w1, "-inf") : sprintf(#w1, "%.1f", mdh); txt(#w1, omx + 10 + 54, omy - 8, 1); );   // (5.1: one held peak over all six)
-      mh = gj == 0 ? hIn : hOut; mh > -60 ? ( col(mh > -1 ? cIOTT : cTEXT, 1); R(omx + 8 + (gj == 0 && mon1 ? 13 : 0), omy + omh * (1 - lin2f(mh, -60, 0)) - 0.6, io6 ? 110 : (gj == 0 && mon1 ? 20 : 46), 1.2); );   // peak hold
+      io6 ? ( mdh = gj == 0 ? hIn : hOut; col(mdh > -0.05 ? cIOTT : cTEXT, 1); gfx_setfont(6); mdh < -59.9 ? strcpy(#w1, "-inf") : sprintf(#w1, "%.1f", mdh); txt(#w1, om6 ? omx + 10 + omN * omp / 2 - 2 : omx + 10 + 54, omy - 8, 1); );   // (surround: one held peak over all channels)
+      mh = gj == 0 ? hIn : hOut; mh > -60 ? ( col(mh > -1 ? cIOTT : cTEXT, 1); R(omx + 8 + (gj == 0 && mon1 ? 13 : 0), omy + omh * (1 - lin2f(mh, -60, 0)) - 0.6, io6 ? (om6 ? omN * omp - 6 : 110) : (gj == 0 && mon1 ? 20 : 46), 1.2); );   // peak hold
       gj == 1 ? (                                                        // limiter gain reduction: a thin bar from the top (output color)
         grdb = -dbs(mGV); clipon && grdb > 0.05 ? ( col(cIOTT, 1); R(omx + omwj - 4, omy, 3, omh * min(1, grdb / 12)); );
       );
@@ -8080,12 +8206,13 @@ secopen(7) ? (
     );
     // spectrum between the meters, as high as they are
     iosx = basic ? IOX + 14 : omx1 + omw + 14; iosw = omx2 - 14 - iosx; spy = omy; sph = omh;
-    gon = !basic && iosw >= sph + 150 + (q51 ? 30 : 0); gon ? ( q51 ? ( iosw -= sph + 44; vsdraw(iosx + iosw + 14 + sph / 2 - 6, spy + sph / 2, sph / 2 - 10); col(cMUTED, 1); gfx_setfont(4); txt("Vectorscope", iosx + iosw + 14 + sph / 2, IOY + 30, 1); )
+    gon = !basic && iosw >= sph + 150 + (q51 ? 30 : 0); gon ? ( q51 ? ( iosw -= sph + (omA ? 60 : 44); omA ? atmap(iosx + iosw + 14 + sph / 2 - 6, spy + sph / 2, sph / 2 - 14) : vsdraw(iosx + iosw + 14 + sph / 2 - 6, spy + sph / 2, sph / 2 - 10); col(cMUTED, 1); gfx_setfont(4); txt(omA ? "Speakers" : "Vectorscope", iosx + iosw + 14 + sph / 2, IOY + 30, 1); )
                                                              : ( iosw -= sph + 14; gondraw(iosx + iosw + 14 + sph / 2, spy + sph / 2, sph / 2 - 4); col(cMUTED, 1); gfx_setfont(4); txt("Goniometer", iosx + iosw + 14 + sph / 2, IOY + 30, 1); ); );   // goniometer (5.1: the vectorscope) right of the spectrum
-    !basic ? ( col(cMUTED, 1); gfx_setfont(4); txt("Spectrum · input gray, output line", iosx + iosw / 2, IOY + 30, 1); );
+    spon = iosw >= 40;   // (Basic with 7.1 / Atmos: no spectrum - the meters have the width)
+    !basic && spon ? ( col(cMUTED, 1); gfx_setfont(4); txt(iosw >= 260 ? "Spectrum · input gray, output line" : "Spectrum", iosx + iosw / 2, IOY + 30, 1); );
     // spectrum refresh at most every 35 ms; while the audio is idle the curves sink 3 dB per refresh (floor -120 dB)
     time_precise() - spT > 0.035 ? ( spT = time_precise(); aidle ? ( spk = 0; loop(SPN, spBI[spk] = max(-120, spBI[spk] - 3); spBO[spk] = max(-120, spBO[spk] - 3); spk += 1; ); ) : spcalc(); );
-    spdraw(iosx, spy, iosw, sph);
+    spon ? spdraw(iosx, spy, iosw, sph);
     // faders: Input under the input meters, Output under the output meters, Dry / wet in the middle
     fy = IOY + IOH - (basic ? 30 : 54); fw = basic ? (IOW - 28 - 24) / 2 : (IOW - 28 - 2 * 24) / 3;
     !q51 ? (
@@ -8694,7 +8821,7 @@ function thgeo() local(rT)
 (
   rT = gT / gs; thS = 31 * rT; thX = 9 * rT; thY = 17 - thS / 2;
   thmx = thX; thmy = thY + thS + 5; thmw = 168; thmr = 22; thmh = 28 + 3 * thmr + 6;
-  o51X = thX + thS + 8; o51Y = 8; o51W = 74; o51H = 18;   // the Stereo | 5.1 switch right of the logo
+  o51X = thX + thS + 8; o51Y = 8; o51W = 100; o51H = 18;   // the Stereo | Format switch right of the logo
 );
 // ---- dropdown menus + help: geometry and click handling (before any other control sees the click) ----
 fzsel = min(12, max(0, floor(slider35 + 0.5))); spcur = -1; k = 0; loop(NSP, spcur < 0 && spmatch(k) ? spcur = k; k += 1; );   /* 0.309: the matching preset, once per frame */ devm = slider85 >= 0.5 && fzsel > 0 && slider89 >= 99.95; rbyp = slider36 >= 0.5;   // devm: a device plays - a mono loudspeaker, the stereo width does nothing (isfree comes from the audio block)
@@ -9053,6 +9180,9 @@ helpon ? (
     );
     tabm && szoom ? ( mx = mxZs; my = myZs; );
   ) : (
+    fmmenu ? (   // the format list: a format is chosen and the list closes; outside = close
+      click ? ( hk = fmmhit(); hk >= 0 && fmrow(hk) >= 0 ? ( slider136 = fmrow(hk); slider_automate(slider136); vopt[38] = fmrow(hk); fmmenu = 0; ); hk == -2 ? fmmenu = 0; menuused = 1; click = 0; );
+    ) :
     vwmenu ? (   // the View list: a switch flips and the list stays; "Show all / Hide all"; outside = close
       click ? ( hk = vwmhit(); hk >= 0 && hk < 6 ? vwflip(hk); hk == 6 ? ( nv = 0; k = 0; loop(6, nv += vwon(k) ? 1 : 0; k += 1; ); nv = nv == 6 ? 0 : 1;
                 vopt[3] = nv; vopt[1] = nv; vopt[2] = nv; vopt[6] = nv; vopt[10] = !nv; vopt[71] = !nv; ); hk == -2 ? vwmenu = 0; menuused = 1; click = 0; );
@@ -9246,7 +9376,7 @@ i = 21; loop(14, ukey += vopt[i] * (3001 + i * 7); i += 1; ); ukey += rzh * 3301
 gtnow = time_precise(); gfxgap = gtnow - lastgfx; lastgfx = gtnow;   // window reopened / un-hidden -> new, empty framebuffer
 // (open menus and panels only redraw when something changes - their state is part of ukey; the tempo panel animates
 // only while it taps or listens)
-ukey += rqlen * 97.3 + rsnlen * 89.1 + rscat * 83.3 + rsave * 4337.1 + urcount() * 79.7 + rmenu * 4201.3 + smenu * 4211.7 + fmenu * 4219.1 + bmenu * 4229.3 + kmenu * 4231.9 + vwmenu * 4253.9 + wmenu * 4241.3 + emenu * 4243.7 + helpon * 4253.1 + tpon * 4259.9 + xpon * 4261.3 + dmenu * 4271.7 + tptg * 4273.1 + tnsel * 4283.3 + anaSel * 4289.9 + anaDone * 4297.1 + soloM * 7.7;
+ukey += rqlen * 97.3 + rsnlen * 89.1 + rscat * 83.3 + rsave * 4337.1 + urcount() * 79.7 + rmenu * 4201.3 + smenu * 4211.7 + fmenu * 4219.1 + bmenu * 4229.3 + kmenu * 4231.9 + vwmenu * 4253.9 + fmmenu * 4259.3 + slider136 * 4261.7 +  wmenu * 4241.3 + emenu * 4243.7 + helpon * 4253.1 + tpon * 4259.9 + xpon * 4261.3 + dmenu * 4271.7 + tptg * 4273.1 + tnsel * 4283.3 + anaSel * 4289.9 + anaDone * 4297.1 + soloM * 7.7;
 ukey += lpGen * 4099.3;   // Learn: a held frame (gfxpL) forces the next one to be drawn in full
 // A PAGE (help, keys) that stands still: the plug-in under it rests - no frame is drawn until the page itself changes
 // (scrolled, a button under the mouse, closed), a key changes something, or the window does. pgkey = the page's state.
@@ -12805,12 +12935,25 @@ thm_open ? ( col(cACTO, 1); RRO(thX - 2, thY - 2, thS + 4, thS + 4, thS * 0.233 
 thh = inbox(thX, thY, thS, thS);
 click && thh ? ( thm_open = !thm_open; click = 0; );
 !thm_open ? tipbox(thX, thY, thS, thS, "Interface: System (follows your computer), Dark or Light – click to choose");
-// OUTPUT FORMAT: Stereo | 5.1, in every view (Basic, Expert, Learn) - the 5.1 output needs a track with 6 channels
+// OUTPUT FORMAT: Stereo | Format ▾, in every view (Basic, Expert, Learn). The second segment names the surround format
+// (the one in use, or the last one used - vopt[38]); in stereo a click on it switches to that format, otherwise it opens
+// the format list (fmmenu). The chevron always opens the list. Not automatable (a track's channel count does not change)
+fmc = fmcur(); fmLast = vopt[38] >= 1 ? min(8, floor(vopt[38] + 0.5)) : 1; fmSh = fmc > 0 ? fmc : fmLast;
+fmIW = o51W / 2; fmOK = fmc == 0 || pro_on;   // pro_on: the track has the channels of the chosen format
 segtrack(o51X, o51Y, o51W, o51H);
-segp(o51X, o51Y, o51W, o51H, 2, 0, "Stereo", slider136 < 0.5, cTEXT) ? ( slider136 = 0; slider_automate(slider136); click = 0; );
-segp(o51X, o51Y, o51W, o51H, 2, 1, "5.1", slider136 >= 0.5, cTEXT) ? ( slider136 = 1; slider_automate(slider136); click = 0; );
-tipbox(o51X, o51Y, o51W / 2, o51H, slider136 >= 0.5 ? "Stereo output. Click: back to stereo (the 5.1 settings stay)" : "Stereo output – two channels");
-tipbox(o51X + o51W / 2, o51Y, o51W / 2, o51H, slider136 >= 0.5 ? (num_ch >= 6 ? "5.1 output: the room on six loudspeaker channels (L R C LFE Ls Rs) – a stereo source keeps its two channels; the loudspeakers are shown in the Stage View" : "5.1 output: the room on six loudspeaker channels (L R C LFE Ls Rs) – a stereo source keeps its two channels and is moved in the room as it is") : "5.1 output: the room on six loudspeaker channels (L R C LFE Ls Rs) – a stereo source keeps its two channels");
+segp(o51X, o51Y, o51W, o51H, 2, 0, "Stereo", fmc == 0, cTEXT) ? ( slider136 = 0; slider_automate(slider136); fmmenu = 0; click = 0; );
+fmhit = segp(o51X, o51Y, o51W, o51H, 2, 1, "", fmc > 0, cTEXT);
+col(fmc > 0 ? cACTX : (inbox(o51X + fmIW, o51Y, fmIW, o51H) ? cTEXT : cMUTED), 1); gfx_setfont(6); txt(fmname(fmSh), o51X + fmIW + (fmIW - 10) / 2, o51Y + o51H / 2, 1);
+chevd(o51X + o51W - 11, o51Y + o51H / 2, fmc > 0 ? cACTX : cMUTED);
+!fmOK ? ( col(cAMB, 1); CIF(o51X + o51W - 4, o51Y + 3, 2.6, 1); );   // the track lacks channels for this format
+fmhit ? (
+  fmc == 0 && mx < o51X + o51W - 16 ? ( slider136 = fmLast; slider_automate(slider136); )
+                                    : ( fmmenu = !fmmenu; fmmx = o51X + fmIW; fmmy = o51Y + o51H + 4; fmGS = gs; fmGX = gox; fmGY = goy; );
+  menuused = 1; click = 0;
+);
+tipbox(o51X, o51Y, fmIW, o51H, fmc > 0 ? "Stereo output. Click: back to stereo (the surround settings stay)" : "Stereo output – two channels");
+!fmmenu ? tipbox(o51X + fmIW, o51Y, fmIW, o51H, !fmOK ? fmwarn() : (fmc > 0 ? "Output format – click to choose: 5.1, 7.1 or a Dolby Atmos bed (5.1.2 … 9.1.6)"
+  : "Surround output – click: the format named here, the arrow: choose another (5.1, 7.1 or a Dolby Atmos bed)"));
 gs = gsT0; gfx_setfont(5, "Arial", FS5, 'b');   // the dmajorsound mark, raised a little, right after the name (the name a little smaller, the switches 8 units further right: nothing touches)
 // Basic | Expert | Learn: one segmented switch, the active segment filled
 // VIEW MODE: a dark switch right after the name (the plugin's own view - not a preset, not a snapshot)
@@ -12919,7 +13062,7 @@ hlpbx = 516 + tbOff;
   tipbox(hlpbx, 9, 19, 16, "Help: how Ahh works and the most used keys");
 );
 // RESET: a button next to View (Save belongs to the snapshots)
-vgx = WT - (basic ? 204 : 234); rsx = tabm ? 522 + tbOff : vgx - 42;
+vgx = WT - (basic ? 172 : 234); rsx = tabm ? 522 + tbOff : vgx - 42;   // (Basic: the View words end 56 before the edge - room for the wider format switch)
 col(cHAIR, 1); LNW(rsx - 6, 9, rsx - 6, 25, 1);                      // separator: Save belongs to the snapshots
 chip(rsx, 9, 34, 16, "Reset", 0, cTEXT);
 tipbox(rsx, 9, 34, 16, vlock ? "Reset: only the room stays on – living room, listener in the middle, source 2 m in front of it; delay, barrier, filters, source model and EQ off. The limiter stays on as a protection. The layout is locked and stays (snapshots are kept)"
@@ -13421,6 +13564,8 @@ smenu ? (
   menux(srcmx, srcmy, srcmw);
   mtxend();
 );
+// ---- the output format list ----
+fmmenu ? ( tipon = 0; fmmdraw(); );
 // ---- the View list (Expert) ----
 vwmenu ? ( basic || learn ? vwmenu = 0 : ( tipon = 0; vwmdraw(); ); );
 // ---- back-part material menu ----
@@ -13960,7 +14105,7 @@ gfxp15();
   iokey = floor(dbs(pkJC) * 2) * 47 + floor(dbs(pkJF) * 2) * 53 + floor(dbs(pkJS) * 2) * 59 + floor(dbs(pkJT) * 2) * 61 + inch * 67 + floor(dbs(pkIL) * 2) + floor(dbs(pkIR) * 2) * 3 + floor(dbs(pkOL) * 2) * 7 + floor(dbs(pkOR) * 2) * 11
         + floor(hIn) * 13 + floor(hOut) * 17 + floor(hIL * 10) * 31 + floor(hIR * 10) * 37 + floor(hOL * 10) * 41 + floor(hOR * 10) * 43 + (gwarn > 0 && time_precise() - lastblk < 0.3) * floor(time_precise() * 8) * 19 + floor(dbs(lmgv) * 4) * 29 + (time_precise() - lastblk > 0.3) * 31 + floor(time_precise() / 1.5) * 23 + (secopen(7) && time_precise() - lastblk < 3) * floor(time_precise() * 25) * 41 + floor((crvS > 1.5 ? 3 : crvS) * 50 + 0.5) * 43;   // the displayed (calm) correlation decides the repaint - the raw value changed every frame and repainted the meters and the mini meter for nothing
   // an open menu, panel or page lies on top: no repaint of the section through it - the next frame is a full one
-  ovlon = vwmenu || rsave || rmenu || smenu || fmenu || bmenu || kmenu || wmenu || emenu || helpon || xpon || dmenu || tpvis || snedit || shpin || shcur || hlpon || snctx || mpmenu || ffpmenu || rpmenu || kovl;   // + the Motion, Free field and Reflector menus and the keys page
+  ovlon = fmmenu || vwmenu || rsave || rmenu || smenu || fmenu || bmenu || kmenu || wmenu || emenu || helpon || xpon || dmenu || tpvis || snedit || shpin || shcur || hlpon || snctx || mpmenu || ffpmenu || rpmenu || kovl;   // + the Motion, Free field and Reflector menus and the keys page
   iokey += floor(dbs(qPK[2]) * 2) * 47 + floor(dbs(qPK[3]) * 2) * 53 + floor(dbs(qPK[4]) * 2) * 59 + floor(dbs(qPK[15]) * 2) * 61;
   iokk = 5; loop(max(0, qNS - 5), iokey += floor(dbs(qPK[iokk]) * 2) * (67 + iokk * 4); iokk += 1; );   // (the Atmos loudspeakers after Rs)
   ((mouse_cap & 1) ? -1 : mmover()) != mmHovL ? ( fullcnt = 0; );   // the mouse came onto / left a header meter: the large one appears / goes with a full frame

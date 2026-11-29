@@ -47,12 +47,51 @@ RoomServiceProcessor::~RoomServiceProcessor() { stopTimer(); }
 
 // RoomservicePro: stereo in / stereo out (the 1.0 path), or a 5.1 track - 5.1 (or stereo, or mono) in, 5.1 out. The script
 // reads the source from channels 1 / 2 and writes six channels when its Output format says 5.1 and six are there (num_ch).
+// THE TRACK FORMATS: stereo, 5.1, 7.1 and the Atmos beds 5.1.2 ... 9.1.6 - in the script's numbering (slider136 "Output
+// format"), 0 = stereo. The script renders a format only on a track of exactly that format (see hostfmt in the script).
+static int formatOf(const juce::AudioChannelSet& s) {
+    using S = juce::AudioChannelSet;
+    if (s == S::create5point1()) return 1;
+    if (s == S::create7point1()) return 2;
+    if (s == S::create5point1point2()) return 3;
+    if (s == S::create5point1point4()) return 4;
+    if (s == S::create7point1point2()) return 5;
+    if (s == S::create7point1point4()) return 6;
+    if (s == S::create9point1point4()) return 7;
+    if (s == S::create9point1point6()) return 8;
+    return s == S::stereo() ? 0 : -1;
+}
+
+// THE SCRIPT'S CHANNEL ORDER (its pins): L R C LFE, the surrounds (Ls / Rs or Lss / Rss), Lrs Rrs, Lw Rw, Ltf Rtf, Ltm Rtm,
+// Ltr Rtr - only those the track has, in this order. JUCE numbers the channels of a set in its own order, so every pin is
+// looked up by its channel type: map[pin] = the buffer channel.
+static int channelMap(const juce::AudioChannelSet& s, int* map) {
+    using C = juce::AudioChannelSet::ChannelType;
+    if (s.size() <= 2) { for (int i = 0; i < s.size(); i++) map[i] = i; return s.size(); }
+    static const C order[16][2] = {
+        { C::left, C::left }, { C::right, C::right }, { C::centre, C::centre }, { C::LFE, C::LFE },
+        { C::leftSurround, C::leftSurroundSide }, { C::rightSurround, C::rightSurroundSide },
+        { C::leftSurroundRear, C::leftSurroundRear }, { C::rightSurroundRear, C::rightSurroundRear },
+        { C::wideLeft, C::wideLeft }, { C::wideRight, C::wideRight },
+        { C::topFrontLeft, C::topFrontLeft }, { C::topFrontRight, C::topFrontRight },
+        { C::topSideLeft, C::topSideLeft }, { C::topSideRight, C::topSideRight },
+        { C::topRearLeft, C::topRearLeft }, { C::topRearRight, C::topRearRight } };
+    int n = 0;
+    for (auto& t : order) {
+        int i = s.getChannelIndexForType(t[0]);
+        if (i < 0 && t[1] != t[0]) i = s.getChannelIndexForType(t[1]);
+        if (i >= 0) map[n++] = i;
+    }
+    return n;
+}
+
 bool RoomServiceProcessor::isBusesLayoutSupported(const BusesLayout& l) const {
     const auto in = l.getMainInputChannelSet(), out = l.getMainOutputChannelSet();
-    const bool inOk = in == juce::AudioChannelSet::stereo() || in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::create5point1();
-    if (out == juce::AudioChannelSet::create5point1()) return inOk;
-    if (out == juce::AudioChannelSet::stereo()) return in == juce::AudioChannelSet::stereo() || in == juce::AudioChannelSet::mono();
-    return false;
+    const int f = formatOf(out);
+    if (f < 0) return false;
+    if (f == 0) return in == juce::AudioChannelSet::stereo() || in == juce::AudioChannelSet::mono();
+    // a multichannel output: from mono, stereo, 5.1 or the same format
+    return in == juce::AudioChannelSet::stereo() || in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::create5point1() || in == out;
 }
 
 // a state that arrived before the host told us the sample rate: read now, after @init at the real rate
@@ -188,13 +227,17 @@ void RoomServiceProcessor::process(juce::AudioBuffer<Real>& buffer) {
         }
     }
     const int nIn = getTotalNumInputChannels(), nOut = getTotalNumOutputChannels(), n = buffer.getNumSamples();
-    // the script's channel order is REAPER's (L R C LFE Ls Rs) - JUCE's 5.1 set is in the same order.
-    // mono input: feed the one channel to both script inputs; a stereo input on a 5.1 track: channels 3 - 6 silent
-    const Real* ins[6]; Real* outs[6];
-    const int ni = juce::jmin(6, juce::jmax(2, nIn)), no = juce::jmin(6, nOut);
-    for (int c = 0; c < ni; c++) ins[c] = buffer.getReadPointer(c < nIn ? c : 0);
-    for (int c = 0; c < no; c++) outs[c] = buffer.getWritePointer(c);
+    // the script's channels in its order (see channelMap). Mono input: the one channel to both script inputs; a narrower
+    // input than the output: the script's extra inputs stay silent (the engine fills them with zeros)
+    const Real* ins[16]; Real* outs[16];
+    int mi[16], mo[16];
+    const auto inSet = getChannelLayoutOfBus(true, 0), outSet = getChannelLayoutOfBus(false, 0);
+    const int nmi = channelMap(inSet, mi), nmo = channelMap(outSet, mo);
+    const int ni = nIn <= 1 ? 2 : juce::jmin(16, nmi), no = juce::jmin(16, nmo);
+    for (int c = 0; c < ni; c++) ins[c] = buffer.getReadPointer(nIn <= 1 ? 0 : mi[c]);
+    for (int c = 0; c < no; c++) outs[c] = buffer.getWritePointer(mo[c]);
     engine.inputChannels = nIn;                  // (for the input meters: 1 mono, 2 stereo, 6 5.1)
+    engine.hostFormat = juce::jmax(0, formatOf(outSet));
     engine.processT<Real>(ins, outs, ni, no, n, ti);
     const int lat = engine.latency();
     if (lat != lastLatency) { lastLatency = lat; setLatencySamples(lat); }

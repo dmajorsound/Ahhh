@@ -1589,13 +1589,20 @@
    "idx": 136,
    "default": 0.0,
    "lo": 0.0,
-   "hi": 1.0,
+   "hi": 8.0,
    "step": 1.0,
    "label": "Output format",
    "hidden": true,
    "enums": [
     "Stereo",
-    "5.1"
+    "5.1",
+    "7.1",
+    "5.1.2",
+    "5.1.4",
+    "7.1.2",
+    "7.1.4",
+    "9.1.4",
+    "9.1.6"
    ]
   },
   {
@@ -1791,10 +1798,110 @@
     "48 dB",
     "96 dB"
    ]
+  },
+  {
+   "idx": 154,
+   "default": 0.0,
+   "lo": -24.0,
+   "hi": 6.0,
+   "step": 0.1,
+   "label": "Level Lrs (dB)",
+   "hidden": true,
+   "enums": null
+  },
+  {
+   "idx": 155,
+   "default": 0.0,
+   "lo": -24.0,
+   "hi": 6.0,
+   "step": 0.1,
+   "label": "Level Rrs (dB)",
+   "hidden": true,
+   "enums": null
+  },
+  {
+   "idx": 156,
+   "default": 0.0,
+   "lo": -24.0,
+   "hi": 6.0,
+   "step": 0.1,
+   "label": "Level Lw (dB)",
+   "hidden": true,
+   "enums": null
+  },
+  {
+   "idx": 157,
+   "default": 0.0,
+   "lo": -24.0,
+   "hi": 6.0,
+   "step": 0.1,
+   "label": "Level Rw (dB)",
+   "hidden": true,
+   "enums": null
+  },
+  {
+   "idx": 158,
+   "default": 0.0,
+   "lo": -24.0,
+   "hi": 6.0,
+   "step": 0.1,
+   "label": "Level Ltf (dB)",
+   "hidden": true,
+   "enums": null
+  },
+  {
+   "idx": 159,
+   "default": 0.0,
+   "lo": -24.0,
+   "hi": 6.0,
+   "step": 0.1,
+   "label": "Level Rtf (dB)",
+   "hidden": true,
+   "enums": null
+  },
+  {
+   "idx": 160,
+   "default": 0.0,
+   "lo": -24.0,
+   "hi": 6.0,
+   "step": 0.1,
+   "label": "Level Ltm (dB)",
+   "hidden": true,
+   "enums": null
+  },
+  {
+   "idx": 161,
+   "default": 0.0,
+   "lo": -24.0,
+   "hi": 6.0,
+   "step": 0.1,
+   "label": "Level Rtm (dB)",
+   "hidden": true,
+   "enums": null
+  },
+  {
+   "idx": 162,
+   "default": 0.0,
+   "lo": -24.0,
+   "hi": 6.0,
+   "step": 0.1,
+   "label": "Level Ltr (dB)",
+   "hidden": true,
+   "enums": null
+  },
+  {
+   "idx": 163,
+   "default": 0.0,
+   "lo": -24.0,
+   "hi": 6.0,
+   "step": 0.1,
+   "label": "Level Rtr (dB)",
+   "hidden": true,
+   "enums": null
   }
  ],
- "in_pins": 6,
- "out_pins": 6,
+ "in_pins": 16,
+ "out_pins": 16,
  "strings": {
   "#bi1": 90000,
   "#bi3": 90001,

@@ -57,6 +57,7 @@ void Engine::processT(const Real* const* in, Real* const* out, int nIn, int nOut
     g.v_samplesblock = frames;
     g.v_num_ch = nOut > nIn ? nOut : nIn;
     // the input bus as the host connected it (the script shows one input meter per channel); a test can force it
+    { static const char* tf_ = std::getenv("AHH_TEST_HOSTFMT"); g.g_hostfmt = tf_ ? std::atof(tf_) : (double)hostFormat; }
     { static const char* ti_ = std::getenv("AHH_TEST_INCH"); g.g_inch = ti_ ? std::atof(ti_) : (double)inputChannels; }
     if (mustSlider) { g.S_slider(); mustSlider = false; }
     g.S_block();

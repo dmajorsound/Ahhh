@@ -138,7 +138,7 @@ const SliderInfo kSliders[] = {
   {133, 12.0, (-12.0), 24.0, 1.0, "Reflector 2 level (dB)", true, nullptr},
   {134, 0.0, 0.0, 1.0, 1.0, "Reflectors bypass", true, "On|Off"},
   {135, 0.0, 0.0, 1.0, 1.0, "Doppler when dragging by hand", true, "On|Off"},
-  {136, 0.0, 0.0, 1.0, 1.0, "Output format", true, "Stereo|5.1"},
+  {136, 0.0, 0.0, 8.0, 1.0, "Output format", true, "Stereo|5.1|7.1|5.1.2|5.1.4|7.1.2|7.1.4|9.1.4|9.1.6"},
   {137, 0.0, 0.0, 1.0, 1.0, "Loudspeaker layout (always ITU)", true, "ITU|ITU"},
   {138, 30.0, 15.0, 45.0, 0.1, "ITU front angle (deg)", true, nullptr},
   {139, 110.0, 90.0, 150.0, 0.1, "ITU surround angle (deg)", true, nullptr},
@@ -156,8 +156,18 @@ const SliderInfo kSliders[] = {
   {151, 0.0, (-24.0), 6.0, 0.1, "5.1 level Rs (dB)", true, nullptr},
   {152, 0.0, 0.0, 2.0, 1.0, "5.1: delay echoes (left / right) on", true, "Front|Rear|Around"},
   {153, 1.0, 0.0, 3.0, 1.0, "LFE filter slope (per octave)", true, "12 dB|24 dB|48 dB|96 dB"},
+  {154, 0.0, (-24.0), 6.0, 0.1, "Level Lrs (dB)", true, nullptr},
+  {155, 0.0, (-24.0), 6.0, 0.1, "Level Rrs (dB)", true, nullptr},
+  {156, 0.0, (-24.0), 6.0, 0.1, "Level Lw (dB)", true, nullptr},
+  {157, 0.0, (-24.0), 6.0, 0.1, "Level Rw (dB)", true, nullptr},
+  {158, 0.0, (-24.0), 6.0, 0.1, "Level Ltf (dB)", true, nullptr},
+  {159, 0.0, (-24.0), 6.0, 0.1, "Level Rtf (dB)", true, nullptr},
+  {160, 0.0, (-24.0), 6.0, 0.1, "Level Ltm (dB)", true, nullptr},
+  {161, 0.0, (-24.0), 6.0, 0.1, "Level Rtm (dB)", true, nullptr},
+  {162, 0.0, (-24.0), 6.0, 0.1, "Level Ltr (dB)", true, nullptr},
+  {163, 0.0, (-24.0), 6.0, 0.1, "Level Rtr (dB)", true, nullptr},
 };
-const int kNumSliders = 153;
-const int kNumInPins = 6;
-const int kNumOutPins = 6;
+const int kNumSliders = 163;
+const int kNumInPins = 16;
+const int kNumOutPins = 16;
 }

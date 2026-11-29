@@ -47,6 +47,7 @@ public:
 
     // the delay the script reports (pdc_delay, in samples) - passed on to the host for delay compensation
     int latency() const { const double d = gen->v_pdc_delay; return d > 0 ? (int)d : 0; }
+    int hostFormat = 0;              // the track's format as the script numbers it (1 5.1 ... 8 9.1.6; 0 stereo / unknown)
     int inputChannels = 0;   // channels of the track's input bus (1 mono, 2 stereo, 6 5.1; 0 = unknown): the script's input meters
 
     // notifications from the script (slider_automate / sliderchange) -> plugin

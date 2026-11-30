@@ -1020,6 +1020,7 @@ struct Gen : Runtime {
   double g_lfr2 = 0;
   double g_lfrp = 0;
   double g_lgap = 0;
+  double g_lgfast = 0;
   double g_lgh = 0;
   double g_lgs = 0;
   double g_lgt = 0;
@@ -1803,6 +1804,7 @@ struct Gen : Runtime {
   double g_smenu = 0;
   double g_smf = 0;
   double g_smfd = 0;
+  double g_smlg = 0;
   double g_smm = 0;
   double g_smq = 0;
   double g_smu = 0;

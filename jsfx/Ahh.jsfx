@@ -1079,7 +1079,8 @@ pmdec = exp(-1 / (0.15 * srate));      // level meters: ~58 dB/s fall (time cons
 clipwarn = 0;
 snap = 1;
 cLLP = xLLP = 0; lpLt = 0; cLM = xLM = 0; cLDf = xLDf = 1; cLPL = xLPL = 0; cLPR = xLPR = 0;
-xfR = 1; cXR = 1; xfG = 0; xfcnt = 1000000000; xfRI = 1 / (0.003 * srate); sm5 = 1 - exp(-1 / (0.005 * srate));   // scene change of the reverb network (see @block)
+xfR = 1; cXR = 1; xfG = 0; xfcnt = 1000000000; xfRI = 1 / (0.003 * srate); sm5 = 1 - exp(-1 / (0.005 * srate));
+lgFast = 0; smLG = 1 - exp(-1 / (0.012 * srate));   // a new room: the reverb's input level moves there in ~12 ms (see 1. in @block)   // scene change of the reverb network (see @block)
 xTK = cTK = 0; tkn = 0; tkstep = 1; bndS = 0; xBNG = cBNG = 0; xBNA = 0;   // tail level matching on room changes; boundary bass of the reverb
 lfc = 1 - exp(-2 * $pi * 250 / srate);
 dirC = 1 - exp(-2 * $pi * 3000 / srate); dirS = 0;    // directivity: shelf corners of the reverb input (highs / bass)
@@ -6588,7 +6589,7 @@ abs(dopD) > 0.0001 ? ( k0 = 0; loop(NT, xDL[k0] += dopD; xDR[k0] += dopD; k0 += 
       );
       jmfp = mfp;
       // The reverb network changes room at once - three things keep that from producing a burst:
-      // 1. its input level jumps to the new room's value now (a small room feeds its reverb far hotter than a hall; that
+      // 1. its input level moves to the new room's value at once (in ~12 ms, lgFast) (a small room feeds its reverb far hotter than a hall; that
       //    level must not keep feeding lines that already have the hall's long decay)
       // 2. the lines of the new room stay silent until sound written AFTER the change reaches their (new, often much longer)
       //    read position - otherwise they would replay what the old room wrote up to 0.1 s ago, at the old room's level
@@ -6597,10 +6598,10 @@ abs(dopD) > 0.0001 ? ( k0 = 0; loop(NT, xDL[k0] += dopD; xDR[k0] += dopD; k0 += 
       // only when the new room's reverb is clearly quieter (more than 3 dB): between similar rooms - e.g. while a size knob
       // is turned - the lines keep reading on without a gap
       xfG = xfR < 0.7; xfcnt = 0;
-      xfG ? ( k0 = 0; loop(8, lapscale(k0, xfR); pro_on ? lapscale(12 + k0, xfR); k0 += 1; ); );   // (the in-loop allpasses hold the old room at its old level)
+      xfG ? ( k0 = 0; loop(8, !xfS[k0] ? lapscale(k0, xfR); pro_on && !xfSB[k0] ? lapscale(12 + k0, xfR); k0 += 1; ); );   // (only lines that are crossfaded: a line that keeps its length plays its tail on - scaling its allpasses alone was a step = a click)   // (the in-loop allpasses hold the old room at its old level)
       // a room with a longer decay is fed far more gently (vocal booth -> staircase: about 20 dB less input): the lower input
       // level applies at once - fed for even 30 ms at the old, hot level, the nearly lossless new lines would build up a burst
-      xLG < cLG || xfG ? ( cLG = xLG; );
+      xLG < cLG || xfG ? ( lgFast = 1; );   // (no jump: a step in the input level of a running sound wrote a click into every line - heard 20 ... 90 ms later, at each line's length)
       xfade = 1;
     );
   ) : ( dfrz = 0; );
@@ -6980,7 +6981,7 @@ pro_on ? (
 
 // ---- late reverb: pre-delay -> 4 diffusers -> 8-line FDN ----
 cLD += (xLD - cLD) * smd;
-cLG += (xLG - cLG) * (xLG > cLG ? smu : sm);
+cLG += (xLG - cLG) * (lgFast ? smLG : (xLG > cLG ? smu : sm)); lgFast && abs(xLG - cLG) < 0.0001 * xLG + 0.000000001 ? lgFast = 0;
 dv0 = dlyread(ibuf, MAXIN, wiD, cLD);
 xfade > 0 && !ldS ? dv0 = dv0 * xgN + dlyread(ibuf, MAXIN, wiD, oLD) * xgO;
 cLLP += (xLLP - cLLP) * sm; cLM += (xLM - cLM) * sm; lpLt = dv0 + (lpLt - dv0) * cLLP; dv0 = lpLt + (dv0 - lpLt) * cLM;   // barrier: tail heard through closed parts is dark
@@ -9965,8 +9966,9 @@ function mtghost(who) local(p, r, cx, cy, cz, k, a, x1, y1, th0, sg, ux, uy, c, 
   );
 );
 // Draws the "Motion running" badge at the top right of the room view with path summary and a Stop button (setp(100,0))
-function mtsign() local(w, x, y, hit)
+function mtsign() local(w, x, y, hit, tx0)
 (
+  tx0 = rvTX; rvTX = 0;   // (a control, not a label: it keeps its text when View > Labels is off)
   mtstat(); sprintf(#w1, "Motion  %s · %s · %.1f m", mtM == 0 ? "Source" : (mtM == 1 ? "Listener" : "Both"), #sts, slider104 * rs);
   gfx_setfont(7); w = tws(#w1) + 56; x = VX + VW - 14 - w; y = VY + 30;
   col(cSURF, 0.92); RR(x, y, w, 18, 6); col(cMOTT, 1); RRO(x, y, w, 18, 6); CI(x + 10, y + 9, 3, 1);
@@ -9975,6 +9977,7 @@ function mtsign() local(w, x, y, hit)
   col(hit ? cMOTT : cLINE, 1); RR(x + w - 36, y + 2, 32, 14, 5); col(hit ? cSURF : cTEXT, 1); gfx_setfont(7); txt(slider100 >= 0.5 ? "Stop" : "…", x + w - 20, y + 9, 1);
   click && hit && slider100 >= 0.5 ? ( setp(100, 0); click = 0; );
   tipbox(x, y, w, 18, "Motion is running – drag a moving ball to move its whole path; Stop switches the motion off (the glide brings source and listener back)");
+  rvTX = tx0;
 );
 // LOUDNESS HINT: for 8 s after a room preset was loaded - how much louder or quieter the new room plays (from the
 // engine's loudness estimate eqE: direct + reflections + tail). Small rooms sit up to 10 dB above a living room (the short

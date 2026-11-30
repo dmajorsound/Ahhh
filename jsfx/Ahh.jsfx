@@ -1,7 +1,7 @@
 desc: Ahh
 //tags: reverb room acoustics image-source filter education surround
 //author: Bernd Dormayer
-//version: 1.5.1
+//version: 1.5.2
 //
 // Physical room reverb:
 //   Direct sound  : delay r/c, level 1/r, air absorption, stereo by facing direction (level + delay)
@@ -216,7 +216,7 @@ options:want_all_kb
 
 @init
 // THE VERSION, once: the footer text (the desc line and //version above must say the same)
-strcpy(#verstr, "V 1.5.1 - developed with AI assistance");
+strcpy(#verstr, "V 1.5.2 - developed with AI assistance");
 ext_noinit = 1;                            // do not re-run @init at every playback start
 gfx_ext_retina = 1;
 C_SND = 343;
@@ -414,7 +414,7 @@ qG5x = alloc(QSPK * TS); qG5c = alloc(QSPK * TS); qG5o = alloc(QSPK * TS);
 SPLI = alloc(QSPK * TS); SPLN = alloc(TS); SPLO = alloc(QSPK * TS); SPLON = alloc(TS); memset(SPLN, 0, TS); memset(SPLON, 0, TS); qLP = alloc(TS); qLPo = alloc(TS); memset(qG5x, 0, (3 * QSPK + 2) * TS);
 // per sample, five values each: direct, early, their settled parts, the old set's parts, near-field state, tail, output, room sound, steering, bypass, meters
 // (qO[15] / qPK[15]: the LFE - the loudspeakers use 0 ... qNS - 1)
-QP5 = alloc(16 * QSPK); qDR = QP5; qER = QP5 + QSPK; qSDR = QP5 + 2 * QSPK; qSER = QP5 + 3 * QSPK; qODR = QP5 + 4 * QSPK; qOER = QP5 + 5 * QSPK; qNF = QP5 + 6 * QSPK; qLT = QP5 + 7 * QSPK; qO = QP5 + 8 * QSPK; qRM = QP5 + 9 * QSPK; qST = QP5 + 10 * QSPK; qBY = QP5 + 11 * QSPK; qPK = QP5 + 12 * QSPK; qVD = QP5 + 13 * QSPK; qVR = QP5 + 14 * QSPK; qTR = QP5 + 15 * QSPK; memset(QP5, 0, 16 * QSPK);   // qVD / qVR: peaks of the direct sound / the reflections per loudspeaker (the 5.1 vectorscope)
+QP5 = alloc(16 * QSPK); qDR = QP5; qER = QP5 + QSPK; qSDR = QP5 + 2 * QSPK; qSER = QP5 + 3 * QSPK; qODR = QP5 + 4 * QSPK; qOER = QP5 + 5 * QSPK; qNF = QP5 + 6 * QSPK; qLT = QP5 + 7 * QSPK; qO = QP5 + 8 * QSPK; qSTG = alloc(QSPK); qRM = QP5 + 9 * QSPK; qST = QP5 + 10 * QSPK; qBY = QP5 + 11 * QSPK; qPK = QP5 + 12 * QSPK; qVD = QP5 + 13 * QSPK; qVR = QP5 + 14 * QSPK; qTR = QP5 + 15 * QSPK; memset(QP5, 0, 16 * QSPK);   // qVD / qVR: peaks of the direct sound / the reflections per loudspeaker (the 5.1 vectorscope)
 qED = alloc(2 * QSPK * EDN); memset(qED, 0, 2 * QSPK * EDN); qEDL = alloc(2 * QSPK);   // early scattering: two allpasses per loudspeaker (lengths, see q5edset)
 qSTS = alloc(8 * QSPK); memset(qSTS, 0, 8 * QSPK);                                // bass steering: per loudspeaker the low and the high split (2 + 2 biquads)
 qBSS = alloc(2 * QSPK); qDKS = alloc(QSPK); qPKS = alloc(2 * QSPK); memset(qBSS, 0, 5 * QSPK);   // tone shelf, dark low-pass, coincidence peak - per loudspeaker
@@ -6966,7 +6966,10 @@ pro_on ? ( qjj = 0; loop(qNS, qDR[qjj] *= cMuD; qER[qjj] *= cMuE; qjj += 1; ); q
 (
   stL = dirL + erL; stR = dirR + erR;
   stM = bqrun(stL, stC, stS, 2) + bqrun(stR, stC, stS + 4, 2);
-  stG = cGL[0] + cGR[0]; stP = stG > 0.000000001 ? cGL[0] / stG : 0.5;
+  // (during a scene crossfade the place is that of the crossfaded direct sound - old and new set in their share: a jump of
+  //  the place at the start of the fade was a click on every barrier crossing)
+  stPa = xfade > 0 ? cGL[0] * xgN + oGL[0] * xgO : cGL[0]; stPb = xfade > 0 ? cGR[0] * xgN + oGR[0] * xgO : cGR[0];
+  stG = stPa + stPb; stP = stG > 0.000000001 ? stPa / stG : 0.5;
   // ... but only as far as the first wavefront can lead (precedence): a direct sound far below the reflections - e.g. behind a
   // closed wall or a door - no longer places the bass; then the bass stays where the reflections bring it (cSTW, see compute_geo)
   cSTW += (xSTW - cSTW) * sm;
@@ -6975,8 +6978,10 @@ pro_on ? ( qjj = 0; loop(qNS, qDR[qjj] *= cMuD; qER[qjj] *= cMuE; qjj += 1; ); q
 );
 // RoomservicePro: the same for the five loudspeakers - the bass of direct + early, summed, placed where the direct sound is
 pro_on ? (
-  stG = 0; stM = 0; qjj = 0; loop(qNS, qST[qjj] = qDR[qjj] + qER[qjj]; stG += qG5c[qjj]; stM += bqrun(qST[qjj], stC, qSTS + qjj * 8, 2); qjj += 1; );
-  qjj = 0; loop(qNS, stP = stG > 0.000000001 ? qG5c[qjj] / stG : 1 / qNS; qDR[qjj] += (bqrun(qST[qjj], stC + 10, qSTS + qjj * 8 + 4, 2) + stM * stP - qST[qjj]) * cSTW; qjj += 1; );
+  // (the loudspeaker gains of the direct sound - during a crossfade old and new set in their share, see above)
+  qjj = 0; loop(qNS, qSTG[qjj] = xfade > 0 ? qG5c[qjj] * xgN + qG5o[qjj] * xgO : qG5c[qjj]; qjj += 1; );
+  stG = 0; stM = 0; qjj = 0; loop(qNS, qST[qjj] = qDR[qjj] + qER[qjj]; stG += qSTG[qjj]; stM += bqrun(qST[qjj], stC, qSTS + qjj * 8, 2); qjj += 1; );
+  qjj = 0; loop(qNS, stP = stG > 0.000000001 ? qSTG[qjj] / stG : 1 / qNS; qDR[qjj] += (bqrun(qST[qjj], stC + 10, qSTS + qjj * 8 + 4, 2) + stM * stP - qST[qjj]) * cSTW; qjj += 1; );
 );
 
 // ---- late reverb: pre-delay -> 4 diffusers -> 8-line FDN ----

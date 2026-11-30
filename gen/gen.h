@@ -1575,6 +1575,7 @@ struct Gen : Runtime {
   double g_qsnapk = 0;
   double g_qspk = 0;
   double g_qst = 0;
+  double g_qstg = 0;
   double g_qsts = 0;
   double g_qtailr = 0;
   double g_qtg = 0;

@@ -652,6 +652,14 @@ struct Gen : Runtime {
   double g_fmx1 = 0;
   double g_fmx2 = 0;
   double g_fmy = 0;
+  double g_fndis = 0;
+  double g_fngs = 0;
+  double g_fngx = 0;
+  double g_fngy = 0;
+  double g_fnon = 0;
+  double g_fnw = 0;
+  double g_fnx = 0;
+  double g_fny = 0;
   double g_fpanic = 0;
   double g_fpost = 0;
   double g_fqb = 0;
@@ -2472,6 +2480,10 @@ struct Gen : Runtime {
   double F_fmrow(double);
   double F_fmtop(double, double, double);
   double F_fmwarn();
+  double F_fndraw();
+  double F_fnh();
+  double F_fnhit();
+  double F_fntxt();
   double F_fold(double, double);
   double F_foldall();
   double F_foldsg(double, double);
@@ -2940,6 +2952,7 @@ struct Gen : Runtime {
   double F_wmatname(double);
   double F_wmattip(double);
   double F_wmgeo();
+  double F_wrapn(double, double, double);
   double F_wrapt(double, double, double, double, double);
   double F_wring(double, double, double, double, double, double, double, double);
   double F_wsurfname(double);

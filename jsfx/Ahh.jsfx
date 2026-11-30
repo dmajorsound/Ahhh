@@ -7911,6 +7911,73 @@ function fmmdraw() local(gsS, gxS, gyS, r, f, iy, hv, sel)
   col(cDIM2, 1); gfx_setfont(7); txt("Dolby Atmos is a registered trademark", fmmx + 12, fmmy + 4 + 10 * FMIH + 10, 0); txt("of Dolby Laboratories.", fmmx + 12, fmmy + 4 + 10 * FMIH + 20, 0);
   gs = gsS; gox = gxS; goy = gyS; setfonts();
 );
+function wrapt(s, x, y, w, lnh) local(n, i, c, ly)
+(
+  strcpy(#wsrc, s); n = strlen(#wsrc); strcpy(#wln, ""); strcpy(#wwd, ""); ly = y; i = 0;
+  loop(n + 1,
+    c = i < n ? str_getchar(#wsrc, i) : 32;
+    c == 32 ? (
+      strcpy(#wtry, #wln); strlen(#wtry) > 0 ? strcat(#wtry, " "); strcat(#wtry, #wwd);
+      tws(#wtry) > w && strlen(#wln) > 0 ? ( txt(#wln, x, ly, 0); ly += lnh; strcpy(#wln, #wwd); ) : ( strcpy(#wln, #wtry); );
+      strcpy(#wwd, "");
+    ) : ( sprintf(#wch, "%c", c); strcat(#wwd, #wch); );
+    i += 1;
+  );
+  strlen(#wln) > 0 ? ( txt(#wln, x, ly, 0); ly += lnh; );
+  ly - y;
+);
+// the height wrapt would need for s (same breaks), without drawing
+function wrapn(s, w, lnh) local(n, i, c, h)
+(
+  strcpy(#wsrc, s); n = strlen(#wsrc); strcpy(#wln, ""); strcpy(#wwd, ""); h = 0; i = 0;
+  loop(n + 1,
+    c = i < n ? str_getchar(#wsrc, i) : 32;
+    c == 32 ? (
+      strcpy(#wtry, #wln); strlen(#wtry) > 0 ? strcat(#wtry, " "); strcat(#wtry, #wwd);
+      tws(#wtry) > w && strlen(#wln) > 0 ? ( h += lnh; strcpy(#wln, #wwd); ) : ( strcpy(#wln, #wtry); );
+      strcpy(#wwd, "");
+    ) : ( sprintf(#wch, "%c", c); strcat(#wwd, #wch); );
+    i += 1;
+  );
+  strlen(#wln) > 0 ? h += lnh;
+  h;
+);
+// FORMAT NOTE: when the chosen output format cannot play on this track (the colored dot on the switch), a card under the format switch
+// says so in words - which output Ahh! needs, and that it plays stereo until then. "Use 9.1.6" switches to the track's
+// own format (when the host tells it), "OK" hides the card until the format or the track changes (fnDis).
+// Drawn at the end at the header's scale (fnGS / fnGX / fnGY), like the format list.
+FNW = 304;
+function fntxt() (
+  hostfmt > 0 ? sprintf(#fnb, "This track is %s. To play %s, Ahh! needs a %s output – put Ahh! on a %s track, or use the track's format here. Until then Ahh! plays stereo (L / R) only.", fmname(hostfmt), fmname(fmcur()), fmname(fmcur()), fmname(fmcur()))
+              : sprintf(#fnb, "This track has %d channels – %s needs %d. Set the track (or Ahh!'s output) to %s. Until then Ahh! plays stereo (L / R) only.", num_ch, fmname(fmcur()), fmch(fmcur()), fmname(fmcur()));
+  #fnb;
+);
+function fnh() ( gfx_setfont(7); 12 + 16 + wrapn(fntxt(), FNW - 24, 13) + 8 + 20 + 12; );
+// what the mouse is over: 1 = "Use ...", 2 = "OK", 0 = elsewhere on the card, -2 = outside
+function fnhit() local(px, py, h, by)
+(
+  px = (mouse_x - fnGX) / fnGS; py = (mouse_y - fnGY) / fnGS; h = fnh(); by = fny + h - 12 - 20;
+  !(px >= fnx && px < fnx + FNW && py >= fny && py < fny + h) ? -2 : (
+    py >= by && py < by + 20 && px >= fnx + FNW - 12 - 52 ? 2 : (py >= by && py < by + 20 && hostfmt > 0 && px >= fnx + FNW - 12 - 52 - 8 - 92 && px < fnx + FNW - 12 - 52 - 8 ? 1 : 0)
+  );
+);
+function fndraw() local(gsS, gxS, gyS, h, by, hv)
+(
+  gsS = gs; gxS = gox; gyS = goy; gs = fnGS; gox = fnGX; goy = fnGY; setfonts();
+  h = fnh(); by = fny + h - 12 - 20; hv = fnhit();
+  col(cINK, 0.12); RR(fnx + 1, fny + 3, FNW, h, 8);
+  col(cSURF, 1); RR(fnx, fny, FNW, h, 8); col(cAMB, 1); RRO(fnx, fny, FNW, h, 8);
+  POLY4(fnx + 40, fny - 5, fnx + 46, fny + 1, fnx + 34, fny + 1, fnx + 40, fny - 5);   // the tip points at the switch
+  col(cAMB, 1); CIF(fnx + 16, fny + 20, 3, 1);
+  col(cTEXT, 1); gfx_setfont(6); txt("Output format does not fit this track", fnx + 26, fny + 20, 0);
+  col(cMUTED, 1); gfx_setfont(7); wrapt(fntxt(), fnx + 12, fny + 12 + 16 + 8, FNW - 24, 13);
+  col(hv == 2 ? cLINE : cHAIR, 1); RR(fnx + FNW - 12 - 52, by, 52, 20, 6); col(cTEXT, 1); gfx_setfont(6); txt("OK", fnx + FNW - 12 - 26, by + 10, 1);
+  hostfmt > 0 ? (
+    sprintf(#fnu, "Use %s", fmname(hostfmt));
+    col(hv == 1 ? cACTX : cTEXT, 1); RR(fnx + FNW - 12 - 52 - 8 - 92, by, 92, 20, 6); col(cSURF, 1); txt(#fnu, fnx + FNW - 12 - 52 - 8 - 46, by + 10, 1);
+  );
+  gs = gsS; gox = gxS; goy = gyS; setfonts();
+);
 // the View list (Expert): six switches with a check mark and a help line each; a click switches one and keeps the list
 // open, a click outside closes it. Drawn last, at the scale of the heading it hangs from (vwGS / vwGX / vwGY)
 VWMW = 236; VWIH = 18; VWMH = 7 * VWIH + 8;
@@ -9254,6 +9321,10 @@ helpon ? (
     );
     tabm && szoom ? ( mx = mxZs; my = myZs; );
   ) : (
+    fnOn && !fmmenu && click && fnhit() > -2 ? (   // the format note: "Use ..." takes the track's format, "OK" hides it
+      hk = fnhit(); hk == 1 ? ( slider136 = hostfmt; slider_automate(slider136); vopt[38] = hostfmt; ); hk == 2 ? fnDis = fmcur() * 100 + hostfmt * 10 + min(9, num_ch / 2);
+      menuused = 1; click = 0;
+    ) :
     fmmenu ? (   // the format list: a format is chosen and the list closes; outside = close
       click ? ( hk = fmmhit(); hk >= 0 && fmrow(hk) >= 0 ? ( slider136 = fmrow(hk); slider_automate(slider136); vopt[38] = fmrow(hk); fmmenu = 0; ); hk == -2 ? fmmenu = 0; menuused = 1; click = 0; );
     ) :
@@ -9450,7 +9521,7 @@ i = 21; loop(14, ukey += vopt[i] * (3001 + i * 7); i += 1; ); ukey += rzh * 3301
 gtnow = time_precise(); gfxgap = gtnow - lastgfx; lastgfx = gtnow;   // window reopened / un-hidden -> new, empty framebuffer
 // (open menus and panels only redraw when something changes - their state is part of ukey; the tempo panel animates
 // only while it taps or listens)
-ukey += rqlen * 97.3 + rsnlen * 89.1 + rscat * 83.3 + rsave * 4337.1 + urcount() * 79.7 + rmenu * 4201.3 + smenu * 4211.7 + fmenu * 4219.1 + bmenu * 4229.3 + kmenu * 4231.9 + vwmenu * 4253.9 + fmmenu * 4259.3 + slider136 * 4261.7 +  wmenu * 4241.3 + emenu * 4243.7 + helpon * 4253.1 + tpon * 4259.9 + xpon * 4261.3 + dmenu * 4271.7 + tptg * 4273.1 + tnsel * 4283.3 + anaSel * 4289.9 + anaDone * 4297.1 + soloM * 7.7;
+ukey += rqlen * 97.3 + rsnlen * 89.1 + rscat * 83.3 + rsave * 4337.1 + urcount() * 79.7 + rmenu * 4201.3 + smenu * 4211.7 + fmenu * 4219.1 + bmenu * 4229.3 + kmenu * 4231.9 + vwmenu * 4253.9 + fmmenu * 4259.3 + fnOn * 4263.1 + slider136 * 4261.7 +  wmenu * 4241.3 + emenu * 4243.7 + helpon * 4253.1 + tpon * 4259.9 + xpon * 4261.3 + dmenu * 4271.7 + tptg * 4273.1 + tnsel * 4283.3 + anaSel * 4289.9 + anaDone * 4297.1 + soloM * 7.7;
 ukey += lpGen * 4099.3;   // Learn: a held frame (gfxpL) forces the next one to be drawn in full
 // A PAGE (help, keys) that stands still: the plug-in under it rests - no frame is drawn until the page itself changes
 // (scrolled, a button under the mouse, closed), a key changes something, or the window does. pgkey = the page's state.
@@ -10997,21 +11068,6 @@ dbx0 = VX; dbw0 = VW; dkY = VY + 4; dkH = VH - 4;
 );
 // =================== LEARN MODE (GUI only - the sound is exactly the same as in Expert) ===================
 // text that wraps at width w (line height lh), current font and color; returns the height used
-function wrapt(s, x, y, w, lnh) local(n, i, c, ly)
-(
-  strcpy(#wsrc, s); n = strlen(#wsrc); strcpy(#wln, ""); strcpy(#wwd, ""); ly = y; i = 0;
-  loop(n + 1,
-    c = i < n ? str_getchar(#wsrc, i) : 32;
-    c == 32 ? (
-      strcpy(#wtry, #wln); strlen(#wtry) > 0 ? strcat(#wtry, " "); strcat(#wtry, #wwd);
-      tws(#wtry) > w && strlen(#wln) > 0 ? ( txt(#wln, x, ly, 0); ly += lnh; strcpy(#wln, #wwd); ) : ( strcpy(#wln, #wtry); );
-      strcpy(#wwd, "");
-    ) : ( sprintf(#wch, "%c", c); strcat(#wwd, #wch); );
-    i += 1;
-  );
-  strlen(#wln) > 0 ? ( txt(#wln, x, ly, 0); ly += lnh; );
-  ly - y;
-);
 // ---- PLUGIN HELP (the Help button in the top bar): how roomservice works and the most used keys, one page; a click
 // beside it or Esc closes it, "All keys and mouse actions" opens the keys page ----
 function hlpsec(x, y, w, hd, bd) local(h) (
@@ -11038,7 +11094,7 @@ function hlpdraw() local(cw, two, cx, cy, hpch, x1, x2, w1, y, ya, yb)
   ya = y; y = two ? cy + 54 : y;
   y += hlpsec(x2, y, w1, "Four ways to keep a sound", "A / B = compare quickly while you work (not saved; Match level plays both equally loud). Snapshots 1–16 = saved in this project: click = load, Save then a slot = store (a slot in use asks once), right-click = rename / overwrite / clear, keys 1–8 and Shift+1–8 (Tabs view: Shift+1–8 only, 1–8 open the tabs, 0 = All); Snapshot Morph blends them and can be automated. Room presets = typical rooms for every project. My rooms = your own rooms, kept on this computer.");
   y += hlpsec(x2, y, w1, "Motion (Expert)", "Moves the source, the listener or both on a pattern: Circle or Square (around the listener, its own spot or the room center), Left – right, Front – back, Up – down, Wave, a Drawn path (Draw: draw it in the Stage View) or Pass-by (once along a straight line through its own spot, A to B in one cycle time – the status shows the speed in m/s; it starts again with every playback start and loop). Rate in Hz or locked to the tempo (bars and notes), Size in meters, Start = where it begins, Glide = fade in / out. It runs with REAPER's transport, so every playback sounds the same; free-running while stopped. On / off, pattern, rate and size are automatable and stored in snapshots and A / B. The positions are written to the Source / Listener X, Y and height parameters, so REAPER can record the movement as automation (Write or Latch); an envelope in read mode on them overrides the pattern. The Stage View draws the path; Stop on its sign switches it off.");
-  y += hlpsec(x2, y, w1, "Surround and Dolby Atmos", "The switch beside the logo: Stereo, or a surround format – 5.1, 7.1 or a Dolby Atmos® bed (5.1.2 … 9.1.6). The track needs that many channels; a yellow dot says when it has fewer. The Stage View shows every loudspeaker (ear level on the ring, height loudspeakers on the dashed inner ring), Output has a meter and a level field for each channel.");
+  y += hlpsec(x2, y, w1, "Surround and Dolby Atmos", "The switch beside the logo: Stereo, or a surround format – 5.1, 7.1 or a Dolby Atmos® bed (5.1.2 … 9.1.6). The track needs that many channels; when it has fewer (or is set to another surround format), a note under the switch says what to do. The Stage View shows every loudspeaker (ear level on the ring, height loudspeakers on the dashed inner ring), Output has a meter and a level field for each channel.");
   y += hlpsec(x2, y, w1, "Layout", "Drag the edges and corners of the modules and the column divider. Tabs: drag the corner of the module = larger / smaller (double-click = automatic), the bar over the tabs = height of the Stage View, Fit = the module as large as the window allows. Fit all = every module in the window, Lock GUI = the layout stays. V hides the Stage View, the magnifier enlarges a module – or key Z: in Tabs the open module, in All / Fit the module or the Stage View under the mouse (Z again or Esc = back).");
   y += hlpsec(x2, y, w1, "Most used keys", "1 … 9 tabs (Tabs view) or snapshots  ·  Ctrl/Cmd+Z undo  ·  arrows move the listener  ·  [ ] tabs  ·  0 Tabs / All  ·  Z zoom  ·  V Stage View  ·  Esc closes  ·  hold Ctrl/Cmd = help text under the mouse  ·  ? every key");
   yb = max(ya, y) + 4;
@@ -13023,6 +13079,8 @@ fmhit = segp(o51X, o51Y, o51W, o51H, 2, 1, "", fmc > 0, cTEXT);
 col(fmc > 0 ? cACTX : (inbox(o51X + fmIW, o51Y, fmIW, o51H) ? cTEXT : cMUTED), 1); gfx_setfont(6); txt(fmname(fmSh), o51X + fmIW + (fmIW - 10) / 2, o51Y + o51H / 2, 1);
 chevd(o51X + o51W - 11, o51Y + o51H / 2, fmc > 0 ? cACTX : cMUTED);
 !fmOK ? ( col(cAMB, 1); CIF(o51X + o51W - 4, o51Y + 3, 2.6, 1); );   // the track lacks channels for this format
+fnOn = !fmOK && fnDis != fmc * 100 + hostfmt * 10 + min(9, num_ch / 2);   // the format note (until OK for this format and track)
+fnOn ? ( fnx = o51X + fmIW - 30; fny = o51Y + o51H + 8; fnGS = gs; fnGX = gox; fnGY = goy; );
 fmhit ? (
   fmc == 0 && mx < o51X + o51W - 16 ? ( slider136 = fmLast; slider_automate(slider136); )
                                     : ( fmmenu = !fmmenu; fmmx = o51X + fmIW; fmmy = o51Y + o51H + 4; fmGS = gs; fmGX = gox; fmGY = goy; );
@@ -13643,6 +13701,7 @@ smenu ? (
 );
 // ---- the output format list ----
 fmmenu ? ( tipon = 0; fmmdraw(); );
+fnOn && !fmmenu ? ( fnhit() > -2 ? tipon = 0; fndraw(); );
 // ---- the View list (Expert) ----
 vwmenu ? ( basic || learn ? vwmenu = 0 : ( tipon = 0; vwmdraw(); ); );
 // ---- back-part material menu ----
@@ -14182,7 +14241,7 @@ gfxp15();
   iokey = floor(dbs(pkJC) * 2) * 47 + floor(dbs(pkJF) * 2) * 53 + floor(dbs(pkJS) * 2) * 59 + floor(dbs(pkJT) * 2) * 61 + inch * 67 + floor(dbs(pkIL) * 2) + floor(dbs(pkIR) * 2) * 3 + floor(dbs(pkOL) * 2) * 7 + floor(dbs(pkOR) * 2) * 11
         + floor(hIn) * 13 + floor(hOut) * 17 + floor(hIL * 10) * 31 + floor(hIR * 10) * 37 + floor(hOL * 10) * 41 + floor(hOR * 10) * 43 + (gwarn > 0 && time_precise() - lastblk < 0.3) * floor(time_precise() * 8) * 19 + floor(dbs(lmgv) * 4) * 29 + (time_precise() - lastblk > 0.3) * 31 + floor(time_precise() / 1.5) * 23 + (secopen(7) && time_precise() - lastblk < 3) * floor(time_precise() * 25) * 41 + floor((crvS > 1.5 ? 3 : crvS) * 50 + 0.5) * 43;   // the displayed (calm) correlation decides the repaint - the raw value changed every frame and repainted the meters and the mini meter for nothing
   // an open menu, panel or page lies on top: no repaint of the section through it - the next frame is a full one
-  ovlon = fmmenu || vwmenu || rsave || rmenu || smenu || fmenu || bmenu || kmenu || wmenu || emenu || helpon || xpon || dmenu || tpvis || snedit || shpin || shcur || hlpon || snctx || mpmenu || ffpmenu || rpmenu || kovl;   // + the Motion, Free field and Reflector menus and the keys page
+  ovlon = fmmenu || fnOn || vwmenu || rsave || rmenu || smenu || fmenu || bmenu || kmenu || wmenu || emenu || helpon || xpon || dmenu || tpvis || snedit || shpin || shcur || hlpon || snctx || mpmenu || ffpmenu || rpmenu || kovl;   // + the Motion, Free field and Reflector menus and the keys page
   iokey += floor(dbs(qPK[2]) * 2) * 47 + floor(dbs(qPK[3]) * 2) * 53 + floor(dbs(qPK[4]) * 2) * 59 + floor(dbs(qPK[15]) * 2) * 61;
   iokk = 5; loop(max(0, qNS - 5), iokey += floor(dbs(qPK[iokk]) * 2) * (67 + iokk * 4); iokk += 1; );   // (the Atmos loudspeakers after Rs)
   ((mouse_cap & 1) ? -1 : mmover()) != mmHovL ? ( fullcnt = 0; );   // the mouse came onto / left a header meter: the large one appears / goes with a full frame

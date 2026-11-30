@@ -1,7 +1,7 @@
 desc: Ahh
 //tags: reverb room acoustics image-source filter education surround
 //author: Bernd Dormayer
-//version: 1.5.0
+//version: 1.5.1
 //
 // Physical room reverb:
 //   Direct sound  : delay r/c, level 1/r, air absorption, stereo by facing direction (level + delay)
@@ -216,7 +216,7 @@ options:want_all_kb
 
 @init
 // THE VERSION, once: the footer text (the desc line and //version above must say the same)
-strcpy(#verstr, "V 1.5.0 - developed with AI assistance");
+strcpy(#verstr, "V 1.5.1 - developed with AI assistance");
 ext_noinit = 1;                            // do not re-run @init at every playback start
 gfx_ext_retina = 1;
 C_SND = 343;
@@ -406,7 +406,12 @@ EDN = 1024; edB0 = alloc(4 * EDN); edB1 = edB0 + EDN; edB2 = edB1 + EDN; edB3 = 
 // qLP / qLPo: the tap's wall / air filter state for the loudspeaker read (the ear reads of the stereo path keep their own)
 // (since Atmos: QSPK = 16 slots per tap and per value - up to 15 loudspeakers; qNS = the loudspeakers of the format in use)
 QSPK = 16; qNS = 5;
-qG5x = alloc(QSPK * TS); qG5c = alloc(QSPK * TS); qG5o = alloc(QSPK * TS); qLP = alloc(TS); qLPo = alloc(TS); memset(qG5x, 0, (3 * QSPK + 2) * TS);
+qG5x = alloc(QSPK * TS); qG5c = alloc(QSPK * TS); qG5o = alloc(QSPK * TS);
+// SPEAKER LISTS (speed): per tap the loudspeakers whose gain is not zero - in the current set (qG5c) or the target (qG5x);
+// SPLO the same for the old set of a crossfade (qG5o). A tap pans to 1 ... 4 of up to 15 loudspeakers, so the per-sample
+// loops run over these lists instead of every loudspeaker. A gain that is zero in both sets stays exactly zero while it
+// glides, and adding zero changes nothing - the output is the same to the bit (see splbuild)
+SPLI = alloc(QSPK * TS); SPLN = alloc(TS); SPLO = alloc(QSPK * TS); SPLON = alloc(TS); memset(SPLN, 0, TS); memset(SPLON, 0, TS); qLP = alloc(TS); qLPo = alloc(TS); memset(qG5x, 0, (3 * QSPK + 2) * TS);
 // per sample, five values each: direct, early, their settled parts, the old set's parts, near-field state, tail, output, room sound, steering, bypass, meters
 // (qO[15] / qPK[15]: the LFE - the loudspeakers use 0 ... qNS - 1)
 QP5 = alloc(16 * QSPK); qDR = QP5; qER = QP5 + QSPK; qSDR = QP5 + 2 * QSPK; qSER = QP5 + 3 * QSPK; qODR = QP5 + 4 * QSPK; qOER = QP5 + 5 * QSPK; qNF = QP5 + 6 * QSPK; qLT = QP5 + 7 * QSPK; qO = QP5 + 8 * QSPK; qRM = QP5 + 9 * QSPK; qST = QP5 + 10 * QSPK; qBY = QP5 + 11 * QSPK; qPK = QP5 + 12 * QSPK; qVD = QP5 + 13 * QSPK; qVR = QP5 + 14 * QSPK; qTR = QP5 + 15 * QSPK; memset(QP5, 0, 16 * QSPK);   // qVD / qVR: peaks of the direct sound / the reflections per loudspeaker (the 5.1 vectorscope)
@@ -433,6 +438,18 @@ function q5edset() local(k) ( qEDL[0] = edL0; qEDL[1] = edL1; qEDL[2] = edL2; qE
   k = 10; loop(2 * QSPK - 10, qEDL[k] = min(EDN - 1, floor((0.0037 + ((k - 10) * 0.00229) % 0.0046) * srate)); k += 1; );
 );
 // does one of the five loudspeaker gains of tap k still move? (the settle test of @block)
+// rebuilds the speaker lists of every tap (end of @block: after everything that sets qG5x, qG5c or qG5o)
+function splbuild() local(k, j, n, c, x, o, li)
+(
+  k = 0;
+  loop(NT,
+    c = qG5c + k * QSPK; x = qG5x + k * QSPK; li = SPLI + k * QSPK; n = 0; j = 0;
+    loop(qNS, c[j] !== 0 || x[j] !== 0 ? ( li[n] = j; n += 1; ); j += 1; );   // (!== : exact - != has a tolerance of 0.00001)
+    SPLN[k] = n;
+    xfade > 0 ? ( o = qG5o + k * QSPK; li = SPLO + k * QSPK; n = 0; j = 0; loop(qNS, o[j] !== 0 ? ( li[n] = j; n += 1; ); j += 1; ); SPLON[k] = n; );
+    k += 1;
+  );
+);
 function q5mov(k) local(qpp, qxx, qjj, m) ( qpp = qG5c + k * QSPK; qxx = qG5x + k * QSPK; m = 0; qjj = 0; loop(qNS, abs(qxx[qjj] - qpp[qjj]) > 0.00001 * (qxx[qjj] + 0.00001) ? m = 1; qjj += 1; ); m; );
 // everything the 5.1 path keeps between samples, cleared (format switch, panic reset)
 function q5clear() ( memset(qLP, 0, 2 * TS); memset(qED, 0, 2 * QSPK * EDN); memset(qSTS, 0, 8 * QSPK); memset(qBSS, 0, 5 * QSPK); memset(qFS, 0, 60 * QSPK); memset(qLMD, 0, 14 * 590); memset(QP5, 0, 15 * QSPK); memset(qLFS, 0, 16); qLFm = 0; );
@@ -5046,6 +5063,10 @@ function drawspan() local(h, px, py, x1, y1, x2, y2, ok)
   );
   spOk = ok;
 );
+// HEIGHT AS SIZE (plan view only): seen from above, a ball near the floor is drawn smaller and one near the ceiling
+// larger - 7.5 px on the floor, 10 px at about ear height, 12.5 px at the ceiling. Display only (the sound is not touched);
+// 3D, timeline and the other views keep the 10 px ball. h = height in meters (slider12 / slider15)
+function pbr(h) ( planv ? 10 * (0.75 + 0.5 * min(1, max(0, h / max(0.5, slider4 * slider31)))) : 10; );
 // Draws the source in the room view: shadow, stem, aim arrow, stereo span and the 'S' ball, including the source model/lock markers.
 function drawsource() local(fz3, bx, by)
 (
@@ -5056,9 +5077,9 @@ function drawsource() local(fz3, bx, by)
   // where the source points (its axis): a short arrow on the floor plane - turned by SOURCE ANGLE
   sax = qx; say = qy; PJ(sx + srAx * 0.7, sy + srAy * 0.7, sz);
 // the ball design (the old icon / name-plate branches that never ran are removed)
-  arrow3d(sax, say, qx, qy, 10, cSRC, abs(slider61) > 0.5 || slider63 >= 0.5 ? 0.95 : 0.4);
+  arrow3d(sax, say, qx, qy, pbr(slider12), cSRC, abs(slider61) > 0.5 || slider63 >= 0.5 ? 0.95 : 0.4);
   drawspan();
-  PJ(sx, sy, sz); ball3d(qx, qy, 10, cSRC, "S");
+  PJ(sx, sy, sz); ball3d(qx, qy, pbr(slider12), cSRC, "S");
   dpqx = qx; dpqy = qy - 18; dpok = 1; dpsw = 24;            // (the delay plate goes above the ball)
   lockS ? drawlock(qx + 17, qy + 8, cSRC);
   fz3 > 0 ? srcsign(fz3);
@@ -5071,7 +5092,7 @@ function drawlistener() local(bx, by, hx, hy)
   PJ(lx, ly, 0); bx = qx; by = qy; PJ(lx, ly, lz);
   col(cLIS, 0.7); DL(bx, by, qx, qy, 3, 3, 1);
   hx = qx; hy = qy; PJ(lx + cos(face) * 0.7, ly + sin(face) * 0.7, lz);
-  arrow3d(hx, hy, qx, qy, 10, cLIS, 0.95); ball3d(hx, hy, 10, cLIS, "L"); hy -= 9;
+  arrow3d(hx, hy, qx, qy, pbr(slider15), cLIS, 0.95); ball3d(hx, hy, pbr(slider15), cLIS, "L"); hy -= 9;
   PJ(lx, ly, lz); lockL ? drawlock(qx + 17, qy + 8, cLIS);
 // OUCH as a comic burst: a jagged star (16 spikes, yellow, red zigzag edge) that pops up over the head, grows a
   // little in the first 120 ms and holds for 0.8 s
@@ -6716,6 +6737,7 @@ bpdDs = sqrt(sqr((slider10 - slider13) * rs) + sqr((slider11 - slider14) * rs) +
 bpdT = bpdOn ? max(2, min(65536 - 8 - samplesblock, bpdK * bpdDs / C_SND * srate)) : 0;
 bpdOn != bpdOnP || (bpdOn && bpdK != bpdKP) ? ( bpdO = bpdC; bpdC = bpdT; bpdI = 0; bpdF = 0; bpdFI = 1 / max(1, 0.03 * srate); bpdOnP = bpdOn; bpdKP = bpdK; )
                                             : ( bpdI = (bpdT - bpdC) / max(1, samplesblock); );
+pro_on ? splbuild();   // (the speaker lists for the per-sample loops)
 
 
 @sample
@@ -6869,60 +6891,19 @@ rmwas ? (
   cLD = xLD; cLD2 = xLD2; xfade = 0; xfG = 0;
 );
 dirL = dirR = erL = erR = 0; sdL = sdR = seL = seR = 0;
-ti = 0;
-loop(NT,
-  tmov ? (                                    // (settled taps - nothing moving - skip the smoothing, see @block)
-    mtRmp ? ( cDL[ti] += dDL[ti]; cDR[ti] += dDR[ti]; gsm = smm; ) : (   // motion: straight delay ramps (Doppler); the gains on a 12 ms one-pole
-    cDL[ti] += (xDL[ti] - cDL[ti]) * smd; cDR[ti] += (xDR[ti] - cDR[ti]) * smd;   // (direct + first order: the far ear later; the rest share one delay)
-    gsm = xGL[ti] + xGR[ti] > cGL[ti] + cGR[ti] ? smu : sm; );     // louder: slowly, quieter: at once
-// a gain that RISES from nearly nothing (a source coming out from behind a wall) climbs at most 3 dB per ms -
-    // a one-pole in linear amplitude jumped 8 dB in the first millisecond, which clicked
-    gnx = cGL[ti] + (xGL[ti] - cGL[ti]) * gsm; gnx > cGL[ti] * gRK + 0.00001 ? gnx = cGL[ti] * gRK + 0.00001; cGL[ti] = min(gnx, max(xGL[ti], cGL[ti]));
-    gnx = cGR[ti] + (xGR[ti] - cGR[ti]) * gsm; gnx > cGR[ti] * gRK + 0.00001 ? gnx = cGR[ti] * gRK + 0.00001; cGR[ti] = min(gnx, max(xGR[ti], cGR[ti]));
-    pro_on ? ( qpp = qG5c + ti * QSPK; qxx = qG5x + ti * QSPK; qjj = 0; loop(qNS, gnx = qpp[qjj] + (qxx[qjj] - qpp[qjj]) * gsm; gnx > qpp[qjj] * gRK + 0.00001 ? gnx = qpp[qjj] * gRK + 0.00001; qpp[qjj] = min(gnx, max(qxx[qjj], qpp[qjj])); qjj += 1; ); );   // the loudspeaker gains glide like the ear gains
-  );
-  fmov ? ( cA[ti] += fdA[ti]; cSM[ti] += fdSM[ti]; );   // wall / air filters: a straight line to the end of the block while they move (see @block)
-  (cGL[ti] + cGR[ti] > 0.0000001) ? (
-    vR = ti < itdN ? dlyreadhq(ibuf, MAXIN, wiD, cDL[ti]) : dlyread(ibuf, MAXIN, wiD, cDL[ti]);   // one read per tap (cubic, every reflection; a linear read for the cluster measured no gain - stays cubic)
-    lpL[ti] = vR + (lpL[ti] - vR) * cA[ti];                 // air / wall absorption
-    vL = lpL[ti] + (vR - lpL[ti]) * cSM[ti];                 // through a wall / door: part of the highs gets through (shelf)
-    ti < itdN ? ( vR0 = dlyreadhq(ibuf, MAXIN, wiD, cDR[ti]); lpR[ti] = vR0 + (lpR[ti] - vR0) * cA[ti]; vR = lpR[ti] + (vR0 - lpR[ti]) * cSM[ti];   // the right ear reads its own time
-      cHL[ti] += (xHL[ti] - cHL[ti]) * sm; cHR[ti] += (xHR[ti] - cHR[ti]) * sm;   // the head shadow of the far ear
-      hdsL[ti] = vL + (hdsL[ti] - vL) * cHL[ti]; vL = hdsL[ti]; hdsR[ti] = vR + (hdsR[ti] - vR) * cHR[ti]; vR = hdsR[ti];
-    ) : ( vR = vL; );
-    tSt[ti] ? ( ti == 0 ? ( sdL += vL * cGL[ti]; sdR += vR * cGR[ti]; ) : ( seL += vL * cGL[ti]; seR += vR * cGR[ti]; ); )   // unchanged: not faded
-            : ( ti == 0 ? ( dirL += vL * cGL[ti]; dirR += vR * cGR[ti]; ) : ( erL += vL * cGL[ti]; erR += vR * cGR[ti]; ); );
-    // RoomservicePro: the same tap once more without the ear cues - read at the path's own time (the mean of the two ear
-    // times), the wall / air filter of the tap, then onto the five loudspeakers with its gains
-    pro_on ? (
-      qvv = dlyread(ibuf, MAXIN, wiD, (cDL[ti] + cDR[ti]) * 0.5);
-      qLP[ti] = qvv + (qLP[ti] - qvv) * cA[ti]; qvv = qLP[ti] + (qvv - qLP[ti]) * cSM[ti];
-      qpp = qG5c + ti * QSPK; qaa = tSt[ti] ? (ti == 0 ? qSDR : qSER) : (ti == 0 ? qDR : qER);
-      qjj = 0; loop(qNS, qaa[qjj] += qvv * qpp[qjj]; qjj += 1; );
-      ti == 0 ? ( qsq = 0; qjj = 0; loop(qNS, qsq += sqr(qpp[qjj]); qjj += 1; ); qLFm = qvv * sqrt(qsq); );   // the direct sound, mono, for the LFE
-    );
-  );
-  ti += 1;
-);
+// THE TAPS (every reflection, per sample): native code - src/native.cpp, ahh_taps. There each tap glides its delay and
+// gains while it moves (tmov / mtRmp: motion = straight ramps, Doppler), reads the input delay (cubic; the first taps
+// high quality, each ear its own time), goes through its wall / air filter (cA, cSM) and the head shadow (first taps),
+// onto the ears (direct: dirL / dirR, reflections: erL / erR; not crossfaded taps (tSt): sdL ... seR) and - surround - the
+// same tap once more without ear cues onto its loudspeakers (qG5c, only those in its list SPLI). Moved to C++ for speed:
+// the arithmetic is the same operation for operation, the output the same to the bit.
+ahh_taps(wiD);
+dirL = ntDL; dirR = ntDR; erL = ntEL; erR = ntER; sdL = ntSDL; sdR = ntSDR; seL = ntSEL; seR = ntSER; ti = NT;
 // crossfade: the old tap set keeps playing (frozen parameters) and fades out with equal power
 xfade > 0 ? (
-  xodL = xodR = xoeL = xoeR = 0; pro_on ? memset(qODR, 0, 2 * QSPK);
-  ti = 0;
-  loop(NT,
-    (oGL[ti] + oGR[ti] > 0.0000001) ? (
-      vR = dlyread(ibuf, MAXIN, wiD, oDL[ti]);
-      olpL[ti] = vR + (olpL[ti] - vR) * oA[ti];
-      vL = olpL[ti] + (vR - olpL[ti]) * oSM[ti];
-      ti < itdN ? ( vR0 = dlyread(ibuf, MAXIN, wiD, oDR[ti]); olpR[ti] = vR0 + (olpR[ti] - vR0) * oA[ti]; vR = olpR[ti] + (vR0 - olpR[ti]) * oSM[ti];
-        ohdsL[ti] = vL + (ohdsL[ti] - vL) * oHL[ti]; vL = ohdsL[ti]; ohdsR[ti] = vR + (ohdsR[ti] - vR) * oHR[ti]; vR = ohdsR[ti];
-      ) : ( vR = vL; );
-      ti == 0 ? ( xodL += vL * oGL[ti]; xodR += vR * oGR[ti]; ) : ( xoeL += vL * oGL[ti]; xoeR += vR * oGR[ti]; );
-      pro_on ? ( qvv = dlyread(ibuf, MAXIN, wiD, (oDL[ti] + oDR[ti]) * 0.5); qLPo[ti] = qvv + (qLPo[ti] - qvv) * oA[ti]; qvv = qLPo[ti] + (qvv - qLPo[ti]) * oSM[ti];
-        qpp = qG5o + ti * QSPK; qaa = ti == 0 ? qODR : qOER; qjj = 0; loop(qNS, qaa[qjj] += qvv * qpp[qjj]; qjj += 1; );
-        ti == 0 ? ( qsq = 0; qjj = 0; loop(qNS, qsq += sqr(qpp[qjj]); qjj += 1; ); qLFm = qLFm * xgN + qvv * sqrt(qsq) * xgO; ); );
-    );
-    ti += 1;
-  );
+  pro_on ? memset(qODR, 0, 2 * QSPK);
+  ahh_xtaps(wiD);   // the old tap set: native code, src/native.cpp (as ahh_taps, frozen, without gliding)
+  xodL = ntODL; xodR = ntODR; xoeL = ntOEL; xoeR = ntOER; ti = NT;
   // equal power (sin / cos) along a smoothstep: no slope at either end. sqrt(1 - xfade) rose with infinite slope - the new
   // set was at 10 % after 1 % of the fade, an audible click (loud when the barrier passes the listener)
   xfu = 1 - xfade; xfth = xfu * xfu * (3 - 2 * xfu) * 1.5707963; xgN = sin(xfth); xgO = cos(xfth);
@@ -7893,8 +7874,11 @@ loop(3,
 // OUTPUT FORMAT LIST: two groups, "Surround" (5.1, 7.1) and "Dolby Atmos bed" (5.1.2 ... 9.1.6), with the channel count;
 // the track's own format is marked. Row r: 0 / 3 = a group heading, the others a format (fmrow)
 function fmrow(r) ( r == 0 || r == 3 ? -1 : (r < 3 ? r : r - 1); );   // the format of row r (-1 = heading)
+// the tip on the yellow dot: why the chosen format does not play. A track with a known surround format (hostfmt) plays
+// surround only in that format; a track without one needs at least as many channels as the format has
 function fmwarn() (
-  sprintf(#fmw, "This track has %d channels – %s needs %d. Set the track (or the plug-in's output) to %s; until then Ahh plays stereo", num_ch, fmname(fmcur()), fmch(fmcur()), fmname(fmcur()));
+  hostfmt > 0 ? sprintf(#fmw, "This track is %s – Ahh! plays surround in the track's own format only. Choose %s here, or put Ahh! on a %s track. Until then Ahh! plays stereo (L / R)", fmname(hostfmt), fmname(hostfmt), fmname(fmcur()))
+              : sprintf(#fmw, "This track has %d channels – %s needs %d. Set the track (or the plug-in's output) to %s; until then Ahh! plays stereo (L / R)", num_ch, fmname(fmcur()), fmch(fmcur()), fmname(fmcur()));
   #fmw;
 );
 FMMW = 196; FMIH = 18; FMMH = 10 * FMIH + 8 + 26;   // (+ the trademark note at the end)

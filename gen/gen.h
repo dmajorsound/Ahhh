@@ -1305,6 +1305,18 @@ struct Gen : Runtime {
   double g_nsnap = 0;
   double g_nsp = 0;
   double g_nt = 0;
+  double g_ntdl = 0;
+  double g_ntdr = 0;
+  double g_ntel = 0;
+  double g_nter = 0;
+  double g_ntodl = 0;
+  double g_ntodr = 0;
+  double g_ntoel = 0;
+  double g_ntoer = 0;
+  double g_ntsdl = 0;
+  double g_ntsdr = 0;
+  double g_ntsel = 0;
+  double g_ntser = 0;
   double g_o51h = 0;
   double g_o51w = 0;
   double g_o51x = 0;
@@ -1840,6 +1852,10 @@ struct Gen : Runtime {
   double g_spk = 0;
   double g_spkg = 0;
   double g_spkl = 0;
+  double g_spli = 0;
+  double g_spln = 0;
+  double g_splo = 0;
+  double g_splon = 0;
   double g_spn = 0;
   double g_spok = 0;
   double g_spon = 0;
@@ -2672,6 +2688,7 @@ struct Gen : Runtime {
   double F_outnm(double);
   double F_padlock(double, double, double);
   double F_pang(double);
+  double F_pbr(double);
   double F_pdefsy(double, double);
   double F_pdroom();
   double F_pgclose();
@@ -2826,6 +2843,7 @@ struct Gen : Runtime {
   double F_spkgeo(double, double, double, double);
   double F_spknm(double);
   double F_spkset(double, double, double, double, double, double, double);
+  double F_splbuild();
   double F_spmatch(double);
   double F_spname(double);
   double F_spq(double, double);
@@ -2928,6 +2946,8 @@ struct Gen : Runtime {
   double F_wthick(double);
   double F_wtip(double, double);
   double F_xpname(double);
+  double ahh_taps(double wid);   // native tap loop (src/native.cpp)
+  double ahh_xtaps(double wid);  // native crossfade tap loop (src/native.cpp)
   void S_init() override;
   void S_block() override;
   void S_sample() override;

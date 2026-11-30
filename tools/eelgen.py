@@ -13,7 +13,8 @@ BUILTIN_ARGC = {
     'abs': 1, 'atan2': 2, 'ceil': 1, 'cos': 1, 'exp': 1, 'floor': 1, 'log': 1, 'log10': 1, 'max': 2, 'min': 2,
     'sin': 1, 'sqr': 1, 'sqrt': 1, 'tan': 1, 'pow': 2, 'sign': 1,
     'fft': 2, 'ifft': 2, 'fft_permute': 2, 'fft_ipermute': 2, 'memset': 3, 'memcpy': 3,
-    'dlyread': 4, 'dlyreadhq': 4, 'bqrun': 4,   # native: high-quality fractional delay read (VST3 / AU / CLAP only, src/rt.cpp)
+    'dlyread': 4, 'dlyreadhq': 4, 'bqrun': 4, 'ahh_taps': 1, 'ahh_xtaps': 1,   # ahh_taps: native tap loop (src/native.cpp)
+      # native: high-quality fractional delay read (VST3 / AU / CLAP only, src/rt.cpp)
     'file_avail': 1, 'file_mem': 3, 'file_var': 2,
     'slider': 1, 'sliderchange': 1, 'time_precise': 0,
     'sprintf': -2, 'strcpy': 2, 'strcat': 2, 'strcmp': 2, 'strlen': 1, 'str_getchar': -2, 'str_setlen': 2,
@@ -340,7 +341,10 @@ def promotable(f):
 # A global that every piece of code assigns before it reads it, and that no called function touches in between, never
 # carries a value from one run to the next: each function / section gets its own C++ local for it (t_name). Variables
 # the C++ side reads or writes by name (HOST_VISIBLE) always stay real.
-HOST_VISIBLE = {'inch', 'hostfmt', 'vopt', 'updav', 'updgo', 'sysdark', 'fbw', 'mango', 'updprog', 'gs', 'hlpon', 'kovl', 'helpon', 'autn'}
+HOST_VISIBLE = {'inch', 'hostfmt', 'vopt', 'updav', 'updgo', 'sysdark', 'fbw', 'mango', 'updprog', 'gs', 'hlpon', 'kovl', 'helpon', 'autn',
+                'ntdl', 'ntdr', 'ntel', 'nter', 'ntsdl', 'ntsdr', 'ntsel', 'ntser',
+                'ca', 'cdl', 'cdr', 'cgl', 'cgr', 'chl', 'chr', 'csm', 'ddl', 'ddr', 'fda', 'fdsm', 'fmov', 'grk', 'hdsl', 'hdsr', 'ibuf', 'itdn', 'lpl', 'lpr', 'maxin', 'mtrmp', 'pro_on', 'qdr', 'qer', 'qg5c', 'qg5x', 'qlfm', 'qlp', 'qsdr', 'qser', 'qspk', 'sm', 'smd', 'smm', 'smu', 'spli', 'spln', 'tmov', 'tst', 'xdl', 'xdr', 'xgl', 'xgr', 'xhl', 'xhr',
+                'nt', 'ntodl', 'ntodr', 'ntoel', 'ntoer', 'oa', 'odl', 'odr', 'ogl', 'ogr', 'ohdsl', 'ohdsr', 'ohl', 'ohr', 'olpl', 'olpr', 'osm', 'qg5o', 'qlpo', 'qodr', 'qoer', 'splo', 'splon', 'xgn', 'xgo'}   # (nt*: results of ahh_taps, src/native.cpp)
 
 def temp_globals(funcs, trees, fglob):
     bodies = [(f.body, set(f.params) | set(f.locals)) for f in funcs.values()] + [(t, set()) for t in trees.values() if t is not None]

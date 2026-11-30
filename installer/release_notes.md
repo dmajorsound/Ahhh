@@ -11,7 +11,7 @@
 Ahh places a sound in a room: source, listener, walls, barrier and motion, for film sound and animation.
 
 ### Download
-- **Mac** (Apple Silicon and Intel): `Ahh_FILEVER_installer_mac.dmg` below (VST3, AU, CLAP, each optional)
+- **Mac** (universal: native on Apple Silicon M1 and later, and on Intel): `Ahh_FILEVER_installer_mac.dmg` below (VST3, AU, CLAP, each optional)
 - **Windows** (64-bit): `Ahh_FILEVER_installer_win64.exe` below (VST3, CLAP, each optional)
 
 ### Install

@@ -488,7 +488,7 @@ memset(ibuf, 0, dlL - ibuf); memset(arr, 0, stb + 64 - arr);
 lastbr = lastdk = -1000;
 USL = 64; USX = 56;                     // snapshot slot size: flag + sliders 1 … 63 (64 = morph control, not stored); extension per slot (USX): sliders 65 … 119
 uslotX = 1152;                          // snapshot extension: sliders 65 … 119 of each slot (16 x 56, 1152 … 2047)
-igT = 0.8912509; igK = 1 / (1 - igT);   // Input Guard: knee at -1 dBFS (see @sample); igK = 1 / (1 - knee)
+igT = 0.8912509; igK = 1 / (1 - igT); igG = 1; igHold = 0; igGv = 1;   // Input Guard: knee at -1 dBFS (see @sample); igK = 1 / (1 - knee)
 uslotR = 4194304 + 62000; URR = 16;   // snapshot extension 2 - the 15 reflector values (vopt[52 … 66]) of each slot: [0] = flag (1 = stored), [1 … 15] = values
 // uslot: fixed address (see above) - NOT cleared, saved via @serialize
 NPRE = 62; NPG1 = 31; PRS = 20;            // room presets: 62 on two pages (31 + 31, 6 categories each, see roomcat); PRS values each
@@ -691,6 +691,7 @@ lmb = vopt + 2000; lmDL = lmb; lmDR = lmDL + LMLA; lmW = lmDR + LMLA; lmQv = lmW
 memset(lmDL, 0, 2 * LMLA); k = 0; loop(LMN, lmW[k] = 1; k += 1; );
 lmsum = LMN; lmqh = lmqn = 0; lmt = 0; lmd = 0; lmdd = 0; lmr = 1; lmga = 1; lmgv = 1;
 lmrel = 1 - exp(-1 / (0.15 * srate));        // release 150 ms
+LMHOLD = floor(0.025 * srate); igAtt = 1 - exp(-1 / (0.0002 * srate)); igRel = 1 - exp(-1 / (0.4 * srate)); IGHOLD = floor(0.06 * srate);   // limiter hold 25 ms; Input Guard: attack 0.2 ms, hold 60 ms, release 400 ms
 crk = exp(-1 / (0.3 * srate)); crXY = crXX = crYY = 0;   // correlation meter: 0.3 s
 pdc_delay = LMLA + 1; pdc_bot_ch = 0; pdc_top_ch = 2;
 fzb = vopt + 400; fzS = fzb + 80; fzS2 = fzb + 104; fzS1 = fzb + 112; fzP = fzb + 130;   // fzS2: codec band-limit states, fzS1: first-order states (odd slopes)
@@ -4894,6 +4895,14 @@ function trpath(f) local(i, a, b, x0, y0, x1, y1, mx0, my0, d, ux, uy, al)
       );
       i += 1;
     );
+    // the loudspeaker an echo plays on lights up (a halo in the delay color, as bright as the echo is loud) - while audio runs
+    slider65 >= 0.5 && time_precise() - lastblk < 0.3 ? (
+      i = 0;
+      loop(FMN[f],
+        d = qTV[32 + i]; d > 0.002 ? ( a = (i < 3 ? i : i + 1) * 8; PJ(SPKG[a], SPKG[a + 1], SPKG[a + 2]); col(cDLTT, min(0.7, sqrt(d) * 1.6)); CI(qx, qy, 10, 1); );
+        i += 1;
+      );
+    );
   );
 );
 function prospkA() local(i, k, z, zh, cx, cy, ang, px, py, rr, tw, nh, f, p)
@@ -5034,17 +5043,21 @@ function srcpill(x, y) local(on, nf, hit, dpw)
 // 5.1 (switched in the top bar): the ITU layout is fixed (no Film layout any more) - the ring's place and Snap - drawn while they fit into the view
   slider136 >= 0.5 ? (
     // the ring on the listener (it moves and turns with him) or in the middle of the room (the listener is held there: a cinema panner, the room adds its acoustics)
-    x + 212 + dpw + 96 <= VX + VW - 8 ? (
-      segtrack(x + 212 + dpw, y + 2, 96, 16);
-      segp(x + 212 + dpw, y + 2, 96, 16, 2, 0, "Listener", slider145 < 0.5, cTEXT) ? ( slider145 = 0; slider_automate(slider145); click = 0; );
-      segp(x + 212 + dpw, y + 2, 96, 16, 2, 1, "Room", slider145 >= 0.5, cTEXT) ? ( slider145 = 1; slider_automate(slider145); click = 0; );
-      tipbox(x + 212 + dpw, y + 2, 48, 16, "Ring at the listener: the loudspeakers sit around him and turn with his facing - move him towards a wall and that wall comes from the side, early and loud");
-      tipbox(x + 260 + dpw, y + 2, 48, 16, "Ring in the room: the listener is held in the middle, facing the screen - the source pans across the loudspeakers like in a cinema panner, the room adds its acoustics");
+    // a narrow view (Basic): ring and Snap do not fit beside the pill - they get a row of their own above it
+    sbfit = x + 212 + dpw + 96 <= VX + VW - 8; sbtwo = !sbfit && VH >= 230 && x + 178 <= VX + VW - 8;
+    srbx = sbfit ? x + 212 + dpw : x + 6; srby = sbfit ? y : y - 24;
+    sbtwo ? ( col(cSURF, 0.92); RR(x, srby, 178, 20, 7); col(cBORD, 1); RRO(x, srby, 178, 20, 7); );
+    sbfit || sbtwo ? (
+      segtrack(srbx, srby + 2, 96, 16);
+      segp(srbx, srby + 2, 96, 16, 2, 0, "Listener", slider145 < 0.5, cTEXT) ? ( slider145 = 0; slider_automate(slider145); click = 0; );
+      segp(srbx, srby + 2, 96, 16, 2, 1, "Room", slider145 >= 0.5, cTEXT) ? ( slider145 = 1; slider_automate(slider145); click = 0; );
+      tipbox(srbx, srby + 2, 48, 16, "Ring at the listener: the loudspeakers sit around him and turn with his facing - move him towards a wall and that wall comes from the side, early and loud");
+      tipbox(srbx + 48, srby + 2, 48, 16, "Ring in the room: the listener is held in the middle, facing the screen - the source pans across the loudspeakers like in a cinema panner, the room adds its acoustics");
     );
     // snap: the direct sound on one loudspeaker (the nearest to the source's direction), the room stays around it
-    x + 314 + dpw + 64 <= VX + VW - 8 ? (
-      chip(x + 314 + dpw, y + 2, 64, 16, "Snap spk", slider146 >= 0.5, cSRTT) ? ( slider146 = slider146 >= 0.5 ? 0 : 1; slider_automate(slider146); click = 0; );
-      tipbox(x + 314 + dpw, y + 2, 64, 16, "Snap to loudspeaker: the direct sound sits on the one loudspeaker nearest to the source's direction - a hard channel assignment. Reflections and reverb still come from the room");
+    sbtwo || x + 314 + dpw + 64 <= VX + VW - 8 ? (
+      chip(srbx + 102, srby + 2, 64, 16, "Snap spk", slider146 >= 0.5, cSRTT) ? ( slider146 = slider146 >= 0.5 ? 0 : 1; slider_automate(slider146); click = 0; );
+      tipbox(srbx + 102, srby + 2, 64, 16, "Snap to loudspeaker: the direct sound sits on the one loudspeaker nearest to the source's direction - a hard channel assignment. Reflections and reverb still come from the room");
     );
     // DELAY ECHOES: their left / right difference in front (L / R), behind (Ls / Rs / Lrs / Rrs), all around - or, in a
     // format with height loudspeakers, above (slider164; the other three are slider152)
@@ -5058,11 +5071,13 @@ function srcpill(x, y) local(on, nf, hit, dpw)
       segp(ehx, y + 2, ehw, 16, ehs, 1, "rear", !trvOn && !eab && slider152 >= 0.5 && slider152 < 1.5, cDLTT) ? ( slider152 = 1; slider_automate(slider152); slider164 = 0; slider_automate(slider164); slider165 = 0; slider_automate(slider165); click = 0; );
       segp(ehx, y + 2, ehw, 16, ehs, 2, "around", !trvOn && !eab && slider152 >= 1.5, cDLTT) ? ( slider152 = 2; slider_automate(slider152); slider164 = 0; slider_automate(slider164); slider165 = 0; slider_automate(slider165); click = 0; );
       ehn > 0 ? ( segp(ehx, y + 2, ehw, 16, ehs, 3, "above", eab, cDLTT) ? ( slider164 = 1; slider_automate(slider164); slider165 = 0; slider_automate(slider165); click = 0; ); );
-      segp(ehx, y + 2, ehw, 16, ehs, ehs - 1, "travel", trvOn, cDLTT) ? ( slider165 = max(1, trLast); slider_automate(slider165); click = 0; );
+      segp(ehx, y + 2, ehw, 16, ehs, ehs - 1, "travel", trvOn, cDLTT) ? ( slider165 = max(1, trLast); slider_automate(slider165);
+        slider65 < 0.5 ? ( slider65 = 1; sauto1(65); );   // (travelling echoes need the delay: it goes on with them)
+        click = 0; );
       ehtw = ehw / ehs;
       tipbox(ehx, y + 2, ehw - ehtw, 16, ehn > 0 ? "Delay in surround: where the left / right width of the echoes (Stereo or Ping-pong) plays – in front on L / R, behind on the rear pair, around on both, or above on the height loudspeakers. The echoes themselves still come from the source's place in the room"
         : "Delay in surround: where the left / right width of the echoes (Stereo or Ping-pong) plays – in front on L / R, behind on the rear pair, or around on both. The echoes themselves still come from the source's place in the room");
-      tipbox(ehx + ehw - ehtw, y + 2, ehtw, 16, "Travelling echoes: every repeat plays on the next loudspeaker of a pattern. Time, feedback, level and filters are those of the delay's L side – more feedback = the echoes travel further. The Delay module must be on");
+      tipbox(ehx + ehw - ehtw, y + 2, ehtw, 16, "Travelling echoes: every repeat plays on the next loudspeaker of a pattern. Time, feedback, level and filters are those of the delay's L side – more feedback = the echoes travel further. Switches the Delay module on");
       // the pattern: ‹ name › - the arrows step through the patterns (those above only with height loudspeakers)
       trvOn && ehx + ehw + 6 + 118 <= VX + VW - 8 ? (
         trpx = ehx + ehw + 6; trpq = floor(slider165 + 0.5); trpd = 0;
@@ -5935,7 +5950,8 @@ function set51(i, v) (
 // ---- TRAVELLING ECHOES (surround delay, slider165): every repeat plays on the next loudspeaker of a pattern ----
 // TRO[0 ... trN - 1] = the loudspeakers of one lap in order (index as in FMA / qDR); TRK = sort keys (scratch);
 // qTV = the echoes of this sample per loudspeaker, qTV + 16 / + 32 = their air / barrier filter states
-TRO = alloc(40); TRK = alloc(40); qTV = alloc(48); memset(qTV, 0, 48); TRO[0] = 0; TRO[1] = 1; trN = 2; trLast = 1; trvP = -1; trvF = -1; xTRV = 0;
+// trPC[j] / trPC[16 + j] = the tone of hop j + 1 inside a lap (one-pole high cut / low cut, see @block), trPS = their states
+TRO = alloc(40); TRK = alloc(40); qTV = alloc(48); memset(qTV, 0, 48); trPC = alloc(32); trPS = alloc(34); memset(trPC, 0, 32); memset(trPS, 0, 34); TRO[0] = 0; TRO[1] = 1; trN = 2; trLast = 1; trvP = -1; trvF = -1; xTRV = 0;
 // 1 when the format f has height loudspeakers (patterns 5 - 7 need them)
 function trhas(f) local(k, h) ( h = 0; k = 0; loop(FMN[f], FME[f * 16 + k] > 0 ? h = 1; k += 1; ); h; );
 // appends to TRO (from trN on) the loudspeakers of format f on the ear level (hi = 0) or above (hi = 1), sorted by the
@@ -6247,6 +6263,7 @@ function srsetup() local(k)
   lmDL = lmb; lmDR = lmDL + LMLA; lmW = lmDR + LMLA; lmQv = lmW + LMN; lmQt = lmQv + LMQ;
   memset(lmDL, 0, 2 * LMLA); k = 0; loop(LMN, lmW[k] = 1; k += 1; );
   lmsum = LMN; lmqh = lmqn = 0; lmt = 0; lmd = 0; lmdd = 0; lmr = 1; lmga = 1;
+  LMHOLD = floor(0.025 * srate); igAtt = 1 - exp(-1 / (0.0002 * srate)); igRel = 1 - exp(-1 / (0.4 * srate)); IGHOLD = floor(0.06 * srate);
   lmrel = 1 - exp(-1 / (0.15 * srate)); pdc_delay = LMLA + 1; crk = exp(-1 / (0.3 * srate)); smQ = 1 - exp(-1 / (0.005 * srate)); xfRI = 1 / (0.003 * srate);   // (pdc +1: see the direct sound,)
   smab = 1 - exp(-1 / (0.25 * srate));                               // A / B trim: 250 ms glide
   // bass steering crossover: 4th-order Linkwitz-Riley = two equal 2nd-order Butterworth sections (low and high stay in phase)
@@ -6806,7 +6823,20 @@ eUx = 0; slider164 >= 0.5 ? ( k0 = 0; loop(FMN[max(1, fmcur())], FME[max(1, fmcu
 eUx ? ( eFx = 0; eRx = 0; );
 // TRAVELLING ECHOES (slider165, surround only): the lap is laid out again when the pattern or the format changes
 xTRV = pro_on ? min(8, max(0, floor(slider165 + 0.5))) : 0;
-xTRV > 0 && (xTRV != trvP || fmcur() != trvF) ? ( trbuild(max(1, fmcur()), xTRV); trvP = xTRV; trvF = fmcur(); );
+xTRV > 0 && (xTRV != trvP || fmcur() != trvF) ? ( trbuild(max(1, fmcur()), xTRV); trvP = xTRV; trvF = fmcur(); memset(trPS, 0, 34); );
+// every hop a little darker and thinner than the one before, as every repeat of the plain delay: hop j + 1 of a lap
+// passes a one-pole high cut / low cut whose corner is where j passes of the delay's own cut filters (12 dB / octave)
+// are 3 dB down - corner x (2 ^ (1 / j) - 1) ^ (1 / 4). (High cut fully open: no filter.) The lap's own filter (the
+// line is written through the delay's cut filters) does the rest from lap to lap.
+xTRV > 0 ? (
+  trj = 1;
+  loop(15,
+    trq = (2 ^ (1 / trj) - 1) ^ 0.25;
+    trPC[trj] = dlhc >= 19900 ? 0 : exp(-2 * $pi * min(0.45 * srate, dlhc * trq) / srate);
+    trPC[16 + trj] = exp(-2 * $pi * min(0.2 * srate, dllc / trq) / srate);
+    trj += 1;
+  );
+);
 // the level of every loudspeaker of the format (its slider: FMS - 5.1: 147 ... 151 as before; Lrs ... Rtr: 154 ... 163)
 k0 = 0; loop(FMN[max(1, fmcur())], qTG[k0] = 10 ^ (min(6, max(-24, slider(FMS[max(1, fmcur()) * 16 + k0]))) / 20); k0 += 1; );
 mdcmov = 0; k0 = 0; loop(mdN, abs(mdM[k0 * 6] - mdC0[k0]) > 0.000000001 || abs(mdM[k0 * 6 + 1] - mdC1[k0]) > 0.000000001 ? ( mdcmov = 1; mdD0[k0] = (mdM[k0 * 6] - mdC0[k0]) / samplesblock; mdD1[k0] = (mdM[k0 * 6 + 1] - mdC1[k0]) / samplesblock; ) : ( mdD0[k0] = mdD1[k0] = 0; ); k0 += 1; );
@@ -6890,10 +6920,18 @@ slp = 0;
 inL = spl0; inR = spl1;
 !(abs(inL) < 1000000) ? inL = 0; !(abs(inR) < 1000000) ? inR = 0;   // NaN / Inf / absurd values from the host or another plugin never get in
 cIG += (xIG - cIG) * sm; inL *= cIG; inR *= cIG;          // INPUT gain (-inf … +48 dB)
-// INPUT GUARD (vopt[68], off by default - Original stays sample-exact): a soft limiter right after the input gain. Up to -1 dBFS
-// nothing changes; above, the peak bends smoothly (slope 1 at the knee) towards 0 dBFS and never passes it - a hot input (+48 dB gain,
-// a clipped file) cannot drive the reverb network into a blast.
+// INPUT GUARD (vopt[68], off by default - Original stays sample-exact): a limiter right after the input gain. Up to -1 dBFS
+// nothing changes. Above, the LEVEL is turned down (L and R together: the image stays; 0.2 ms attack, 60 ms hold, 400 ms
+// release) - a loud passage gets quieter instead of distorted. Only what the short attack lets through is bent smoothly
+// (slope 1 at the knee) towards 0 dBFS and never passes it - a hot input (+48 dB gain, a clipped file) cannot drive the
+// reverb network into a blast. While nothing is over, the gain is exactly 1.
 vopt[68] >= 0.5 ? (
+  igA = max(abs(inL), abs(inR)); igN = igA > igT ? igT / igA : 1;        // the gain this sample needs
+  igN < igG ? ( igG += (igN - igG) * igAtt; igHold = IGHOLD; ) : (
+    igN < igG * 1.001 && igN < 0.9999 ? igHold = IGHOLD                  // still at the ceiling: hold (no gain ripple on low notes)
+                                      : ( igHold > 0 ? igHold -= 1 : igG += (igN - igG) * igRel; );
+  );
+  inL *= igG; inR *= igG; igGv = min(igG, 1 - (1 - igGv) * pmdec);   // (igGv: its gain reduction for the GUI)
   igA = abs(inL); igA > igT ? ( igE = (igA - igT) * igK; inL = (inL < 0 ? -1 : 1) * (igT + (1 - igT) * igE / (1 + igE)); );
   igA = abs(inR); igA > igT ? ( igE = (igA - igT) * igK; inR = (inR < 0 ? -1 : 1) * (igT + (1 - igT) * igE / (1 + igE)); );
 );
@@ -6960,8 +6998,8 @@ cDON > 0.00001 || dlhold > 0 ? (
   ) : ( dmL = dmR = 0; );
   xTRV > 0 ? (
   // TRAVELLING ECHOES: one line, the input and the feedback written through the loop's filters (low cut, high cut, type,
-  // device - a lap darker each time, as every repeat of the plain delay). Hop k of a lap = the tap at k x time, on the
-  // k-th loudspeaker of the pattern, each FEEDBACK times the one before; after the last hop the lap starts again.
+  // device). Hop k of a lap = the tap at k x time, on the k-th loudspeaker of the pattern, each FEEDBACK times the one
+  // before and a little darker (trPC, see @block); after the last hop the lap starts again, from that last hop's tone.
   // Time, feedback, level, filters and mute are those of L. The lap never gets longer than the line (16 s).
   trT = min(cDTL + dmL, (TRMAX - 16) / trN);
   trv = dlyreadhq(TRB, TRMAX, trwi, trN * trT);
@@ -6973,10 +7011,15 @@ cDON > 0.00001 || dlhold > 0 ? (
   );
   trgk = cDGL * cDON * cDMX * cDML * cDUK; trfN = 1; trs = 0; trk = 0;
   loop(trN,
-    trh = (trk == trN - 1 ? trv : dlyreadhq(TRB, TRMAX, trwi, (trk + 1) * trT)) * trfN * trgk;
+    trx = trk == trN - 1 ? trv : dlyreadhq(TRB, TRMAX, trwi, (trk + 1) * trT);
+    trk > 0 ? (   // the tone of this hop (the first one of a lap is as the line holds it)
+      trPS[trk] = trx + (trPS[trk] - trx) * trPC[trk]; trx = trPS[trk];
+      trPS[16 + trk] = trx + (trPS[16 + trk] - trx) * trPC[16 + trk]; trx -= trPS[16 + trk];
+    );
+    trh = trx * trfN * trgk;
     qTV[TRO[trk]] += trh; trs += trh; trfN *= cDFL; trk += 1;
   );
-  trw = trv * trfN; trw /= 1 + 0.1 * trw * trw;                            // the feedback into the next lap (soft limit: never runs away)
+  trw = trx * trfN; trw /= 1 + 0.1 * trw * trw;                            // the last hop, as it sounded, is the feedback into the next lap (soft limit: never runs away)
   trw = bqrun(bqrun(xsrc * cDON + trw, dlC, dlSt, 1), dlC + 5, dlSt + 2, 1);
   xDTY == 1 ? ( dtL1 = trw + (dtL1 - trw) * dtyA; trw = tnr(1.4 * dtL1) / 1.4; ) : (
   xDTY == 2 ? ( dtL1 = trw + (dtL1 - trw) * dtyA; dtL2 = dtL1 + (dtL2 - dtL1) * dtyA; trw = dtL2 / (1 + 0.25 * dtL2 * dtL2); ) : (
@@ -7133,7 +7176,8 @@ xTRV > 0 && pro_on ? (
   loop(qNS,
     trh = qTV[qjj]; qTV[qjj] = 0;
     qTV[16 + qjj] = trh + (qTV[16 + qjj] - trh) * cA[0]; trh = qTV[16 + qjj] + (trh - qTV[16 + qjj]) * cSM[0];
-    qDR[qjj] += trh * trgd; qjj += 1;
+    qDR[qjj] += trh * trgd; qTV[32 + qjj] = max(abs(trh * trgd), qTV[32 + qjj] * pmdec);   // (+ 32: its level for the halo in the Stage View)
+    qjj += 1;
   );
 );
 // LISTEN (teaching): direct, early reflections and reverb tail can be muted one by one (smoothed: no clicks)
@@ -7424,7 +7468,11 @@ while ( lmqn > 0 && lmQv[(lmqh + lmqn - 1) % LMQ] >= lmg ? ( lmqn -= 1; 1; ) : 0
 lmqi = (lmqh + lmqn) % LMQ; lmQv[lmqi] = lmg; lmQt[lmqi] = lmt; lmqn += 1;
 lmQt[lmqh] <= lmt - LMN ? ( lmqh = (lmqh + 1) % LMQ; lmqn -= 1; );         // the oldest left the window
 lmt += 1; lmt > 1000000000 ? ( k0 = 0; loop(LMQ, lmQt[k0] -= 1000000000; k0 += 1; ); lmt -= 1000000000; );
-lmr = lmQv[lmqh] < lmr ? lmQv[lmqh] : lmr + (lmQv[lmqh] - lmr) * lmrel;  // instant down, 150 ms back up
+// instant down; while the peaks keep coming back to the ceiling the gain is HELD (25 ms after the last one: no gain
+// ripple between the half waves of a low note = no distortion under heavy limiting); then 150 ms back up
+lmQv[lmqh] < lmr ? ( lmr = lmQv[lmqh]; lmhold = LMHOLD; ) : (
+  lmQv[lmqh] < lmr * 1.001 && lmr < 0.9999 ? lmhold = LMHOLD : ( lmhold > 0 ? lmhold -= 1 : lmr += (lmQv[lmqh] - lmr) * lmrel; );
+);
 lmsum += lmr - lmW[lmd]; lmW[lmd] = lmr;                                   // moving average over the window = attack ramp
 lmd += 1; lmd >= LMN ? ( lmd = 0; lmsum = 0; k0 = 0; loop(LMN, lmsum += lmW[k0]; k0 += 1; ); );   // (re-sum once per window: no drift)
 lmga = min(1, lmsum / LMN);
@@ -8490,7 +8538,7 @@ secopen(7) ? (
 // INPUT GUARD: a soft limiter right after the Input gain - protects the reverb from hot inputs (off = the input stays exactly as it is)
     grdon = vopt[68] >= 0.5;
     ibtn(chx + 96, chy, 28, 16, grdon, cIOTT) ? ( vopt[68] = grdon ? 0 : 1; ); ic_grd(chx + 110, chy + 8);
-    itip(chx + 96, chy, 28, 16, grdon ? "Input Guard on: a soft limiter right after the Input gain – up to -1 dBFS nothing changes, above that peaks bend smoothly and never pass 0 dBFS. Protects the room from a hot input. Click: off" : "Input Guard off – the input stays exactly as it is. Click: on (a soft limiter after the Input gain, from -1 dBFS)",
+    itip(chx + 96, chy, 28, 16, grdon ? "Input Guard on: a limiter right after the Input gain – up to -1 dBFS nothing changes; a louder input is turned down (left and right together) instead of distorted. Protects the room from a hot input. Click: off" : "Input Guard off – the input stays exactly as it is. Click: on (a soft limiter after the Input gain, from -1 dBFS)",
          grdon ? "Input Guard: on – soft limit after the input gain" : "Input Guard: off");
   );
   tabm || basic ? (
@@ -8615,7 +8663,9 @@ secopen(7) ? (
       col(crvC, 1); gfx_setfont(2); txt(#w1, o5cx0 + o5cw, o5y - 13, 2);
       tipbox(o5cx0, o5y - 20, o5cw, 30, "Correlation of the stereo downmix of the 5.1 output (Lo = L + 0.7 C + 0.7 Ls, Ro = R + 0.7 C + 0.7 Rs, without LFE): +1 = mono, 0 = wide, below 0 = parts cancel when the mix is folded down to stereo or mono");
     );
-    grdb = -dbs(mGV); sprintf(#w1, clipon ? (grdb > 0.05 ? "Limiter −%.1f dB" : "Limiter idle") : "Limiter off", grdb);
+    grdb = -dbs(mGV); gddb = vopt[68] >= 0.5 && !aidle ? -dbs(igGv) : 0;   // (the Input Guard at work is named first: it is the earlier stage)
+    gddb > 0.05 ? sprintf(#w1, clipon && grdb > 0.05 ? "Guard −%.1f · Limiter −%.1f dB" : "Input Guard −%.1f dB", gddb, grdb) :
+    sprintf(#w1, clipon ? (grdb > 0.05 ? "Limiter −%.1f dB" : "Limiter idle") : "Limiter off", grdb);
     col(clipon && grdb > 0.05 ? cIOTT : cMUTED, 1); gfx_setfont(4); txt(#w1, iosx + iosw, IOY + 30, 2);   // (5.1: right of the spectrum's title - the knob row has no room for it)
     ) : !basic ? (
     cyy = IOY + IOH - 22; cxx = IOX + 14 + fw + 24; cww = fw;
@@ -8625,7 +8675,9 @@ secopen(7) ? (
     col(crvC, 1); gfx_setfont(2); txt(#w1, cxx + cww, cyy - 13, 2);
     col(cMUTED, 1); gfx_setfont(4); txt("−1", cxx - 4, cyy, 2); txt("+1", cxx + cww + 4, cyy, 0);
     tipbox(IOX + 10, cyy - 7, 2 * fw + 30, 14, "Correlation of the output, left against right: +1 = mono, 0 = wide, below 0 = parts cancel in a mono or TV downmix");
-    grdb = -dbs(mGV); sprintf(#w1, clipon ? (grdb > 0.05 ? "Limiter −%.1f dB" : "Limiter idle") : "Limiter off", grdb);
+    grdb = -dbs(mGV); gddb = vopt[68] >= 0.5 && !aidle ? -dbs(igGv) : 0;   // (the Input Guard at work is named first: it is the earlier stage)
+    gddb > 0.05 ? sprintf(#w1, clipon && grdb > 0.05 ? "Guard −%.1f · Limiter −%.1f dB" : "Input Guard −%.1f dB", gddb, grdb) :
+    sprintf(#w1, clipon ? (grdb > 0.05 ? "Limiter −%.1f dB" : "Limiter idle") : "Limiter off", grdb);
     col(clipon && grdb > 0.05 ? cIOTT : cMUTED, 1); gfx_setfont(4); txt(#w1, IOX + IOW - 14, cyy, 2);
     );
     kcol = cTEXT; kscale(1);
@@ -10626,8 +10678,13 @@ vopt[19] >= 0.5 && !rbyp && !basic ? (
 );
 // DELAY plate above the SOURCE plate (Expert, delay on, "3D" on in the delay heading) - moves beside the info window
 !basic && gdon && vopt[20] < 0.5 && dpok && !rbyp ? (
+  slider165 >= 0.5 && slider136 >= 0.5 && pro_on ? (   // travelling echoes: the pattern and the one time they use (L)
+    gdtm ? sprintf(#w1, "DELAY  travel: %s · %s · %.1f BPM", trname(floor(slider165 + 0.5)), dnname(slider72), gbpm)
+         : sprintf(#w1, "DELAY  travel: %s · %.0f ms", trname(floor(slider165 + 0.5)), gtL);
+  ) : (
   gdtm ? ( sprintf(#w1, "DELAY  L %s · R %s · %.1f BPM", dnname(slider72), dnname(gdlt ? slider72 : slider73), gbpm); )
        : ( sprintf(#w1, "DELAY  L %.0f · R %.0f ms", gtL, gtR); );
+  );
   gfx_setfont(6); dpw = tws(#w1) + 8; dpx = dpqx - dpw / 2; dpy = dpqy - 16;
   dpy < VY + 32 ? (                                                   // no room above (source near the top): beside the SOURCE plate
     dpy = dpqy; dpx = dpqx + dpsw / 2 + 4;
@@ -10635,6 +10692,8 @@ vopt[19] >= 0.5 && !rbyp && !basic ? (
   );
   vopt[19] >= 0.5 ? ( dpx < VX + 8 + infw + 4 && dpy + 7 > VY + 30 && dpy - 7 < VY + 30 + lnh ? ( dpx = VX + 8 + infw + 6; ); );   // info window: move right of it
   dpx = max(VX + 4, min(dpx, VX + VW - 4 - dpw));
+  // Plan: the plate keeps clear of the rear wall's line (it used to sit right on it with the source near that wall)
+  planv ? ( PJ(0, 0, 0); dpwy = qy; abs(dpy - dpwy) < 11 ? ( dpy = (dpwy - 11 >= VY + 32 ? dpwy - 11 : dpwy + 11); ); );
   col(cDLS, 1); txtplate(#w1, dpx, dpy, 0);
 );
 // bottom row of the room view: Snap, Link, Lock, hint, zoom
@@ -11965,10 +12024,19 @@ function gfxp6()
   // switches: mode, time unit, links
   cy0 = syD + 30;
   col(cMUTED, 1); gfx_setfont(4); txt("Mode", x0 + 12, cy0 + 7, 0);
+  // surround with TRAVELLING ECHOES (slider165, chosen under the Stage View): the mode is shown as ONE chip - the
+  // echoes go from loudspeaker to loudspeaker, Stereo / Ping-pong and the R side have no part in it. Click = back.
+  gtrv = slider165 >= 0.5 && slider136 >= 0.5 && pro_on;
+  gtrv ? (
+    sprintf(#w1, "Travel: %s", trname(floor(slider165 + 0.5)));
+    chip(x0 + 44, cy0, 111, 14, #w1, 1, cDLTT) ? ( slider165 = 0; slider_automate(slider165); );
+    tipbox(x0 + 44, cy0, 111, 14, "Travelling echoes: every repeat plays on the next loudspeaker (pattern: under the Stage View). They use the L side – time, feedback, level, low cut and high cut. Click = back to Stereo / Ping-pong");
+  ) : (
   chip(x0 + 44, cy0, 46, 14, "Stereo", !gdpp, cTEXT) ? ( gdpp ? ( slider66 = 0; sauto1(66); ); );
   chip(x0 + 93, cy0, 62, 14, "Ping-pong", gdpp, cTEXT) ? ( !gdpp ? ( slider66 = 1; sauto1(66); ); );
   tipbox(x0 + 44, cy0, 46, 14, "Stereo: L repeats on the left, R on the right, each with its own time");
   tipbox(x0 + 93, cy0, 62, 14, "Ping-pong: the echoes bounce from left to right – L time, then R time, then L time …");
+  );
   col(cMUTED, 1); gfx_setfont(4); txt("Time", x0 + 172, cy0 + 7, 0);
   chip(x0 + 200, cy0, 34, 14, "ms", !gdtm, cTEXT) ? ( gdtm ? ( slider70 = min(4000, max(1, gtL)); slider71 = min(4000, max(1, gtR)); sauto1(70); sauto1(71); slider67 = 0; sauto1(67); ); );   // the times the tempo gave
   chip(x0 + 237, cy0, 44, 14, "Tempo", gdtm, cTEXT) ? ( !gdtm ? ( slider72 = dnear(gtL); slider73 = dnear(gtR); sauto1(72); sauto1(73); slider67 = 1; sauto1(67); ); );   // the nearest note values
@@ -12105,6 +12173,13 @@ function gfxp6()
   );
   kcol = cTEXT;
   gdle ? ( dlkx = dkx0 + 3.5 * dksp; col(cDLTT, 1); RR(dlkx - 26, ky - KR - 18, 52, 14, 7); col(cSURF, 1); gfx_setfont(6); txt("EQ L = R", dlkx, ky - KR - 11, 1); );
+  // travelling echoes: the R side is veiled (it plays no part), with a word why
+  gtrv ? (
+    dside ? ( dtrx = xD0 + dlaneW + 2; dtry = syD + 58; dtrw = dlaneW - 6; dtrh = shD - 72; )
+          : ( dtry = syD + 82 + dle / 4 + 76 + dle / 2 - 34; dtrx = xD0 + 6; dtrw = dex - 16 - xD0; dtrh = 72; );
+    col(cSURF, 0.72); RR(dtrx, dtry, dtrw, dtrh, 6);
+    col(cMUTED, 1); gfx_setfont(4); txtbox("R is not used – travelling echoes take the L side", dtrx + dtrw / 2, dtry + dtrh - 9, dtrw - 12, 12, 4);
+  );
   kscale(1); x0 = xD0;
   // ECHO DISPLAY: L above, R below the axis; each echo with its room tail behind it (violet)
 // TYPE + DEVICE row over the echo display
@@ -13283,7 +13358,10 @@ col(fmc > 0 ? cACTX : (inbox(o51X + fmIW, o51Y, fmIW, o51H) ? cTEXT : cMUTED), 1
 chevd(o51X + o51W - 11, o51Y + o51H / 2, fmc > 0 ? cACTX : cMUTED);
 !fmOK ? ( col(cAMB, 1); CIF(o51X + o51W - 4, o51Y + 3, 2.6, 1); );   // the track lacks channels for this format
 fnOn = !fmOK && fnDis != fmc * 100 + hostfmt * 10 + min(9, num_ch / 2);   // the format note (until OK for this format and track)
-fnOn ? ( fnx = o51X + fmIW - 30; fny = o51Y + o51H + 8; fnGS = gs; fnGX = gox; fnGY = goy; );
+fnOn ? ( fnx = o51X + fmIW - 30; fny = o51Y + o51H + 8; fnGS = gs; fnGX = gox; fnGY = goy;
+  // the Stage View right below (Expert): the note docks under its head line instead of covering it
+  !zoomv && VX < fnx + FNW && VY < fny + 40 && VY + 26 > fny ? ( fnx = VX + 10; fny = VY + 27; );
+);
 fmhit ? (
   fmc == 0 && mx < o51X + o51W - 16 ? ( slider136 = fmLast; slider_automate(slider136); )
                                     : ( fmmenu = !fmmenu; fmmx = o51X + fmIW; fmmy = o51Y + o51H + 4; fmGS = gs; fmGX = gox; fmGY = goy; );
@@ -14442,7 +14520,7 @@ gfxp15();
   // partial frame: only the I/O meters move (playback) - repaint that section alone (image 1 still holds the last frame)
   // iokey = fingerprint of everything the I/O meters show (values quantized, weighted by small primes) - repaint only when it changes
   iokey = floor(dbs(pkJC) * 2) * 47 + floor(dbs(pkJF) * 2) * 53 + floor(dbs(pkJS) * 2) * 59 + floor(dbs(pkJT) * 2) * 61 + inch * 67 + floor(dbs(pkIL) * 2) + floor(dbs(pkIR) * 2) * 3 + floor(dbs(pkOL) * 2) * 7 + floor(dbs(pkOR) * 2) * 11
-        + floor(hIn) * 13 + floor(hOut) * 17 + floor(hIL * 10) * 31 + floor(hIR * 10) * 37 + floor(hOL * 10) * 41 + floor(hOR * 10) * 43 + (gwarn > 0 && time_precise() - lastblk < 0.3) * floor(time_precise() * 8) * 19 + floor(dbs(lmgv) * 4) * 29 + (time_precise() - lastblk > 0.3) * 31 + floor(time_precise() / 1.5) * 23 + (secopen(7) && time_precise() - lastblk < 3) * floor(time_precise() * 25) * 41 + floor((crvS > 1.5 ? 3 : crvS) * 50 + 0.5) * 43;   // the displayed (calm) correlation decides the repaint - the raw value changed every frame and repainted the meters and the mini meter for nothing
+        + floor(hIn) * 13 + floor(hOut) * 17 + floor(hIL * 10) * 31 + floor(hIR * 10) * 37 + floor(hOL * 10) * 41 + floor(hOR * 10) * 43 + (gwarn > 0 && time_precise() - lastblk < 0.3) * floor(time_precise() * 8) * 19 + floor(dbs(lmgv) * 4) * 29 + floor(dbs(igGv) * 4) * 47 + (slider165 >= 0.5 && slider65 >= 0.5 && time_precise() - lastblk < 0.3 ? floor(time_precise() * 20) * 53 : 0) + (time_precise() - lastblk > 0.3) * 31 + floor(time_precise() / 1.5) * 23 + (secopen(7) && time_precise() - lastblk < 3) * floor(time_precise() * 25) * 41 + floor((crvS > 1.5 ? 3 : crvS) * 50 + 0.5) * 43;   // the displayed (calm) correlation decides the repaint - the raw value changed every frame and repainted the meters and the mini meter for nothing
   // an open menu, panel or page lies on top: no repaint of the section through it - the next frame is a full one
   ovlon = fmmenu || fnOn || vwmenu || rsave || rmenu || smenu || fmenu || bmenu || kmenu || wmenu || emenu || helpon || xpon || dmenu || tpvis || snedit || shpin || shcur || hlpon || snctx || mpmenu || ffpmenu || rpmenu || kovl;   // + the Motion, Free field and Reflector menus and the keys page
   iokey += floor(dbs(qPK[2]) * 2) * 47 + floor(dbs(qPK[3]) * 2) * 53 + floor(dbs(qPK[4]) * 2) * 59 + floor(dbs(qPK[15]) * 2) * 61;

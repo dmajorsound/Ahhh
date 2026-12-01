@@ -891,7 +891,12 @@ struct Gen : Runtime {
   double g_icol = 0;
   double g_icx = 0;
   double g_icy = 0;
+  double g_igatt = 0;
+  double g_igg = 0;
+  double g_iggv = 0;
+  double g_ighold = 0;
   double g_igk = 0;
+  double g_igrel = 0;
   double g_igt = 0;
   double g_ik = 0;
   double g_inch = 0;
@@ -1049,6 +1054,7 @@ struct Gen : Runtime {
   double g_lmdr = 0;
   double g_lmga = 0;
   double g_lmgv = 0;
+  double g_lmhold = 0;
   double g_lmla = 0;
   double g_lmn = 0;
   double g_lmq = 0;
@@ -2066,9 +2072,12 @@ struct Gen : Runtime {
   double g_trmax = 0;
   double g_trn = 0;
   double g_tro = 0;
+  double g_trpc = 0;
+  double g_trps = 0;
   double g_trvf = 0;
   double g_trvp = 0;
   double g_trwi = 0;
+  double g_trx = 0;
   double g_ts = 0;
   double g_tst = 0;
   double g_tzha = 0;

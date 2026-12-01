@@ -7792,7 +7792,7 @@ function sechdr(id, s, x, y, c) local(m, op, ax, ay, hw, vi, head, colm, anyo)
     // the small In / Out meter: registered here, left of the module's power button; hmix moves it (not in Output - it has the big meters - and not in Learn)
     mmCur = -1;
     id != 7 && basic && crdW >= hw + 140 && mmN < MMCAP && goy + ay * gs > 30 * gT ? (
-      mmB[mmN * 5] = basic ? crdX + crdW - 40 : -1; mmB[mmN * 5 + 1] = ay; mmB[mmN * 5 + 2] = gs; mmB[mmN * 5 + 3] = gox; mmB[mmN * 5 + 4] = goy; mmCur = mmN; mmN += 1;   // (Basic only: in Tabs the open tab carries the meter, in All the headers are full)
+      mmCur = -1;   // no level meter in the module heads any more (Basic as Expert): the Stage View head carries the one meter for input and outputs
     );
     head ? tipbox(x + 2, y + 2, hw - 14, 20, vlock ? "GUI locked – unlock it with Lock GUI at the right of the signal-flow strip" : basic ? (op ? "Click: fold the four sections (Alt+click: fold everything)" : "Click: open the four sections (Alt+click: open everything)")
                                                     : (op ? "Click: fold this section (Alt+click: fold everything)" : "Click: open this section (Alt+click: open everything)"));

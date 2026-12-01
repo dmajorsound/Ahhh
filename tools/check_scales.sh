@@ -3,6 +3,7 @@
 # text and filled area of the last frame and runs tools/check_layout.py over the logs (overlaps, cut or covered texts).
 # Needs the offscreen renderer of the test bench (rsmanual: the engine and the window code without a host), built from
 # the current sources:   tools/check_scales.sh <path to rsmanual> [out dir]
+# DARK=1 draws the dark look, SCALES="100 150" limits the scales.
 # Clicks are in the 760-wide design space, so one list of views serves every scale.
 set -e
 R="$1"; OUT="${2:-/tmp/ahh_scales}"; HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -30,11 +31,11 @@ VIEWS=(
   "help|0|click 477 47"
   "learn|0|click 238 17"
 )
-for S in 100 125 150 200; do
+for S in ${SCALES:-100 125 150 200}; do
   W=$((760 * S / 100)); H=$((574 * S / 100))
   for V in "${VIEWS[@]}"; do
     IFS='|' read -r N FMT C <<< "$V"
-    AHH_TEST_HOSTFMT=$FMT AHH_TEST_NOBROWSER=1 AHH_TEST_TEXTLOG="$OUT/${N}_$S.txt" "$R" "$OUT/${N}_$S.png" $W $H 0 "$C;idle 6" >/dev/null 2>&1 || echo "FAILED $N $S"
+    AHH_TEST_HOSTFMT=$FMT AHH_TEST_NOBROWSER=1 AHH_TEST_TEXTLOG="$OUT/${N}_$S.txt" "$R" "$OUT/${N}_$S.png" $W $H ${DARK:-0} "$C;idle 6" >/dev/null 2>&1 || echo "FAILED $N $S"
   done
 done
 python3 "$HERE/check_layout.py" "$OUT"/*.txt | grep -v " ok$"

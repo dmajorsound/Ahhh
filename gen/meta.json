@@ -1911,6 +1911,26 @@
     "Off",
     "On"
    ]
+  },
+  {
+   "idx": 165,
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 8.0,
+   "step": 1.0,
+   "label": "Surround delay: travelling echoes (every repeat on the next loudspeaker)",
+   "hidden": true,
+   "enums": [
+    "Off",
+    "Circle",
+    "Circle back",
+    "Front to back",
+    "Corners",
+    "Circle above",
+    "Spiral up",
+    "Up and down",
+    "Random"
+   ]
   }
  ],
  "in_pins": 16,

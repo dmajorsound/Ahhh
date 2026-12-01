@@ -1582,6 +1582,7 @@ struct Gen : Runtime {
   double g_qtg = 0;
   double g_qtk = 0;
   double g_qtr = 0;
+  double g_qtv = 0;
   double g_qtw = 0;
   double g_qtx = 0;
   double g_qvd = 0;
@@ -2059,6 +2060,15 @@ struct Gen : Runtime {
   double g_tpx0 = 0;
   double g_tpy = 0;
   double g_tpzw = 0;
+  double g_trb = 0;
+  double g_trk = 0;
+  double g_trlast = 0;
+  double g_trmax = 0;
+  double g_trn = 0;
+  double g_tro = 0;
+  double g_trvf = 0;
+  double g_trvp = 0;
+  double g_trwi = 0;
   double g_ts = 0;
   double g_tst = 0;
   double g_tzha = 0;
@@ -2275,6 +2285,7 @@ struct Gen : Runtime {
   double g_xswd = 0;
   double g_xth = 0;
   double g_xtk = 0;
+  double g_xtrv = 0;
   double g_yb = 0;
   double g_ybm = 0;
   double g_yo = 0;
@@ -2776,10 +2787,12 @@ struct Gen : Runtime {
   double F_rzgeo(double);
   double F_rzidx(double);
   double F_rzok(double);
+  double F_s5d2(double);
   double F_s5desc(double);
   double F_s5gname(double);
   double F_s5hfmt();
   double F_s5load(double);
+  double F_s5n2(double);
   double F_s5name(double);
   double F_s5put(double, double, double, double, double, double, double, double, double);
   double F_sauto(double);
@@ -2910,6 +2923,11 @@ struct Gen : Runtime {
   double F_tpmot(double);
   double F_tpnear(double, double);
   double F_tpuse(double, double);
+  double F_trbuild(double, double);
+  double F_trhas(double);
+  double F_trname(double);
+  double F_trpath(double);
+  double F_trring(double, double, double, double);
   double F_tws(double);
   double F_txt(double, double, double, double);
   double F_txtbox(double, double, double, double, double, double);

@@ -1382,6 +1382,7 @@ struct Gen : Runtime {
   double g_osp = 0;
   double g_osu = 0;
   double g_oy = 0;
+  double g_p51x = 0;
   double g_p51y = 0;
   double g_pbd = 0;
   double g_pbx0 = 0;
@@ -1862,6 +1863,7 @@ struct Gen : Runtime {
   double g_sphov = 0;
   double g_spk = 0;
   double g_spkg = 0;
+  double g_spkhid = 0;
   double g_spkl = 0;
   double g_spli = 0;
   double g_spln = 0;
@@ -2855,6 +2857,7 @@ struct Gen : Runtime {
   double F_spcr(double, double, double);
   double F_spdesc(double);
   double F_spdraw(double, double, double, double);
+  double F_spkchip(double);
   double F_spkgeo(double, double, double, double);
   double F_spknm(double);
   double F_spkset(double, double, double, double, double, double, double);

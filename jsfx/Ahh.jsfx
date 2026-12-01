@@ -4856,6 +4856,17 @@ function atlab(x, y, ux, uy, lab, hot, hgt) local(w, h, t, d, cx2, cy2, done)
   );
 );
 // the formats after 5.1: the ear ring, the dashed height ring (60 %), every loudspeaker of the format with its Dolby name, the LFE
+// SPEAKERS chip, top left in the Stage View (surround formats): shows / hides the loudspeakers in the drawing - display
+// only, the sound stays the same (bit 1 of vopt[71]: hidden). A control, not a label: it keeps its text with Labels off.
+// Returns the width it takes (the format pill starts right of it).
+function spkchip(y) local(tx0, on)
+(
+  tx0 = rvTX; rvTX = 0; on = !spkHid;
+  chip(VX + 10, y, 56, 16, "Speakers", on, cSRTT) ? ( vopt[71] = (hidetx ? 1 : 0) + (on ? 2 : 0); click = 0; );
+  tipbox(VX + 10, y, 56, 16, on ? "Loudspeakers shown – click to hide them in the Stage View (the sound stays the same)" : "Loudspeakers hidden – click to show them again (the sound stays the same)");
+  rvTX = tx0;
+  60;
+);
 function prospkA() local(i, k, z, zh, cx, cy, ang, px, py, rr, tw, nh, f, p)
 (
   f = fmcur(); z = SPKG[2]; rr = SPKG[138];
@@ -4904,16 +4915,18 @@ function prospkA() local(i, k, z, zh, cx, cy, ang, px, py, rr, tw, nh, f, p)
   !rvTX ? ( col(slider141 >= 0.5 ? cMUTED : cDIM, 1); gfx_setfont(4); txt("LFE", qx, qy + 13, 1); );
   // the chip: format, the L / R angle, where the ring sits, the height of the ear ring
   sprintf(#pskt, "%s   L / R %g deg   %s   height %g m", fmname(f), slider138, slider145 >= 0.5 ? "in the room" : "at the listener", min(z, 99));
-  !rvTX ? (
-    gfx_setfont(4); tw = tws(#pskt) + 22; p51y = VY + (isfree ? 48 : 28);
-    col(cSURF, 0.9); RR(VX + 10, p51y, tw, 16, 8); col(cBORD, 1); RRO(VX + 10, p51y, tw, 16, 8);
-    col(cMUTED, 1); txt(#pskt, VX + 10 + tw / 2, p51y + 8, 1);
+  p51y = VY + (isfree ? 48 : 28); p51x = VX + 10 + spkchip(p51y);
+  gfx_setfont(4); tw = tws(#pskt) + 22;
+  !rvTX && p51x + tw <= VX + VW - 8 ? (   // (the pill only while it fits beside the chip)
+    col(cSURF, 0.9); RR(p51x, p51y, tw, 16, 8); col(cBORD, 1); RRO(p51x, p51y, tw, 16, 8);
+    col(cMUTED, 1); txt(#pskt, p51x + tw / 2, p51y + 8, 1);
   );
 );
 function prospk() local(i, j, k, z, cx, cy, ang, px, py, lab, rr, tw, az, a)
 (
   gfx_mode = 0; gfx_a = 1;
   spkgeo(SPKG, slider13 * gsrs, slider14 * gsrs, face + $pi / 2);   // (the audio thread may not have run: playback stopped, or a screenshot host; face: the listener's facing, computed by the geometry)
+  spkHid ? spkchip(VY + (isfree ? 48 : 28)) :   // loudspeakers hidden (Speakers chip): only the chip to bring them back
   fmcur() >= 2 ? prospkA() : (
   z = SPKG[2]; rr = SPKG[138];
   PJ(SPKG[136], SPKG[137], z); cx = qx; cy = qy;
@@ -4953,11 +4966,12 @@ function prospk() local(i, j, k, z, cx, cy, ang, px, py, lab, rr, tw, az, a)
   // the chip: layout, angles, where the ring sits, height - and the warning when the track has too few channels
   slider137 < 0.5 ? sprintf(#pskt, "5.1   ITU   %g / %g deg   %s   height %g m", slider138, slider139, slider145 >= 0.5 ? "in the room" : "at the listener", min(z, 99))
                   : sprintf(#pskt, "5.1   Film   25 / 100 deg   %s   height %g m", slider145 >= 0.5 ? "in the room" : "at the listener", min(z, 99));
-  !rvTX ? (
-  gfx_setfont(4); tw = tws(#pskt) + 22;   // (no warning about the track's channel count: a stereo source is moved in the 5.1 room as it is)
   p51y = VY + (isfree ? 48 : 28);   // outdoors: under the FREE FIELD label
-  col(cSURF, 0.9); RR(VX + 10, p51y, tw, 16, 8); col(cBORD, 1); RRO(VX + 10, p51y, tw, 16, 8);
-  col(cMUTED, 1); txt(#pskt, VX + 10 + tw / 2, p51y + 8, 1);
+  p51x = VX + 10 + spkchip(p51y);
+  gfx_setfont(4); tw = tws(#pskt) + 22;   // (no warning about the track's channel count: a stereo source is moved in the 5.1 room as it is)
+  !rvTX && p51x + tw <= VX + VW - 8 ? (   // (the pill only while it fits beside the chip)
+  col(cSURF, 0.9); RR(p51x, p51y, tw, 16, 8); col(cBORD, 1); RRO(p51x, p51y, tw, 16, 8);
+  col(cMUTED, 1); txt(#pskt, p51x + tw / 2, p51y + 8, 1);
   );
   );   // (end of 5.1)
 );
@@ -7849,7 +7863,7 @@ function tabrow() local(n, i, id, q, x, w, on, act, c, hit, dhit, shit, cy, sq, 
 // Expert: one "View" dropdown with all six switches - the heading stays calm (vwmenu, drawn by vwmdraw at the end)
 function vwon(gq) ( gq == 0 ? tipsOn : (gq == 1 ? showpaths : (gq == 2 ? showdirect : (gq == 3 ? wavesOn : (gq == 4 ? !hidew : !hidetx)))); );
 function vwname(gq) ( gq == 0 ? "Tips" : (gq == 1 ? "Paths" : (gq == 2 ? "Direct" : (gq == 3 ? "Waves" : (gq == 4 ? "Walls" : "Labels")))); );
-function vwflip(gq) ( gq == 0 ? ( vopt[3] = !tipsOn; ); gq == 1 ? ( vopt[1] = !showpaths; ); gq == 2 ? ( vopt[2] = !showdirect; ); gq == 3 ? ( vopt[6] = !wavesOn; ); gq == 4 ? ( vopt[10] = !hidew; ); gq == 5 ? ( vopt[71] = !hidetx; ); );
+function vwflip(gq) ( gq == 0 ? ( vopt[3] = !tipsOn; ); gq == 1 ? ( vopt[1] = !showpaths; ); gq == 2 ? ( vopt[2] = !showdirect; ); gq == 3 ? ( vopt[6] = !wavesOn; ); gq == 4 ? ( vopt[10] = !hidew; ); gq == 5 ? ( vopt[71] = (hidetx ? 0 : 1) + (spkHid ? 2 : 0); ); );
 function viewgrp(vgx, vgd) local(gk, gq, vtx, von, nv, n)
 (
 !basic ? (
@@ -8669,10 +8683,13 @@ edit ? (
 // dimension label in the room view: plate, value; outlined while it can be grabbed (drag = resize the room)
 function dimlab(s, x, yc, al, hov) local(w, x0)
 (
+  // Labels off (View): no plate either - an empty plate would cover the room; the dimension line then runs through.
+  rvTX ? 0 : (
   gfx_setfont(1); w = tws(s) + 8; x0 = al == 1 ? x - w / 2 : (al == 2 ? x - w : x);
   col(cSURF, 1); RR(x0, yc - 6.5, w, 13, 3);
   hov ? ( col(cRMTT, 1); RRO(x0, yc - 6.5, w, 13, 3); );
   col(cTEXT, 1); txt(s, x0 + 4, yc, 0);
+  );
 );
 // ================= GUI: Basic / Expert =================
 mtEg = slider100 < 0.5 && mtE > 0.001 && time_precise() - lastblk > 0.5 ? 0 : mtE;   // Motion was stopped but no audio block comes (transport stopped / bypassed): the fade-out can never finish - the GUI treats it as ended (mtEg), so source and listener are free again
@@ -8980,7 +8997,8 @@ thm_open && click ? (
   thm_open = 0; click = 0;
 );
 roombx = 242 + tbOff; roomby = 11; roombw = 98; roombh = 17;
-roommx = roombx; roommy = roomby + roombh + 4; roomih = 16; RMCW = 240; RMHH = 16; roommw = 2 * RMCW + 12;
+roommy = roomby + roombh + 4; roomih = 16; RMCW = 240; RMHH = 16; roommw = 2 * RMCW + 12;
+roommx = min(roombx, (tabm && szoom ? BW0 + XW : WT) - 12 - roommw);   // the list never leaves the window: its round close button on the corner stays whole
 NOPOS = -99999;
 rmhy = roommy + 6; rsqx = roommx + 8; rsqw = 106; rsvw = 92; rsvx = roommx + roommw - 8 - rsvw;   // header: search field, Save room
 rmyl = roommy + 30; rmyr = rmyl; rmfirst = -1; urfirst = -1;
@@ -9336,7 +9354,7 @@ helpon ? (
     ) :
     vwmenu ? (   // the View list: a switch flips and the list stays; "Show all / Hide all"; outside = close
       click ? ( hk = vwmhit(); hk >= 0 && hk < 6 ? vwflip(hk); hk == 6 ? ( nv = 0; k = 0; loop(6, nv += vwon(k) ? 1 : 0; k += 1; ); nv = nv == 6 ? 0 : 1;
-                vopt[3] = nv; vopt[1] = nv; vopt[2] = nv; vopt[6] = nv; vopt[10] = !nv; vopt[71] = !nv; ); hk == -2 ? vwmenu = 0; menuused = 1; click = 0; );
+                vopt[3] = nv; vopt[1] = nv; vopt[2] = nv; vopt[6] = nv; vopt[10] = !nv; vopt[71] = (nv ? 0 : 1) + (spkHid ? 2 : 0); ); hk == -2 ? vwmenu = 0; menuused = 1; click = 0; );
     ) :
     rpmenu ? (
       click ? ( mloc(rpmx, rpmy, rpmk); hk = !menuxhit(rpmx, rpmy, rpmw, 1) && inbox(rpmx, rpmy, rpmw, rpmh) ? floor((my - rpmy - 4) / 16) : -1; mrest(); hk >= 0 && hk < NRP ? rpapply(hk); rpmenu = 0; menuused = 1; click = 0; );
@@ -9544,7 +9562,8 @@ dofull ? ( lastukey = ukey; fullcnt = 15; ) : ( !pgst ? ( fullcnt -= 1; ); );
 vedSeen = 0;                              // set again by the control that owns an open value box
 // ---- theme: dark (the default) or light, both in the gray design (block below); black & white (Expert) has its own palette ----
 // (only the wall lift of dark mode is set here - the palettes follow below)
-thmode = floor(vopt[70] + 0.5); darkmode = thmode == 1 ? 1 : (thmode == 2 ? 0 : sysdark >= 0.5); vopt[4] = darkmode; hidetx = vopt[71] >= 0.5;   // 0 System (the computer's light / dark setting), 1 Dark, 2 Light
+// vopt[71]: bit 0 = labels hidden, bit 1 = loudspeakers hidden (Speakers chip) - one slot, so older versions still read the project
+thmode = floor(vopt[70] + 0.5); darkmode = thmode == 1 ? 1 : (thmode == 2 ? 0 : sysdark >= 0.5); vopt[4] = darkmode; hidetx = floor(vopt[71] + 0.5) & 1; spkHid = (floor(vopt[71] + 0.5) & 2) > 0;   // 0 System (the computer's light / dark setting), 1 Dark, 2 Light
 cCTLon = 0; monoOn = !basic && vopt[7] >= 0.5;   // black & white: Expert only
 wlift = darkmode ? 60 : 0;   // dark mode: the wall shading of the room view a little lighter
 // black & white: own high-contrast palette (pure black / white, light gray sections) instead of grayed colors
@@ -9987,14 +10006,15 @@ function mtsign() local(w, x, y, hit, tx0)
 // LOUDNESS HINT: for 8 s after a room preset was loaded - how much louder or quieter the new room plays (from the
 // engine's loudness estimate eqE: direct + reflections + tail). Small rooms sit up to 10 dB above a living room (the short
 // distance), which runs a mix straight into the limiter; the chip switches Equal loudness on
-function lhsign() local(w, x, y, hit)
+function lhsign() local(w, x, y, hit, ntx0)
 (
+  ntx0 = rvTX; rvTX = 0;   // (a note with a button, not a label: it keeps its text when View > Labels is off)
   lhDb < -999 && lhE0 > 0.0000001 && eqE != lhE0 ? lhDb = 10 * log10(max(0.0000001, eqE) / lhE0);
   lhvis = lhDb > -999 && time_precise() - lhT < 8 && abs(lhDb) >= 1;
   lhvis ? (
     sprintf(#w1, "%s plays %.0f dB %s than %s", lhNew <= -2 ? scname(-2 - lhNew) : (lhNew >= 0 ? roomname(lhNew) : "This room"), abs(lhDb), lhDb > 0 ? "louder" : "softer", lhPre <= -2 ? scname(-2 - lhPre) : (lhPre >= 0 ? roomname(lhPre) : "before"));
     gfx_setfont(7); tws(#w1) + 118 > VW - 28 ? sprintf(#w1, "%s: %.0f dB %s", lhNew <= -2 ? scname(-2 - lhNew) : (lhNew >= 0 ? roomname(lhNew) : "This room"), abs(lhDb), lhDb > 0 ? "louder" : "softer");
-    gfx_setfont(7); w = min(tws(#w1) + (slider60 < 0.5 ? 118 : 24), VW - 28); x = VX + 14; y = VY + 30;
+    gfx_setfont(7); w = min(tws(#w1) + (slider60 < 0.5 ? 118 : 24), VW - 28); x = VX + 14; y = VY + 30 + (slider136 >= 0.5 && !isfree ? 20 : 0);   // (surround: below the Speakers chip)
     ffnR = max(ffnR, x + w); ffnB = max(ffnB, y + 18);   // right / bottom edge of this note: the FREE FIELD title keeps clear of it
     col(cSURF, 0.92); RR(x, y, w, 18, 6); col(lhDb > 6 ? cIOTT : cLINE, 1); RRO(x, y, w, 18, 6);
     col(cTEXT, 1); txtfit(#w1, x + 10, y + 9, w - (slider60 < 0.5 ? 118 : 24));
@@ -10005,16 +10025,18 @@ function lhsign() local(w, x, y, hit)
       tipbox(x + w - 104, y + 2, 98, 14, "Equal loudness on: every room, distance and barrier plays about as loud as the input");
     );
   );
+  rvTX = ntx0;
 );
 // EQUAL LOUDNESS HINT: while Equal loudness is on and the distance between source and listener changes (drag, keys,
 // motion, automation), a note says that the distance no longer changes the level - for 4 s after the last change; the
 // chip switches Equal loudness off
-function elsign() local(d, w, x, y, hit)
+function elsign() local(d, w, x, y, hit, ntx0)
 (
+  ntx0 = rvTX; rvTX = 0;   // (a note with a button, not a label: it keeps its text when View > Labels is off)
   d = sqrt(sqr(slider10 - slider13) + sqr(slider11 - slider14) + sqr(slider12 - slider15));
   slider60 < 0.5 || !eldI ? ( eldL = d; elT = 0; eldI = 1; ) : ( abs(d - eldL) > 0.05 ? ( eldL = d; elT = time_precise(); ); );
   slider60 >= 0.5 && elT > 0 && time_precise() - elT < 4 ? (
-    gfx_setfont(7); w = min(max(tws("Equal loudness is on"), tws("the distance does not change the level")) + 100, VW - 28); x = VX + 14; y = VY + 30 + (lhvis ? 22 : 0);
+    gfx_setfont(7); w = min(max(tws("Equal loudness is on"), tws("the distance does not change the level")) + 100, VW - 28); x = VX + 14; y = VY + 30 + (lhvis ? 22 : 0) + (slider136 >= 0.5 && !isfree ? 20 : 0);
     !lhvis ? ( ffnR = max(ffnR, x + w); ffnB = max(ffnB, y + 30); );   // (with the first note showing, this one sits one row lower, below the title)
     col(cSURF, 0.95); RR(x, y, w, 30, 6); col(cIOTT, 1); RRO(x, y, w, 30, 6);
     col(cTEXT, 1); txtfit("Equal loudness is on", x + 10, y + 9, w - 100); col(cMUTED, 1); txtfit("the distance does not change the level", x + 10, y + 21, w - 100);
@@ -10023,6 +10045,7 @@ function elsign() local(d, w, x, y, hit)
     click && hit ? ( slider60 = 0; sauto1(60); elT = 0; click = 0; );
     tipbox(x + w - 80, y + 8, 70, 14, "Equal loudness off: the level tells the distance again (Output module)");
   );
+  rvTX = ntx0;
 );
 // Draws the room view (stage, 3D/plan/side projection) from room dimensions: sets scale pS, skews pKX/pKY/pSZ and origin pX0/pY0
 function gfxp1()
@@ -10396,7 +10419,7 @@ abs(sx - lx) < 0.02 && abs(sy - ly) < 0.02 ? ( bon ? drawbarrier(); drawcombined
   // Motion sign live
   isfree ? (
     gfx_setfont(1); ftw = tws("FREE FIELD") + 16; ftx = VX + 14 + ftw / 2; fty = ffnR > 0 ? ffnB + 6 : VY + 30;
-    col(cSURF, 0.8); RR(ftx - ftw / 2, fty, ftw, 16, 8); col(cMUTED, 1); txt("FREE FIELD", ftx, fty + 8, 1);
+    !rvTX ? ( col(cSURF, 0.8); RR(ftx - ftw / 2, fty, ftw, 16, 8); col(cMUTED, 1); txt("FREE FIELD", ftx, fty + 8, 1); );   // (Labels off: no empty pill)
   );   // the title on a pill
 );
 // ROOM OFF (bypass): veil over the view + message (the room engine does not run)
@@ -10405,7 +10428,9 @@ rbyp ? (
   col(cSURF, 0.45); R(VX + 1, VY + 24, VW - 2, VH - 48);
   gfx_setfont(7); bpw = tws("ROOM OFF – stereo panner: drag the source left / right") + 20;
   col(cSURF, 0.9); RR(VX + 14, VY + 30, bpw, 18, 6); col(cBORD, 1); RRO(VX + 14, VY + 30, bpw, 18, 6);   // (top: the source pill sits at the bottom)
+  rbtx0 = rvTX; rvTX = 0;   // (a status note, not a label: it keeps its text when View > Labels is off)
   col(cTEXT, 1); txt("ROOM OFF – stereo panner: drag the source left / right", VX + 24, VY + 39, 0);
+  rvTX = rbtx0;
 )
 );
 // Room view overlays: info window, delay plate, bottom row (Snap, Link, Lock, Aim), and the back-part material chip

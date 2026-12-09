@@ -2494,6 +2494,7 @@ struct Gen : Runtime {
   double F_floorring(double, double, double, double);
   double F_fm51(double);
   double F_fm71(double);
+  double F_fmatag(double);
   double F_fmbase(double);
   double F_fmch(double);
   double F_fmcur();

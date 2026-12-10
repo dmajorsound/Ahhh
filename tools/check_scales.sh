@@ -1,13 +1,13 @@
 #!/bin/bash
 # Scaling test: draws the main views offscreen at 100 / 125 / 150 / 200 % (window 760 x 574 times the scale), logs every
 # text and filled area of the last frame and runs tools/check_layout.py over the logs (overlaps, cut or covered texts).
-# Needs the offscreen renderer of the test bench (rsmanual: the engine and the window code without a host), built from
-# the current sources:   tools/check_scales.sh <path to rsmanual> [out dir]
+# Needs the offscreen renderer of the test bench ("rstools shot" in test/bench: the engine and the window code without a host), built from
+# the current sources:   tools/check_scales.sh test/bench/build/rstools_artefacts/Release/rstools [out dir]
 # DARK=1 draws the dark look, SCALES="100 150" limits the scales.
 # Clicks are in the 760-wide design space, so one list of views serves every scale.
 set -e
 R="$1"; OUT="${2:-/tmp/ahh_scales}"; HERE="$(cd "$(dirname "$0")" && pwd)"
-[ -x "$R" ] || { echo "usage: $0 <rsmanual> [out dir]"; exit 1; }
+[ -x "$R" ] || { echo "usage: $0 <rstools> [out dir]"; exit 1; }
 rm -rf "$OUT"; mkdir -p "$OUT"
 L="click 687 16"; E="click 204 17"; F="click 136 17;click 150 205"; P="click 316 19;click 601 46"
 # name | track format (0 = stereo) | clicks
@@ -35,7 +35,7 @@ for S in ${SCALES:-100 125 150 200}; do
   W=$((760 * S / 100)); H=$((574 * S / 100))
   for V in "${VIEWS[@]}"; do
     IFS='|' read -r N FMT C <<< "$V"
-    AHH_TEST_HOSTFMT=$FMT AHH_TEST_NOBROWSER=1 AHH_TEST_TEXTLOG="$OUT/${N}_$S.txt" "$R" "$OUT/${N}_$S.png" $W $H ${DARK:-0} "$C;idle 6" >/dev/null 2>&1 || echo "FAILED $N $S"
+    AHH_TEST_HOSTFMT=$FMT AHH_TEST_NOBROWSER=1 AHH_TEST_TEXTLOG="$OUT/${N}_$S.txt" "$R" shot "$OUT/${N}_$S.png" $W $H ${DARK:-0} "$C;idle 6" >/dev/null 2>&1 || echo "FAILED $N $S"
   done
 done
 python3 "$HERE/check_layout.py" "$OUT"/*.txt | grep -v " ok$"

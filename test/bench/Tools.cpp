@@ -1,0 +1,19 @@
+// rstools - the test tools of Ahh! in one program, so the generated engine is compiled only once:
+//   rstools shot ...   offscreen screenshot (Shot.cpp)
+//   rstools perf ...   CPU load per block (Perf.cpp)
+//   rstools hot  ...   distortion with a hot input (Hot.cpp)
+#include <cstdio>
+#include <cstring>
+int shot_main(int argc, char** argv);
+int perf_main(int argc, char** argv);
+int hot_main(int argc, char** argv);
+int main(int argc, char** argv) {
+    if (argc >= 2) {
+        // the tool name is dropped: each tool sees its own arguments from argv[1] on, as a program of its own would
+        if (!std::strcmp(argv[1], "shot")) return shot_main(argc - 1, argv + 1);
+        if (!std::strcmp(argv[1], "perf")) return perf_main(argc - 1, argv + 1);
+        if (!std::strcmp(argv[1], "hot"))  return hot_main(argc - 1, argv + 1);
+    }
+    std::printf("usage: rstools shot|perf|hot ...\n");
+    return 1;
+}

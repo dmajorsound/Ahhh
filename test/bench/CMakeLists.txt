@@ -1,12 +1,31 @@
 cmake_minimum_required(VERSION 3.22)
 project(rsbench VERSION 1.0.0 LANGUAGES C CXX)
+# Test tools for Ahh! - the engine and the window code without a DAW (Linux test machine, no display needed).
+#   rsbench  reference renders of test/cases (see test/runcases.sh)
+#   rstools  shot = offscreen screenshot of the window, with clicks (Shot.cpp)
+#            perf = CPU load per block (Perf.cpp)
+#            hot  = distortion with a hot input, two tones (Hot.cpp; analyse with tools/twotone.py)
+# (the three share one program: the generated engine is big and is compiled once per program)
+# Build: cmake -S test/bench -B test/bench/build -DCMAKE_BUILD_TYPE=Release && cmake --build test/bench/build -j4
+# (more than -j4 can run out of memory on the generated files)
+# JUCE is expected next to the repository folder (../juce); set JUCE_DIR otherwise. Run tools/transpile.py first.
 set(JUCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../juce" CACHE PATH "JUCE source folder")
 add_subdirectory(${JUCE_DIR} juce EXCLUDE_FROM_ALL)
-juce_add_console_app(rsbench PRODUCT_NAME "rsbench")
-file(GLOB GEN ../../gen/*.cpp)
-target_sources(rsbench PRIVATE Bench.cpp ../../src/JuceGfx.cpp ../../src/rt.cpp ../../src/engine.cpp ../../third_party/wdl/fft.c ${GEN})
-target_include_directories(rsbench PRIVATE ../../src ../../gen ../../third_party/wdl)
-target_compile_definitions(rsbench PRIVATE WDL_FFT_REALSIZE=8 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
-  JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0 JUCE_USE_XINPUT=0 JUCE_USE_XRENDER=0)
-target_compile_options(rsbench PRIVATE -ffp-contract=off)
-target_link_libraries(rsbench PRIVATE juce::juce_gui_basics juce::juce_recommended_config_flags)
+set(R ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+file(GLOB GEN ${R}/gen/*.cpp)
+# the fonts and the icon the window code embeds (as in the plugin)
+juce_add_binary_data(BenchData NAMESPACE RsData HEADER_NAME RsData.h
+  SOURCES ${R}/resources/fonts/Mulish-Regular.ttf ${R}/resources/fonts/Mulish-SemiBold.ttf ${R}/resources/Ahh_icon.svg)
+function(rs_tool name main)
+  juce_add_console_app(${name} PRODUCT_NAME "${name}")
+  target_sources(${name} PRIVATE ${main} ${R}/src/JuceGfx.cpp ${R}/src/rt.cpp ${R}/src/engine.cpp ${R}/src/native.cpp
+    ${R}/third_party/wdl/fft.c ${GEN})
+  target_include_directories(${name} PRIVATE ${R}/src ${R}/gen ${R}/third_party/wdl)
+  target_compile_definitions(${name} PRIVATE WDL_FFT_REALSIZE=8 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0 JUCE_USE_XINPUT=0 JUCE_USE_XRENDER=0)
+  target_compile_options(${name} PRIVATE -ffp-contract=off)   # (bit-exact with the references)
+  target_link_libraries(${name} PRIVATE BenchData juce::juce_gui_basics juce::juce_recommended_config_flags)
+endfunction()
+rs_tool(rsbench Bench.cpp)
+rs_tool(rstools Tools.cpp)
+target_sources(rstools PRIVATE Shot.cpp Perf.cpp Hot.cpp)

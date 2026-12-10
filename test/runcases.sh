@@ -1,8 +1,9 @@
 #!/bin/bash
 # null test: every case through ysfx (original JSFX) and the native port. Stereo cases (cases/, 2 channels) and
-# 5.1 cases (cases51/, 6 interleaved channels: NCH=6). The reference needs the 1-argument slider_automate (mkv.sh).
+# 5.1 cases (cases51/, 6 interleaved channels: NCH=6).
 cd "$(dirname "$0")"; SR=${SR:-48000}; BS=${BS:-256}; mkdir -p out
-sh ../tools/jsfx_tests/mkv.sh ../jsfx/Ahh.jsfx out/ref.jsfx
+# the reference engine (ysfx) knows slider_automate with one argument only: a copy of the script without the second
+sed -E 's/slider_automate\((slider[0-9]+), [01]\)/slider_automate(\1)/g' ../jsfx/Ahh.jsfx > out/ref.jsfx
 run_set() { # $1 = case dir, $2 = channels, $3 = input
   for c in $1/*.txt; do n=$(basename $c .txt)
     NCH=$2 ../build_cli/refrender out/ref.jsfx $c $3 out/ref_$2_$n.f64 $SR $BS &

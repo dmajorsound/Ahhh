@@ -19,7 +19,9 @@ the plugin, the code and the commits in American English.
   - the state magic `RSV1` (`kStateMagic` in `src/PluginProcessor.cpp`)
   - macOS package IDs `com.dmajorsound.ahh.*` (`build.yml`), the Inno Setup `AppId` (`installer/win/ahh.iss`)
 - The old name also stays where it means the old product: the installers and uninstallers remove `Roomservice.vst3`
-  etc. and say so, `reference/roomservice_1.0_base.jsfx` and `docs/roomservice_51_Konzept.md` are history.
+  etc. and say so.
+- There is no JSFX version any more (its test kit, the 1.0 reference script and the 5.1 concept were removed in
+  December 2026). `jsfx/Ahh.jsfx` is not a leftover: it is the source the plugin is generated from.
 
 ## Where things are
 

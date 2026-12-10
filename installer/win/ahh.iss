@@ -1,4 +1,5 @@
-; Roomservice installer for Windows (Inno Setup 6). The version comes from the build: ISCC /DAppVer=1.0.1 /DFileVer=1.0.1
+; Ahh installer for Windows (Inno Setup 6): VST3 and CLAP into the common plug-in folders.
+; The version comes from the build (.github/workflows/build.yml): ISCC /DAppVer=1.5.4 /DFileVer=1.5.4
 #ifndef AppVer
   #define AppVer "1.5.4"
 #endif
@@ -7,6 +8,7 @@
 #endif
 
 [Setup]
+; AppId is a hidden id: Windows finds an installed Ahh by it (update in place, one entry under "Apps"). Never change it.
 AppId={{A44B0D5E-51C0-4B7A-9E0D-5A11C0DE0100}
 AppName=Ahh
 AppVersion={#AppVer}
@@ -34,10 +36,11 @@ Source: "welcome-icon-100.bmp"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "welcome-icon-200.bmp"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "welcome-brand-100.bmp"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "welcome-brand-200.bmp"; DestDir: "{tmp}"; Flags: dontcopy
-Source: "..\..\build\Roomservice_artefacts\Release\VST3\Ahh.vst3\*"; DestDir: "{commoncf64}\VST3\Ahh.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\..\build\Roomservice_artefacts\Release\CLAP\Ahh.clap"; DestDir: "{commoncf64}\CLAP"; Components: clap; Flags: ignoreversion
+Source: "..\..\build\Ahh_artefacts\Release\VST3\Ahh.vst3\*"; DestDir: "{commoncf64}\VST3\Ahh.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\build\Ahh_artefacts\Release\CLAP\Ahh.clap"; DestDir: "{commoncf64}\CLAP"; Components: clap; Flags: ignoreversion
 
-; Ahh was called Roomservice up to 1.0.4 and is the same plug-in (same ids): the old files go, or hosts would find it twice
+; Ahh was called Roomservice up to 1.0.4 and is the same plug-in (same ids): the old files go, or hosts would find it
+; twice
 [InstallDelete]
 Type: filesandordirs; Name: "{commoncf64}\VST3\Roomservice.vst3"
 Type: files; Name: "{commoncf64}\CLAP\Roomservice.clap"

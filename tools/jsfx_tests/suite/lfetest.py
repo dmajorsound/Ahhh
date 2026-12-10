@@ -1,4 +1,4 @@
-# roomservice pro, Beta 9: the LFE - direct sound only, 80 / 120 Hz Linkwitz-Riley, own level, Off = silent
+# Ahh 5.1 (test from the surround betas), Beta 9: the LFE - direct sound only, 80 / 120 Hz Linkwitz-Riley, own level, Off = silent
 import numpy as np, subprocess, sys
 PRO = sys.argv[1]
 def run(nch, x, sl=()):

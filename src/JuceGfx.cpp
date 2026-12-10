@@ -1,11 +1,11 @@
 // The script's drawing functions on JUCE: see JuceGfx.h. Most of the work here is speed - the script redraws a lot
 // every frame, so plain fills, lines, texts and copies take short cuts around JUCE's general renderer.
 #include "JuceGfx.h"
-#include "RsData.h"
+#include "AhhData.h"
 #include <map>
 #include <set>
 
-namespace rs {
+namespace ahh {
 
 // A script can hand over any number (a division by zero while a value is not set yet, a huge zoom): nothing that is
 // not a sane pixel coordinate reaches the rasterizer.
@@ -15,18 +15,24 @@ static inline int ti(double v) { return fin(v) ? (int)v : 0; }   // LICE takes i
 // Mulish against the Arial the script's sizes were made for: the same letter size needs 10 % more font height
 // (see setfont)
 static const double kFontScale = 1.10;
-static const float kRegularWidth = 0.965f;   // Mulish Regular runs a little wider than Arial: brought back, so every text keeps the room the layout gives it
+// Mulish Regular runs a little wider than Arial: brought back, so every text keeps the room the layout gives it
+static const float kRegularWidth = 0.965f;
 // Layout test (tools/check_layout.py): with AHH_TEST_TEXTLOG=<file> every frame writes its texts and filled areas there.
 static const char* kLayoutLog = std::getenv("AHH_TEST_TEXTLOG");
-static std::map<int, std::string> gLayout;      // per drawing target: an image drawn once (a page body) keeps its entries
+static std::map<int, std::string> gLayout;   // per drawing target: an image drawn once (a page body) keeps its entries
 static std::set<int> gLayoutNow;
-static std::string& layoutLog(int dest) { if (gLayoutNow.insert(dest).second) gLayout[dest].clear(); return gLayout[dest]; }
+static std::string& layoutLog(int dest) {
+    if (gLayoutNow.insert(dest).second) gLayout[dest].clear();
+    return gLayout[dest];
+}
 static const char kCheck[] = "\xE2\x9C\x93";   // U+2713
 
 // the two built-in faces (binary data from resources/fonts): Mulish Regular, and SemiBold for what the script asks in bold
 juce::Typeface::Ptr JuceGfx::typeface(bool bold) {
-    static juce::Typeface::Ptr regular = juce::Typeface::createSystemTypefaceFor(RsData::MulishRegular_ttf, (size_t)RsData::MulishRegular_ttfSize);
-    static juce::Typeface::Ptr strong = juce::Typeface::createSystemTypefaceFor(RsData::MulishSemiBold_ttf, (size_t)RsData::MulishSemiBold_ttfSize);
+    static juce::Typeface::Ptr regular = juce::Typeface::createSystemTypefaceFor(AhhData::MulishRegular_ttf,
+                                                                                 (size_t)AhhData::MulishRegular_ttfSize);
+    static juce::Typeface::Ptr strong = juce::Typeface::createSystemTypefaceFor(AhhData::MulishSemiBold_ttf,
+                                                                                (size_t)AhhData::MulishSemiBold_ttfSize);
     return bold ? strong : regular;
 }
 
@@ -43,7 +49,10 @@ void JuceGfx::takeDirty(juce::RectangleList<int>& out) {
     }
     juce::Image::BitmapData a(screenImg, juce::Image::BitmapData::readOnly), b(shownImg, juce::Image::BitmapData::readWrite);
     int top = -1, bottom = 0, minX = 0, maxX = 0, gap = 0;
-    auto flush = [&] { if (top >= 0) out.addWithoutMerging({minX, top, maxX - minX + 1, bottom - top + 1}); top = -1; };
+    auto flush = [&] {
+        if (top >= 0) out.addWithoutMerging({ minX, top, maxX - minX + 1, bottom - top + 1 });
+        top = -1;
+    };
     for (int y = 0; y < H; y++) {
         const juce::uint32* pa = (const juce::uint32*)a.getLinePointer(y);
         juce::uint32* pb = (juce::uint32*)b.getLinePointer(y);
@@ -52,8 +61,16 @@ void JuceGfx::takeDirty(juce::RectangleList<int>& out) {
             while (x0 < W && pa[x0] == pb[x0]) x0++;
             while (x1 > x0 && pa[x1] == pb[x1]) x1--;
             std::memcpy(pb + x0, pa + x0, (size_t)(x1 - x0 + 1) * 4);
-            if (top < 0) { top = y; minX = x0; maxX = x1; } else { minX = juce::jmin(minX, x0); maxX = juce::jmax(maxX, x1); }
-            bottom = y; gap = 0;
+            if (top < 0) {
+                top = y;
+                minX = x0;
+                maxX = x1;
+            } else {
+                minX = juce::jmin(minX, x0);
+                maxX = juce::jmax(maxX, x1);
+            }
+            bottom = y;
+            gap = 0;
         } else if (top >= 0 && ++gap > 12) flush();   // rows apart: their own rectangle
     }
     flush();
@@ -63,7 +80,10 @@ void JuceGfx::takeDirty(juce::RectangleList<int>& out) {
 void JuceGfx::beginFrame(int w, int h) {
     if (!screenImg.isValid() || screenImg.getWidth() != w || screenImg.getHeight() != h) {
         juce::Image n(juce::Image::ARGB, juce::jmax(1, w), juce::jmax(1, h), true, juce::SoftwareImageType());
-        if (screenImg.isValid()) { juce::Graphics cg(n); cg.drawImageAt(screenImg, 0, 0); }
+        if (screenImg.isValid()) {
+            juce::Graphics cg(n);
+            cg.drawImageAt(screenImg, 0, 0);
+        }
         screenImg = n;
         screenOpaque = false;
         if (gDest == -1) { dropG(); }
@@ -118,13 +138,19 @@ juce::Graphics& JuceGfx::G() {
     return *g;
 }
 
-void JuceGfx::dropG() { raw.reset(); rawOpaque = nullptr; g.reset(); gDest = -2; }
+void JuceGfx::dropG() {
+    raw.reset();
+    rawOpaque = nullptr;
+    g.reset();
+    gDest = -2;
+}
 
 // an opaque fill straight into the pixels (same result as the renderer's: an opaque colour replaces what is there).
 // A fill that covers the whole image marks it as opaque: such an image can later be copied instead of blended.
 bool JuceGfx::rawFill(int x, int y, int w, int h, juce::Colour c) {
     if (!raw || !c.isOpaque() || raw->pixelFormat != juce::Image::ARGB) return false;
-    const int x0 = juce::jmax(0, x), y0 = juce::jmax(0, y), x1 = juce::jmin(raw->width, x + w), y1 = juce::jmin(raw->height, y + h);
+    const int x0 = juce::jmax(0, x), y0 = juce::jmax(0, y), x1 = juce::jmin(raw->width, x + w),
+              y1 = juce::jmin(raw->height, y + h);
     if (x1 <= x0 || y1 <= y0) return true;
     const juce::uint32 v = c.getPixelARGB().getNativeARGB();
     for (int yy = y0; yy < y1; yy++) std::fill_n((juce::uint32*)raw->getLinePointer(yy) + x0, x1 - x0, v);
@@ -141,19 +167,28 @@ juce::Colour JuceGfx::colour() const {
 // gfx_rect: whole pixels, as LICE
 void JuceGfx::rect(double x, double y, double w, double h, bool filled) {
     if (!(fin(x) && fin(y) && fin(w) && fin(h))) return;
-    auto& gr = G(); gr.setColour(colour());
+    auto& gr = G();
+    gr.setColour(colour());
     const int ix = ti(x), iy = ti(y), iw = ti(w), ih = ti(h);
     if (iw <= 0 || ih <= 0) return;
-    if (kLayoutLog != nullptr && filled && rt.v_gfx_a > 0.9 && iw >= 4) { char b[96]; std::snprintf(b, sizeof b, "R\t%d\t%d\t%d\t%d\t%d\n", (int)rt.v_gfx_dest, ix, iy, iw, ih); layoutLog((int)rt.v_gfx_dest) += b; }
-    if (filled) { if (!rawFill(ix, iy, iw, ih, colour())) gr.fillRect(ix, iy, iw, ih); } else gr.drawRect(ix, iy, iw, ih, 1);
+    if (kLayoutLog != nullptr && filled && rt.v_gfx_a > 0.9 && iw >= 4) {
+        char b[96];
+        std::snprintf(b, sizeof b, "R\t%d\t%d\t%d\t%d\t%d\n", (int)rt.v_gfx_dest, ix, iy, iw, ih);
+        layoutLog((int)rt.v_gfx_dest) += b;
+    }
+    if (filled) {
+        if (!rawFill(ix, iy, iw, ih, colour())) gr.fillRect(ix, iy, iw, ih);
+    } else gr.drawRect(ix, iy, iw, ih, 1);
 }
 
 // gfx_line
 void JuceGfx::line(double x1, double y1, double x2, double y2, bool) {
     if (!(fin(x1) && fin(y1) && fin(x2) && fin(y2))) return;
-    auto& gr = G(); gr.setColour(colour());
+    auto& gr = G();
+    gr.setColour(colour());
     // straight lines on whole pixels (grids, ticks, borders): a pixel rectangle, much cheaper than a stroked path
-    if (x1 == std::floor(x1) && y1 == std::floor(y1) && x2 == std::floor(x2) && y2 == std::floor(y2) && (x1 == x2 || y1 == y2)) {
+    if (x1 == std::floor(x1) && y1 == std::floor(y1) && x2 == std::floor(x2) && y2 == std::floor(y2) &&
+        (x1 == x2 || y1 == y2)) {
         const int ax = (int)juce::jmin(x1, x2), ay = (int)juce::jmin(y1, y2);
         gr.fillRect(ax, ay, (int)std::fabs(x2 - x1) + 1, (int)std::fabs(y2 - y1) + 1);
         return;
@@ -161,7 +196,10 @@ void JuceGfx::line(double x1, double y1, double x2, double y2, bool) {
     // other lines: anti-aliased 1 px (Xiaolin Wu, like LICE) straight into the pixels - a stroked JUCE path per line is
     // far too slow for the thousands of curve/spectrum segments per frame
     juce::Image* im = destImage();
-    if (!im || !im->isValid() || inClip) { gr.drawLine((float)x1 + 0.5f, (float)y1 + 0.5f, (float)x2 + 0.5f, (float)y2 + 0.5f, 1.0f); return; }
+    if (!im || !im->isValid() || inClip) {
+        gr.drawLine((float)x1 + 0.5f, (float)y1 + 0.5f, (float)x2 + 0.5f, (float)y2 + 0.5f, 1.0f);
+        return;
+    }
     if (!(std::isfinite(x1) && std::isfinite(y1) && std::isfinite(x2) && std::isfinite(y2))) return;
     const int W = im->getWidth(), H = im->getHeight();
     if (std::fabs(x1) > 1e5 || std::fabs(x2) > 1e5 || std::fabs(y1) > 1e5 || std::fabs(y2) > 1e5) return;
@@ -175,22 +213,35 @@ void JuceGfx::line(double x1, double y1, double x2, double y2, bool) {
     };
     double ax = x1, ay = y1, bx = x2, by = y2;
     const bool steep = std::fabs(by - ay) > std::fabs(bx - ax);
-    if (steep) { std::swap(ax, ay); std::swap(bx, by); }
-    if (ax > bx) { std::swap(ax, bx); std::swap(ay, by); }
+    if (steep) {
+        std::swap(ax, ay);
+        std::swap(bx, by);
+    }
+    if (ax > bx) {
+        std::swap(ax, bx);
+        std::swap(ay, by);
+    }
     const double dx = bx - ax, dy = by - ay, grad = dx == 0.0 ? 1.0 : dy / dx;
     const int xs = (int)std::floor(ax + 0.5), xe = (int)std::floor(bx + 0.5);
     double yy = ay + grad * (xs - ax);
     for (int x = xs; x <= xe; x++, yy += grad) {
-        const int iy = (int)std::floor(yy); const float f = (float)(yy - iy);
-        if (steep) { plot(iy, x, 1.0f - f); plot(iy + 1, x, f); }
-        else { plot(x, iy, 1.0f - f); plot(x, iy + 1, f); }
+        const int iy = (int)std::floor(yy);
+        const float f = (float)(yy - iy);
+        if (steep) {
+            plot(iy, x, 1.0f - f);
+            plot(iy + 1, x, f);
+        } else {
+            plot(x, iy, 1.0f - f);
+            plot(x, iy + 1, f);
+        }
     }
 }
 
 // gfx_circle (the + 0.5: the script's coordinates name pixel centers, JUCE's name pixel corners)
 void JuceGfx::circle(double x, double y, double r, bool fill, bool) {
     if (!(fin(x) && fin(y) && fin(r)) || r < 0 || r > 1.0e5) return;
-    auto& gr = G(); gr.setColour(colour());
+    auto& gr = G();
+    gr.setColour(colour());
     const float cx = (float)x + 0.5f, cy = (float)y + 0.5f, rr = (float)r;
     if (fill) gr.fillEllipse(cx - rr - 0.5f, cy - rr - 0.5f, 2 * rr + 1, 2 * rr + 1);
     else gr.drawEllipse(cx - rr, cy - rr, 2 * rr, 2 * rr, 1.0f);
@@ -199,7 +250,8 @@ void JuceGfx::circle(double x, double y, double r, bool fill, bool) {
 // gfx_arc: angles in radians, clockwise from the top
 void JuceGfx::arc(double x, double y, double r, double a1, double a2, bool) {
     if (!(fin(x) && fin(y) && fin(r) && fin(a1) && fin(a2)) || r < 0 || r > 1.0e5) return;
-    auto& gr = G(); gr.setColour(colour());
+    auto& gr = G();
+    gr.setColour(colour());
     juce::Path p;
     p.addCentredArc((float)x + 0.5f, (float)y + 0.5f, (float)r, (float)r, 0.0f, (float)a1, (float)a2, true);
     gr.strokePath(p, juce::PathStrokeType(1.0f));
@@ -208,8 +260,10 @@ void JuceGfx::arc(double x, double y, double r, double a1, double a2, bool) {
 // gfx_triangle: a filled polygon of npts points (x, y pairs)
 void JuceGfx::triangle(const double* xy, int npts) {
     if (npts < 3) return;
-    for (int i = 0; i < 2 * npts; i++) if (!fin(xy[i])) return;
-    auto& gr = G(); gr.setColour(colour());
+    for (int i = 0; i < 2 * npts; i++)
+        if (!fin(xy[i])) return;
+    auto& gr = G();
+    gr.setColour(colour());
     juce::Path p;
     p.startNewSubPath((float)xy[0] + 0.5f, (float)xy[1] + 0.5f);
     for (int i = 1; i < npts; i++) p.lineTo((float)xy[2 * i] + 0.5f, (float)xy[2 * i + 1] + 0.5f);
@@ -220,7 +274,8 @@ void JuceGfx::triangle(const double* xy, int npts) {
 // gfx_roundrect: the outline only
 void JuceGfx::roundrect(double x, double y, double w, double h, double radius, bool) {
     if (!(fin(x) && fin(y) && fin(w) && fin(h) && fin(radius)) || w <= 0 || h <= 0) return;
-    auto& gr = G(); gr.setColour(colour());
+    auto& gr = G();
+    gr.setColour(colour());
     gr.drawRoundedRectangle((float)ti(x) + 0.5f, (float)ti(y) + 0.5f, (float)ti(w), (float)ti(h), (float)radius, 1.0f);
 }
 
@@ -230,7 +285,7 @@ void JuceGfx::roundrect(double x, double y, double w, double h, double radius, b
 void JuceGfx::ahhicon(double x, double y, double s) {
     if (!(fin(x) && fin(y) && fin(s)) || s < 2) return;
     static std::unique_ptr<juce::Drawable> icon = [] {
-        return juce::Drawable::createFromSVGString(juce::String::fromUTF8(RsData::Ahh_icon_svg, RsData::Ahh_icon_svgSize));
+        return juce::Drawable::createFromSVGString(juce::String::fromUTF8(AhhData::Ahh_icon_svg, AhhData::Ahh_icon_svgSize));
     }();
     if (!icon) return;
     const int ix = (int)std::floor(x), iy = (int)std::floor(y);
@@ -241,7 +296,9 @@ void JuceGfx::ahhicon(double x, double y, double s) {
         iconImg = juce::Image(juce::Image::ARGB, n, n, true, juce::SoftwareImageType());
         juce::Graphics ig(iconImg);
         icon->drawWithin(ig, juce::Rectangle<float>(fx, fy, (float)s, (float)s), juce::RectanglePlacement::centred, 1.0f);
-        iconS = s; iconFx = fx; iconFy = fy;
+        iconS = s;
+        iconFx = fx;
+        iconFy = fy;
     }
     auto& gr = G();
     gr.setOpacity(1.0f);
@@ -254,24 +311,29 @@ void JuceGfx::gradrect(const double* p, int n) {
     juce::Image* im = destImage();
     if (!im || n < 8) return;
     G();   // make sure gfx_dest is valid
-    for (int i = 0; i < n; i++) if (!std::isfinite(p[i])) return;
+    for (int i = 0; i < n; i++)
+        if (!std::isfinite(p[i])) return;
     if (!(fin(p[0]) && fin(p[1]) && fin(p[2]) && fin(p[3]))) return;
     const int x0 = ti(p[0]), y0 = ti(p[1]);
     // only the part inside the image is walked (a huge width or height must not loop for seconds)
     const int w = juce::jmin(ti(p[2]), im->getWidth() - x0), h = juce::jmin(ti(p[3]), im->getHeight() - y0);
-    double d[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    double d[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
     for (int i = 0; i < 8 && 8 + i < n; i++) d[i] = p[8 + i];
     const int W = im->getWidth(), H = im->getHeight();
     juce::Image::BitmapData bd(*im, juce::Image::BitmapData::readWrite);
     for (int j = juce::jmax(0, -y0); j < h; j++) {
-        const int py = y0 + j; if (py < 0 || py >= H) continue;
+        const int py = y0 + j;
+        if (py < 0 || py >= H) continue;
         for (int i = juce::jmax(0, -x0); i < w; i++) {
-            const int px = x0 + i; if (px < 0 || px >= W) continue;
+            const int px = x0 + i;
+            if (px < 0 || px >= W) continue;
             auto cl = [](double v) { return v < 0 ? 0.0 : (v > 1 ? 1.0 : v); };
             const double r = cl(p[4] + i * d[0] + j * d[4]), gg = cl(p[5] + i * d[1] + j * d[5]),
                          b = cl(p[6] + i * d[2] + j * d[6]), a = cl(p[7] + i * d[3] + j * d[7]);
             juce::PixelARGB* px_ = (juce::PixelARGB*)bd.getPixelPointer(px, py);
-            juce::PixelARGB src; src.setARGB((juce::uint8)(a * 255 + 0.5), (juce::uint8)(r * 255 + 0.5), (juce::uint8)(gg * 255 + 0.5), (juce::uint8)(b * 255 + 0.5));
+            juce::PixelARGB src;
+            src.setARGB((juce::uint8)(a * 255 + 0.5), (juce::uint8)(r * 255 + 0.5), (juce::uint8)(gg * 255 + 0.5),
+                        (juce::uint8)(b * 255 + 0.5));
             src.premultiply();
             px_->blend(src);
         }
@@ -280,7 +342,8 @@ void JuceGfx::gradrect(const double* p, int n) {
 
 const juce::Font& JuceGfx::font() {
     if (!fonts[curFont].set) {
-        fonts[curFont].font = juce::Font(juce::FontOptions(typeface(false)).withHeight((float)(13.0 * kFontScale)).withHorizontalScale(kRegularWidth));
+        fonts[curFont].font = juce::Font(
+            juce::FontOptions(typeface(false)).withHeight((float)(13.0 * kFontScale)).withHorizontalScale(kRegularWidth));
         fonts[curFont].key = "r|13";
         fonts[curFont].bold = false;
         fonts[curFont].set = true;
@@ -300,7 +363,9 @@ static const float kCheckWidth = 0.655f;
 // the width of a text in the current font (cached per font and text - the script measures the same labels every frame)
 float JuceGfx::textWidth(const std::string& s) {
     font();
-    std::string k = fonts[curFont].key; k += '\x01'; k += s;
+    std::string k = fonts[curFont].key;
+    k += '\x01';
+    k += s;
     auto it = widthCache.find(k);
     if (it != widthCache.end()) return it->second;
     if (widthCache.size() > 50000) widthCache.clear();
@@ -328,7 +393,8 @@ void JuceGfx::drawRuns(juce::Graphics& tg, const juce::Font& f, bool bold, const
         const std::string part = s.substr(pos, c == std::string::npos ? std::string::npos : c - pos);
         if (!part.empty()) {
             const float w = plainWidth(f, part);
-            tg.drawText(juce::String::fromUTF8(part.c_str()), juce::Rectangle<float>(x, 0.0f, w + 4, th), juce::Justification::topLeft, false);
+            tg.drawText(juce::String::fromUTF8(part.c_str()), juce::Rectangle<float>(x, 0.0f, w + 4, th),
+                        juce::Justification::topLeft, false);
             x += w;
         }
         if (c == std::string::npos) break;
@@ -337,7 +403,8 @@ void JuceGfx::drawRuns(juce::Graphics& tg, const juce::Font& f, bool bold, const
         p.startNewSubPath(x + cw * 0.12f, base - em * 0.30f);
         p.lineTo(x + cw * 0.40f, base - em * 0.03f);
         p.lineTo(x + cw * 0.90f, base - em * 0.66f);
-        tg.strokePath(p, juce::PathStrokeType(em * (bold ? 0.13f : 0.09f), juce::PathStrokeType::mitered, juce::PathStrokeType::butt));
+        tg.strokePath(
+            p, juce::PathStrokeType(em * (bold ? 0.13f : 0.09f), juce::PathStrokeType::mitered, juce::PathStrokeType::butt));
         x += cw;
         pos = c + 3;
     }
@@ -361,7 +428,12 @@ void JuceGfx::setfont(int idx, const std::string* face, double sz, int flags) {
         std::string key = std::string(bold ? "b" : "r") + (underline ? "u|" : "|") + std::to_string(h);
         auto it = fontCache.find(key);
         if (it == fontCache.end())
-            it = fontCache.emplace(key, juce::Font(juce::FontOptions(typeface(bold)).withHeight(h).withHorizontalScale(bold ? 1.0f : kRegularWidth).withUnderline(underline))).first;
+            it = fontCache
+                     .emplace(key, juce::Font(juce::FontOptions(typeface(bold))
+                                                  .withHeight(h)
+                                                  .withHorizontalScale(bold ? 1.0f : kRegularWidth)
+                                                  .withUnderline(underline)))
+                     .first;
         fonts[idx].font = it->second;
         fonts[idx].key = key;
         fonts[idx].bold = bold;
@@ -388,16 +460,23 @@ void JuceGfx::drawstr(const std::string& s, int flags, double right, double bott
     bool clip = false;
     float bw = 0, bh = 0;
     if (flags != 0 && (right > rt.v_gfx_x || bottom > rt.v_gfx_y)) {
-        bw = (float)(right - rt.v_gfx_x); bh = (float)(bottom - rt.v_gfx_y);
-        if (flags & 1) x += (bw - tw) * 0.5f; else if (flags & 2) x += bw - tw;
-        if (flags & 4) y += (bh - th) * 0.5f; else if (flags & 8) y += bh - th;
+        bw = (float)(right - rt.v_gfx_x);
+        bh = (float)(bottom - rt.v_gfx_y);
+        if (flags & 1) x += (bw - tw) * 0.5f;
+        else if (flags & 2) x += bw - tw;
+        if (flags & 4) y += (bh - th) * 0.5f;
+        else if (flags & 8) y += bh - th;
         clip = !(flags & 256);
     }
     rt.v_gfx_x = x + tw;
     if (s.empty() || tw <= 0.0f) return;
     // cached sprite: text rendered once per font / colour / string, drawn at whole pixels (as LICE does)
     const juce::Colour col = colour();
-    std::string key = fonts[curFont].key; key += '\x01'; key += std::to_string(col.getARGB()); key += '\x01'; key += s;
+    std::string key = fonts[curFont].key;
+    key += '\x01';
+    key += std::to_string(col.getARGB());
+    key += '\x01';
+    key += s;
     auto it = textCache.find(key);
     if (it == textCache.end()) {
         if (textCache.size() > 4000) textCache.clear();
@@ -413,8 +492,13 @@ void JuceGfx::drawstr(const std::string& s, int flags, double right, double bott
     auto& gr = G();
     const int ix = (int)std::floor(x + 0.5f), iy = (int)std::floor(y + 0.5f);
     if (kLayoutLog != nullptr) {
-        char b[160]; std::snprintf(b, sizeof b, "T\t%d\t%d\t%d\t%.1f\t%.1f\t%.2f\t%d\t%d\t%d\t%d\t%d\t", (int)rt.v_gfx_dest, ix, iy, tw, th, rt.v_gfx_a, clip ? 1 : 0, ti(ox), ti(oy), ti(bw), ti(bh));
-        auto& lg = layoutLog((int)rt.v_gfx_dest); lg += b; lg += s; lg += '\n';
+        char b[160];
+        std::snprintf(b, sizeof b, "T\t%d\t%d\t%d\t%.1f\t%.1f\t%.2f\t%d\t%d\t%d\t%d\t%d\t", (int)rt.v_gfx_dest, ix, iy, tw, th,
+                      rt.v_gfx_a, clip ? 1 : 0, ti(ox), ti(oy), ti(bw), ti(bh));
+        auto& lg = layoutLog((int)rt.v_gfx_dest);
+        lg += b;
+        lg += s;
+        lg += '\n';
     }
     if (clip) {
         juce::Graphics::ScopedSaveState ss(gr);
@@ -431,9 +515,17 @@ void JuceGfx::drawstr(const std::string& s, int flags, double right, double bott
 void JuceGfx::setimgdim(int img, int w, int h) {
     if (img < 0 || img > 1023) return;
     if (gDest == img) { dropG(); }
-    if (w <= 0 || h <= 0) { images.erase(img); opaque.erase(img); return; }
-    { auto it = images.find(img);   // same size: the image stays as it is, like LICE's resize (no allocation per frame)
-      if (it != images.end() && it->second.isValid() && it->second.getWidth() == juce::jmin(w, 8192) && it->second.getHeight() == juce::jmin(h, 8192)) return; }
+    if (w <= 0 || h <= 0) {
+        images.erase(img);
+        opaque.erase(img);
+        return;
+    }
+    {
+        auto it = images.find(img);   // same size: the image stays as it is, like LICE's resize (no allocation per frame)
+        if (it != images.end() && it->second.isValid() && it->second.getWidth() == juce::jmin(w, 8192) &&
+            it->second.getHeight() == juce::jmin(h, 8192))
+            return;
+    }
     images[img] = juce::Image(juce::Image::ARGB, juce::jmin(w, 8192), juce::jmin(h, 8192), true, juce::SoftwareImageType());
     opaque[img] = false;
 }
@@ -444,13 +536,26 @@ void JuceGfx::blit(const double* p, int n) {
     const int src = (int)p[0];
     const juce::Image* si = nullptr;
     if (src == -1) si = &screenImg;
-    else { auto it = images.find(src); if (it != images.end()) si = &it->second; }
+    else {
+        auto it = images.find(src);
+        if (it != images.end()) si = &it->second;
+    }
     if (!si || !si->isValid()) return;
     const double scale = n > 1 ? p[1] : 1.0;
     double sx = 0, sy = 0, sw = si->getWidth(), sh = si->getHeight();
-    if (n >= 7) { sx = p[3]; sy = p[4]; sw = p[5]; sh = p[6]; }
+    if (n >= 7) {
+        sx = p[3];
+        sy = p[4];
+        sw = p[5];
+        sh = p[6];
+    }
     double dx = rt.v_gfx_x, dy = rt.v_gfx_y, dw = sw * scale, dh = sh * scale;
-    if (n >= 11) { dx = p[7]; dy = p[8]; dw = p[9]; dh = p[10]; }
+    if (n >= 11) {
+        dx = p[7];
+        dy = p[8];
+        dw = p[9];
+        dh = p[10];
+    }
     if (!(fin(sx) && fin(sy) && fin(sw) && fin(sh) && fin(dx) && fin(dy) && fin(dw) && fin(dh))) return;
     if (sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return;
     if ((int)rt.v_gfx_dest == src) return;   // LICE ignores a blit onto itself
@@ -459,13 +564,16 @@ void JuceGfx::blit(const double* p, int n) {
     {
         const int isx = ti(sx), isy = ti(sy), isw = ti(sw), ish = ti(sh), idx = ti(dx), idy = ti(dy);
         const bool srcOpaque = src == -1 ? screenOpaque : (opaque.count(src) && opaque[src]);
-        if (srcOpaque && raw && rt.v_gfx_a >= 1.0 && isw == ti(dw) && ish == ti(dh) && isx >= 0 && isy >= 0
-            && isx + isw <= si->getWidth() && isy + ish <= si->getHeight() && raw->pixelFormat == juce::Image::ARGB) {
-            const int x0 = juce::jmax(0, idx), y0 = juce::jmax(0, idy), x1 = juce::jmin(raw->width, idx + isw), y1 = juce::jmin(raw->height, idy + ish);
+        if (srcOpaque && raw && rt.v_gfx_a >= 1.0 && isw == ti(dw) && ish == ti(dh) && isx >= 0 && isy >= 0 &&
+            isx + isw <= si->getWidth() && isy + ish <= si->getHeight() && raw->pixelFormat == juce::Image::ARGB) {
+            const int x0 = juce::jmax(0, idx), y0 = juce::jmax(0, idy), x1 = juce::jmin(raw->width, idx + isw),
+                      y1 = juce::jmin(raw->height, idy + ish);
             if (x1 > x0 && y1 > y0) {
                 juce::Image::BitmapData sb(*si, juce::Image::BitmapData::readOnly);
                 for (int yy = y0; yy < y1; yy++)
-                    std::memcpy((juce::uint32*)raw->getLinePointer(yy) + x0, (const juce::uint32*)sb.getLinePointer(isy + yy - idy) + (isx + x0 - idx), (size_t)(x1 - x0) * 4);
+                    std::memcpy((juce::uint32*)raw->getLinePointer(yy) + x0,
+                                (const juce::uint32*)sb.getLinePointer(isy + yy - idy) + (isx + x0 - idx),
+                                (size_t)(x1 - x0) * 4);
             }
             return;
         }
@@ -480,11 +588,13 @@ void JuceGfx::blit(const double* p, int n) {
 double JuceGfx::getchar(double c, bool hasArg) {
     if (!hasArg) {
         if (keyQueue.empty()) return 0;
-        const int k = keyQueue.front(); keyQueue.pop_front(); return k;
+        const int k = keyQueue.front();
+        keyQueue.pop_front();
+        return k;
     }
     const int ic = (int)c;
     if (ic == 65536) return (focused && mouseInside) ? 15.0 : 4.0;
     return isKeyDown && isKeyDown(ic) ? 1.0 : 0.0;
 }
 
-} // namespace rs
+}   // namespace ahh

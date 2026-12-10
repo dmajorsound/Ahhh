@@ -1,5 +1,5 @@
-# Builds Ahh (called Roomservice up to 1.0.4) on GitHub's own Macs and PCs: macOS VST3 + AU + CLAP (Universal: Apple Silicon and Intel,
-# ad-hoc signed), Windows VST3 + CLAP, plus installers (Mac .dmg, Windows .exe) with the dmajorsound artwork.
+# Builds Ahh on GitHub's own Macs and PCs: macOS VST3 + AU + CLAP (universal: Apple Silicon and Intel, ad-hoc signed),
+# Windows VST3 + CLAP, plus the installers (Mac .dmg, Windows .exe) with the dmajorsound artwork.
 # The results are under "Actions" -> the run -> "Artifacts".
 # "Run workflow" with a tag (e.g. v1.0.1) also publishes the installers as a GitHub release.
 # Runs only when started by hand: this repository is private, and Mac build minutes are limited there.
@@ -62,12 +62,12 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$GITHUB_WORKSPACE/juce" -DCLAP_JUCE_DIR="$GITHUB_WORKSPACE/clap-juce-extensions" -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
       - name: Build
-        run: cmake --build build --config Release --target Roomservice_VST3 Roomservice_AU Roomservice_CLAP ahh_update_test -j 4
+        run: cmake --build build --config Release --target Ahh_VST3 Ahh_AU Ahh_CLAP ahh_update_test -j 4
       - name: Check the update download (fetches the released 1.2.2 installer like the footer note does)
         run: build/ahh_update_test_artefacts/Release/ahh_update_test https://github.com/dmajorsound/Ahhh/releases/download/v1.2.2/Ahh_1.2.2_installer_mac.dmg "$RUNNER_TEMP"
       - name: Strip and sign (ad hoc)
         run: |
-          A=build/Roomservice_artefacts/Release
+          A=build/Ahh_artefacts/Release
           mkdir -p out
           cp -R "$A/VST3/Ahh.vst3" "$A/AU/Ahh.component" "$A/CLAP/Ahh.clap" out/
           for p in out/Ahh.vst3 out/Ahh.component out/Ahh.clap; do
@@ -88,12 +88,14 @@ jobs:
             rm -rf payload && mkdir payload && cp -R "out/$1" payload/
             pkgbuild --analyze --root payload comp.plist
             plutil -replace 0.BundleIsRelocatable -bool NO comp.plist
-            # Ahh was called Roomservice up to 1.0.4 and is the same plug-in (same ids): the old bundle goes first
+            # Ahh was called Roomservice up to 1.0.4 and is the same plug-in (same ids): the old bundle goes first,
+            # or hosts would find the plug-in twice
             rm -rf scripts && mkdir scripts
             printf '#!/bin/sh\nrm -rf "%s/Roomservice.%s" "%s/RoomservicePro.%s"\nexit 0\n' "$3" "${1##*.}" "$3" "${1##*.}" > scripts/preinstall
             chmod +x scripts/preinstall
+            # (the package identifiers com.dmajorsound.ahh.* are hidden ids: macOS keeps its receipts under them)
             pkgbuild --root payload --component-plist comp.plist --install-location "$3" --scripts scripts \
-              --identifier "com.dmajorsound.ahh.$2" --version "$PKGVER" "roomservice-$2.pkg"
+              --identifier "com.dmajorsound.ahh.$2" --version "$PKGVER" "ahh-$2.pkg"
           }
           mk Ahh.vst3 vst3 /Library/Audio/Plug-Ins/VST3
           mk Ahh.component au /Library/Audio/Plug-Ins/Components
@@ -178,15 +180,15 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -A x64 -DJUCE_DIR="${{ github.workspace }}/juce" -DCLAP_JUCE_DIR="${{ github.workspace }}/clap-juce-extensions"
       - name: Build
-        run: cmake --build build --config Release --target Roomservice_VST3 Roomservice_CLAP ahh_update_test -j 4
+        run: cmake --build build --config Release --target Ahh_VST3 Ahh_CLAP ahh_update_test -j 4
       - name: Check the update download (fetches the released 1.2.2 installer like the footer note does)
         run: build/ahh_update_test_artefacts/Release/ahh_update_test.exe https://github.com/dmajorsound/Ahhh/releases/download/v1.2.2/Ahh_1.2.2_installer_win64.exe "$env:RUNNER_TEMP"
       - name: Installer (.exe)
         shell: pwsh
         run: |
-          Get-ChildItem build\Roomservice_artefacts\Release\VST3
+          Get-ChildItem build\Ahh_artefacts\Release\VST3
           if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVer=$env:VERSION" "/DFileVer=$env:FILEVER" installer\win\roomservice.iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVer=$env:VERSION" "/DFileVer=$env:FILEVER" installer\win\ahh.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVer=$env:VERSION" "/DFileVer=$env:FILEVER" installer\win\ahh_uninstall.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

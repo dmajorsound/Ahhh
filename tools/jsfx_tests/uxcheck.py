@@ -2,7 +2,7 @@
 # two controls may overlap - in every view and at many window sizes. Instrumented copy of the plugin: card() records its
 # box, each control reports its rectangle (page units); offenders are written to memory and read back.
 import subprocess, sys, re, os, itertools
-src = sys.argv[1] if len(sys.argv) > 1 else "/home/claude/ms/roomservice.jsfx"
+src = sys.argv[1] if len(sys.argv) > 1 else "/home/claude/ahhh/jsfx/Ahh.jsfx"
 subprocess.run(["./mkv.sh", src, "ux.jsfx"], check=True, capture_output=True)
 s = open("ux.jsfx").read()
 UX = r'''

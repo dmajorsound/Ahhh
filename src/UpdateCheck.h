@@ -3,7 +3,7 @@
 #include <atomic>
 #include <string>
 
-namespace rs {
+namespace ahh {
 
 // Is there a newer Ahh? Asks GitHub once per host session, in the background, and gives up quietly when there
 // is no connection or no answer within a few seconds. (The same check as in OLAAF.) Nothing but the request for the
@@ -37,6 +37,7 @@ public:
     static void reveal(const std::string& path);
     static void setAssetForTest(const std::string& url);   // (the build's self-test)
     static void stopForTest();
+
 private:
     void run() override;
     juce::CriticalSection streamLock;
@@ -44,4 +45,4 @@ private:
     bool mine = false;
 };
 
-} // namespace rs
+}   // namespace ahh

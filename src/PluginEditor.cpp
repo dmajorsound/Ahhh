@@ -4,13 +4,12 @@
 
 // Sets the window up as the script expects it (size from its @gfx line, all keys wanted) and connects the two things
 // the script asks the system for: whether a key is held, and the mouse cursor.
-RoomServiceEditor::RoomServiceEditor(RoomServiceProcessor& p)
-    : AudioProcessorEditor(&p), proc(p), gfx(*p.engine.gen) {
+AhhEditor::AhhEditor(AhhProcessor& p) : AudioProcessorEditor(&p), proc(p), gfx(*p.engine.gen) {
     setOpaque(true);
-    setWantsKeyboardFocus(true);    // options:want_all_kb
+    setWantsKeyboardFocus(true);   // options:want_all_kb
     setResizable(true, true);
     setResizeLimits(480, 360, 4000, 3000);
-    setSize(760, 574);              // @gfx 760 574
+    setSize(760, 574);   // @gfx 760 574
     // the script names special keys by REAPER's codes (four characters packed into a number: 'left', 'rght', ...)
     gfx.isKeyDown = [](int c) {
         using K = juce::KeyPress;
@@ -19,10 +18,11 @@ RoomServiceEditor::RoomServiceEditor(RoomServiceProcessor& p)
             case 1919379572: return K::isKeyCurrentlyDown(K::rightKey);   // 'rght'
             case 30064:      return K::isKeyCurrentlyDown(K::upKey);      // 'up'
             case 1685026670: return K::isKeyCurrentlyDown(K::downKey);    // 'down'
-            default: break;
+            default:         break;
         }
         if (c > 0 && c < 256) {
-            return K::isKeyCurrentlyDown(c) || K::isKeyCurrentlyDown(juce::CharacterFunctions::toUpperCase((juce::juce_wchar)c));
+            return K::isKeyCurrentlyDown(c) ||
+                   K::isKeyCurrentlyDown(juce::CharacterFunctions::toUpperCase((juce::juce_wchar)c));
         }
         return false;
     };
@@ -39,7 +39,7 @@ RoomServiceEditor::RoomServiceEditor(RoomServiceProcessor& p)
             case 32645: t = C::UpDownResizeCursor; break;
             case 32646: t = C::UpDownLeftRightResizeCursor; break;
             case 32649: t = C::PointingHandCursor; break;
-            default: break;
+            default:    break;
         }
         setMouseCursor(t);
     };
@@ -51,7 +51,7 @@ RoomServiceEditor::RoomServiceEditor(RoomServiceProcessor& p)
 
 // Diagnostics, only when ~/Desktop/ahh-debug.txt exists: once a second one line with the frame count, the time spent
 // in the script's drawing, in painting, in host notifications and in state calls - to find what makes a host slow.
-void RoomServiceEditor::diagTick() {
+void AhhEditor::diagTick() {
     const double now = juce::Time::getMillisecondCounterHiRes();
     if (diagT0 == 0) diagT0 = now;
     if (now - diagT0 < 1000.0) return;
@@ -59,34 +59,36 @@ void RoomServiceEditor::diagTick() {
     const int nc = d.notifyCount.exchange(0), sc = d.stateCount.exchange(0);
     const double nm = d.notifyMs.exchange(0), nmax = d.notifyMaxMs.exchange(0), sm = d.stateMs.exchange(0);
     juce::String line;
-    line << juce::Time::getCurrentTime().toString(false, true, true) << "  frames " << dFrames
-         << "  gfx avg " << juce::String(dFrames ? dGfx / dFrames : 0, 1) << " max " << juce::String(dGfxMax, 1)
-         << " ms  frame gap avg " << juce::String(dFrames ? dGap / dFrames : 0, 1) << " max " << juce::String(dGapMax, 1)
-         << " ms  paints " << dPaints << " avg " << juce::String(dPaints ? dPaint / dPaints : 0, 1) << " max " << juce::String(dPaintMax, 1)
-         << " ms  mouse events " << dEvents << "  host notify " << nc << " x, " << juce::String(nm, 1) << " ms (max " << juce::String(nmax, 1)
-         << ")  state " << sc << " x, " << juce::String(sm, 1) << " ms  scale " << juce::String(scale(), 2)
-         << "  size " << gfx.screen().getWidth() << "x" << gfx.screen().getHeight() << "\n";
+    line << juce::Time::getCurrentTime().toString(false, true, true) << "  frames " << dFrames << "  gfx avg "
+         << juce::String(dFrames ? dGfx / dFrames : 0, 1) << " max " << juce::String(dGfxMax, 1) << " ms  frame gap avg "
+         << juce::String(dFrames ? dGap / dFrames : 0, 1) << " max " << juce::String(dGapMax, 1) << " ms  paints " << dPaints
+         << " avg " << juce::String(dPaints ? dPaint / dPaints : 0, 1) << " max " << juce::String(dPaintMax, 1)
+         << " ms  mouse events " << dEvents << "  host notify " << nc << " x, " << juce::String(nm, 1) << " ms (max "
+         << juce::String(nmax, 1) << ")  state " << sc << " x, " << juce::String(sm, 1) << " ms  scale "
+         << juce::String(scale(), 2) << "  size " << gfx.screen().getWidth() << "x" << gfx.screen().getHeight() << "\n";
     diagFile.appendText(line);
-    diagT0 = now; dFrames = dPaints = dEvents = 0; dGfx = dGfxMax = dGap = dGapMax = dPaint = dPaintMax = 0;
+    diagT0 = now;
+    dFrames = dPaints = dEvents = 0;
+    dGfx = dGfxMax = dGap = dGapMax = dPaint = dPaintMax = 0;
 }
 
-RoomServiceEditor::~RoomServiceEditor() { stopTimer(); }
+AhhEditor::~AhhEditor() { stopTimer(); }
 
 // The script can ask to draw at the screen's real pixel size (gfx_ext_retina > 0, sharp text on HiDPI screens);
 // then all its coordinates are in device pixels and the mouse position is scaled accordingly.
-double RoomServiceEditor::scale() const {
+double AhhEditor::scale() const {
     const auto* g = proc.engine.gen.get();
     return g->v_gfx_ext_retina > 0 ? (double)lastPaintScale : 1.0;
 }
 
-void RoomServiceEditor::resized() { repaint(); }
+void AhhEditor::resized() { repaint(); }
 
 // ONE FRAME, 30 times a second:
 //   1. skip it if the window is hidden, the last frame was expensive, or the window is being resized
 //   2. tell the script what it cannot know itself (pixel scale, mouse buttons, update state, the system's dark mode)
 //   3. run @gfx - the script draws into the image
 //   4. act on what the script asked for (update click, manual) and repaint the areas that changed
-void RoomServiceEditor::timerCallback() {
+void AhhEditor::timerCallback() {
     if (!isShowing() || getWidth() <= 0 || getHeight() <= 0) return;   // closed or hidden window: no frames
     // a frame that took long is followed by a pause at least as long: the host's own window, mouse and keyboard
     // handling always get half of the time, however large the window is (the picture slows down, nothing freezes)
@@ -100,8 +102,16 @@ void RoomServiceEditor::timerCallback() {
     // 150 ms after the last size change the frame is drawn once at the final size.
     {
         const double nowMs = juce::Time::getMillisecondCounterHiRes();
-        if (getWidth() != lastW || getHeight() != lastH) { if (lastW > 0) sizeChangeMs = nowMs; lastW = getWidth(); lastH = getHeight(); }   // (the first size: no wait)
-        if (nowMs - sizeChangeMs < 150.0) { repaint(); return; }
+        // (the first size: no wait)
+        if (getWidth() != lastW || getHeight() != lastH) {
+            if (lastW > 0) sizeChangeMs = nowMs;
+            lastW = getWidth();
+            lastH = getHeight();
+        }
+        if (nowMs - sizeChangeMs < 150.0) {
+            repaint();
+            return;
+        }
     }
     // the script expects @init before @gfx (REAPER guarantees it); a host may show the editor before the first block
     if (proc.engine.needsInit() || proc.hasHeldState()) proc.initForEditor();
@@ -112,27 +122,45 @@ void RoomServiceEditor::timerCallback() {
     g->v_mouse_cap = liveCap | latchedButtons;   // a press seen since the last frame counts for this frame
     // a newer release on GitHub: the script shows a small button in the footer (updav, string 1000 = the tag)
     if (updState != 1) {
-        updState = rs::UpdateCheck::state(&updTag, &updUrl);
+        updState = ahh::UpdateCheck::state(&updTag, &updUrl);
         if (updState == 1) g->setString(1000, updTag.c_str());
     }
-    // updav: 0 nothing, 1 "x is out", 2 downloading (updprog 0..1, -1 = size unknown), 3 downloaded, 4 failed; string 1001 = the hint
+    // updav: 0 nothing, 1 "x is out", 2 downloading (updprog 0..1, -1 = size unknown), 3 downloaded, 4 failed; string
+    // 1001 = the hint
     {
-        double prog = 0.0; std::string path, err;
-        int dl = rs::UpdateCheck::downloadState(&prog, &path, &err);
+        double prog = 0.0;
+        std::string path, err;
+        int dl = ahh::UpdateCheck::downloadState(&prog, &path, &err);
         int phase = updState != 1 ? 0 : (dl == 1 ? 2 : (dl == 2 ? 3 : (dl == 3 ? 4 : 1)));
-       #if JUCE_LINUX
-        if (const char* t = std::getenv("AHH_TEST_UPDPHASE")) { if (updState == 1) { phase = juce::jlimit(1, 4, std::atoi(t)); prog = 0.42; err = "the connection broke off"; } }
-       #endif
+#if JUCE_LINUX
+        if (const char* t = std::getenv("AHH_TEST_UPDPHASE")) {
+            if (updState == 1) {
+                phase = juce::jlimit(1, 4, std::atoi(t));
+                prog = 0.42;
+                err = "the connection broke off";
+            }
+        }
+#endif
         if (phase != updPhase) {
             updPhase = phase;
-            const bool direct = !rs::UpdateCheck::assetUrl().empty();
+            const bool direct = !ahh::UpdateCheck::assetUrl().empty();
             const std::string v = updTag.size() > 1 && (updTag[0] == 'v' || updTag[0] == 'V') ? updTag.substr(1) : updTag;
             std::string tip;
-            if (phase == 1) tip = direct ? "Ahh " + v + " is out. Click to download and install it - quit your DAW before you click Install. Right-click: download only, the download folder, what's new."
-                                         : "Ahh " + v + " is out. Click to open the download page.";
-            else if (phase == 2) tip = "Downloading Ahh " + v + " to " + rs::UpdateCheck::folder().getFullPathName().toStdString() + ". The installer opens when it is there.";
-            else if (phase == 3) tip = "Ahh " + v + " is downloaded. Click to install - quit your DAW before you click Install. Right-click: show the file.";
-            else if (phase == 4) tip = "Ahh " + v + " could not be downloaded (" + err + "). Click to try again, right-click to open the page instead.";
+            if (phase == 1)
+                tip =
+                    direct
+                        ? "Ahh " + v +
+                              " is out. Click to download and install it - quit your DAW before you click Install. Right-click: download only, the download folder, what's new."
+                        : "Ahh " + v + " is out. Click to open the download page.";
+            else if (phase == 2)
+                tip = "Downloading Ahh " + v + " to " + ahh::UpdateCheck::folder().getFullPathName().toStdString() +
+                      ". The installer opens when it is there.";
+            else if (phase == 3)
+                tip = "Ahh " + v +
+                      " is downloaded. Click to install - quit your DAW before you click Install. Right-click: show the file.";
+            else if (phase == 4)
+                tip = "Ahh " + v + " could not be downloaded (" + err +
+                      "). Click to try again, right-click to open the page instead.";
             g->setString(1001, tip.c_str());
             g->setString(1000, v.c_str());
         }
@@ -150,19 +178,23 @@ void RoomServiceEditor::timerCallback() {
     // window) - the script shows them in the footer: autn = how many, string 1002 = "Automation: Room size, Morph +2"
     {
         const double now = juce::Time::getMillisecondCounterHiRes();
-        std::string names; int n = 0;
-        for (int i = 0; i < rs::kNumSliders; i++) {
-            const double t = proc.engine.hostMoveMs[rs::kSliders[i].idx].load(std::memory_order_relaxed);
+        std::string names;
+        int n = 0;
+        for (int i = 0; i < ahh::kNumSliders; i++) {
+            const double t = proc.engine.hostMoveMs[ahh::kSliders[i].idx].load(std::memory_order_relaxed);
             if (t <= 0.0 || now - t > 1500.0) continue;
             if (++n <= 3) {
-                std::string lb = rs::kSliders[i].label ? rs::kSliders[i].label : "";
-                const auto cut = lb.find(" ("); if (cut != std::string::npos) lb.resize(cut);   // "Level Lrs (dB)" -> "Level Lrs"
+                std::string lb = ahh::kSliders[i].label ? ahh::kSliders[i].label : "";
+                // "Level Lrs (dB)" -> "Level Lrs"
+                const auto cut = lb.find(" (");
+                if (cut != std::string::npos) lb.resize(cut);
                 names += (n > 1 ? ", " : "") + lb;
             }
         }
         if (n > 3) names += " +" + std::to_string(n - 3);
         if (n != autoN || names != autoNames) {
-            autoN = n; autoNames = names;
+            autoN = n;
+            autoNames = names;
             g->setString(1002, ("Automation: " + names).c_str());
             g->g_autn = (double)n;
             g->g_fbw = 0.0;   // the footer is part of the full frame: draw one
@@ -170,8 +202,15 @@ void RoomServiceEditor::timerCallback() {
     }
     // a newly opened editor has empty images: the script must draw a whole frame, whatever it believes is still on screen
     // (it only knew a reopened window by a pause of 0.25 s - a quick close and open in the host left the window blank)
-    if (freshEditor) { g->g_fbw = 0.0; freshEditor = false; }
-    { static const bool layoutTest = std::getenv("AHH_TEST_TEXTLOG") != nullptr; if (layoutTest) g->g_fbw = 0.0; }   // layout test: every frame drawn in full
+    if (freshEditor) {
+        g->g_fbw = 0.0;
+        freshEditor = false;
+    }
+    // layout test: every frame drawn in full
+    {
+        static const bool layoutTest = std::getenv("AHH_TEST_TEXTLOG") != nullptr;
+        if (layoutTest) g->g_fbw = 0.0;
+    }
     // --- the frame itself ---
     const double t0 = juce::Time::getMillisecondCounterHiRes();
     gfx.beginFrame(w, h);
@@ -179,8 +218,13 @@ void RoomServiceEditor::timerCallback() {
     gfx.endFrame();
     if (diagFile != juce::File()) {
         const double t1 = juce::Time::getMillisecondCounterHiRes();
-        dFrames++; dGfx += t1 - t0; dGfxMax = juce::jmax(dGfxMax, t1 - t0);
-        if (lastTick > 0) { dGap += t0 - lastTick; dGapMax = juce::jmax(dGapMax, t0 - lastTick); }
+        dFrames++;
+        dGfx += t1 - t0;
+        dGfxMax = juce::jmax(dGfxMax, t1 - t0);
+        if (lastTick > 0) {
+            dGap += t0 - lastTick;
+            dGapMax = juce::jmax(dGapMax, t0 - lastTick);
+        }
         lastTick = t0;
         diagTick();
     }
@@ -194,13 +238,15 @@ void RoomServiceEditor::timerCallback() {
     if (g->g_updgo != 0.0) {   // the footer note: 1 = click, 2 = right-click (the menu)
         const bool menu = g->g_updgo >= 2.0;
         g->g_updgo = 0.0;
-        if (menu) updateMenu(); else updateClick();
+        if (menu) updateMenu();
+        else updateClick();
     }
     if (g->g_mango != 0.0) {   // Help: "Read manual"
         g->g_mango = 0.0;
-        if (std::getenv("AHH_TEST_NOBROWSER") == nullptr) juce::URL("https://dmajorsound.com/software/ahh/manual.html").launchInDefaultBrowser();
+        if (std::getenv("AHH_TEST_NOBROWSER") == nullptr)
+            juce::URL("https://dmajorsound.com/software/ahh/manual.html").launchInDefaultBrowser();
     }
-    g->v_mouse_cap = liveCap;                     // the next frame sees the release
+    g->v_mouse_cap = liveCap;   // the next frame sees the release
     // only what changed goes to the screen: nothing when the picture stands still, a meter's own area when it moves
     gfx.takeDirty(dirty);
     quietFrames = dirty.isEmpty() ? quietFrames + 1 : 0;   // (see A STILL PICTURE above)
@@ -215,15 +261,27 @@ void RoomServiceEditor::timerCallback() {
 // Puts the script's image on screen. Three cases: the image has the window's size in points (1:1 copy), it has the
 // window's size in device pixels (HiDPI: copied 1:1 in device pixels), or it still has the previous size (stretched
 // for the one frame until the script has drawn at the new size).
-void RoomServiceEditor::paint(juce::Graphics& g) {
+void AhhEditor::paint(juce::Graphics& g) {
     const double pt0 = juce::Time::getMillisecondCounterHiRes();
-    const juce::ScopeGuard sg { [&] { lastPaintMs = juce::Time::getMillisecondCounterHiRes() - pt0; if (diagFile != juce::File()) { const double dt = juce::Time::getMillisecondCounterHiRes() - pt0; dPaints++; dPaint += dt; dPaintMax = juce::jmax(dPaintMax, dt); } } };
+    const juce::ScopeGuard sg { [&] {
+        lastPaintMs = juce::Time::getMillisecondCounterHiRes() - pt0;
+        if (diagFile != juce::File()) {
+            const double dt = juce::Time::getMillisecondCounterHiRes() - pt0;
+            dPaints++;
+            dPaint += dt;
+            dPaintMax = juce::jmax(dPaintMax, dt);
+        }
+    } };
     const float ps = juce::jlimit(1.0f, 4.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     if (std::abs(ps - lastPaintScale) > 0.01f) {
-        if (std::abs(ps - candidateScale) <= 0.01f) lastPaintScale = ps; else candidateScale = ps;
+        if (std::abs(ps - candidateScale) <= 0.01f) lastPaintScale = ps;
+        else candidateScale = ps;
     } else candidateScale = lastPaintScale;
     const juce::Image& img = gfx.screen();
-    if (!img.isValid()) { g.fillAll(juce::Colours::black); return; }
+    if (!img.isValid()) {
+        g.fillAll(juce::Colours::black);
+        return;
+    }
     const int W = img.getWidth(), H = img.getHeight();
     if (W == getWidth() && H == getHeight()) {
         // one image pixel per point: copy the invalid part only
@@ -246,7 +304,7 @@ void RoomServiceEditor::paint(juce::Graphics& g) {
 
 // mouse_cap as REAPER defines it: 1 left, 2 right, 64 middle button; 4 Ctrl (Cmd on a Mac), 8 Shift, 16 Alt,
 // 32 Ctrl on a Mac. A button press is also latched until the next frame has seen it.
-void RoomServiceEditor::mouse(const juce::MouseEvent& e, bool up) {
+void AhhEditor::mouse(const juce::MouseEvent& e, bool up) {
     dEvents++;
     inputSeen = true;
     auto* g = proc.engine.gen.get();
@@ -274,7 +332,7 @@ void RoomServiceEditor::mouse(const juce::MouseEvent& e, bool up) {
 }
 
 // the wheel adds up in mouse_wheel until the script reads and clears it
-void RoomServiceEditor::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) {
+void AhhEditor::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) {
     mouse(e);
     auto* g = proc.engine.gen.get();
     // Shift + wheel: macOS (and some Windows mice) hand it over as a sideways scroll - for the script it stays the wheel
@@ -287,7 +345,7 @@ void RoomServiceEditor::mouseWheelMove(const juce::MouseEvent& e, const juce::Mo
 
 // Keys go into a queue the script empties with gfx_getchar, as REAPER's codes: plain characters as themselves,
 // Ctrl/Cmd + letter as 1 ... 26, special keys as their packed names.
-bool RoomServiceEditor::keyPressed(const juce::KeyPress& k) {
+bool AhhEditor::keyPressed(const juce::KeyPress& k) {
     using K = juce::KeyPress;
     inputSeen = true;
     const int kc = k.getKeyCode();
@@ -296,7 +354,7 @@ bool RoomServiceEditor::keyPressed(const juce::KeyPress& k) {
     else if (kc == K::escapeKey) c = 27;
     else if (kc == K::backspaceKey) c = 8;
     else if (kc == K::tabKey) c = 9;
-    else if (kc == K::deleteKey) c = 6579564;        // 'del'
+    else if (kc == K::deleteKey) c = 6579564;   // 'del'
     else if (kc == K::leftKey) c = 1818584692;
     else if (kc == K::rightKey) c = 1919379572;
     else if (kc == K::upKey) c = 30064;
@@ -309,39 +367,43 @@ bool RoomServiceEditor::keyPressed(const juce::KeyPress& k) {
     else {
         const juce::juce_wchar t = k.getTextCharacter();
         const bool ctrl = k.getModifiers().isCtrlDown() || k.getModifiers().isCommandDown();
-        if (ctrl && ((t >= 'a' && t <= 'z') || (t >= 'A' && t <= 'Z'))) c = (int)(juce::CharacterFunctions::toLowerCase(t) - 'a' + 1);
+        if (ctrl && ((t >= 'a' && t <= 'z') || (t >= 'A' && t <= 'Z')))
+            c = (int)(juce::CharacterFunctions::toLowerCase(t) - 'a' + 1);
         else if (t >= 32) c = (int)t;
     }
-    if (c) { gfx.keyQueue.push_back(c); if (gfx.keyQueue.size() > 64) gfx.keyQueue.pop_front(); }
+    if (c) {
+        gfx.keyQueue.push_back(c);
+        if (gfx.keyQueue.size() > 64) gfx.keyQueue.pop_front();
+    }
     return true;   // all keys go to the plugin while it has the focus
 }
 
 // ---- the update note in the footer (as in OLAAF) ----
 // a click: download and install; when the file is there: install; without an installer for this system: the release page
-void RoomServiceEditor::updateClick() {
+void AhhEditor::updateClick() {
     if (updState != 1) return;
     std::string path;
-    const int dl = rs::UpdateCheck::downloadState(nullptr, &path, nullptr);
-    if (rs::UpdateCheck::assetUrl().empty()) rs::UpdateCheck::openPage(updUrl);
-    else if (dl == 2) rs::UpdateCheck::installStart(path);
-    else if (dl != 1) rs::UpdateCheck::downloadStart(true);
+    const int dl = ahh::UpdateCheck::downloadState(nullptr, &path, nullptr);
+    if (ahh::UpdateCheck::assetUrl().empty()) ahh::UpdateCheck::openPage(updUrl);
+    else if (dl == 2) ahh::UpdateCheck::installStart(path);
+    else if (dl != 1) ahh::UpdateCheck::downloadStart(true);
 }
 
 // a right-click: download and install, download only, where to, what's new
-void RoomServiceEditor::updateMenu() {
+void AhhEditor::updateMenu() {
     if (updState != 1) return;
     std::string path;
-    const int dl = rs::UpdateCheck::downloadState(nullptr, &path, nullptr);
-    const bool direct = !rs::UpdateCheck::assetUrl().empty();
-    const juce::File dir = rs::UpdateCheck::folder();
+    const int dl = ahh::UpdateCheck::downloadState(nullptr, &path, nullptr);
+    const bool direct = !ahh::UpdateCheck::assetUrl().empty();
+    const juce::File dir = ahh::UpdateCheck::folder();
     juce::PopupMenu m;
     if (dl == 2) {
         m.addItem(3, "Install now");
-       #if JUCE_MAC
+#if JUCE_MAC
         m.addItem(4, "Show in Finder");
-       #else
+#else
         m.addItem(4, "Show in Explorer");
-       #endif
+#endif
         m.addSeparator();
     } else {
         m.addItem(1, "Download and install", direct && dl != 1);
@@ -350,17 +412,21 @@ void RoomServiceEditor::updateMenu() {
     }
     m.addItem(5, "Download to: " + dir.getFileName() + juce::String::fromUTF8(" \xe2\x80\xa6"), dl != 1);
     m.addItem(6, "What's new (release page)");
-    juce::Component::SafePointer<RoomServiceEditor> self(this);
+    juce::Component::SafePointer<AhhEditor> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withMousePosition(), [self, path, dir](int cmd) {
         if (self == nullptr) return;
-        if (cmd == 1 || cmd == 2) rs::UpdateCheck::downloadStart(cmd == 1);
-        else if (cmd == 3) rs::UpdateCheck::installStart(path);
-        else if (cmd == 4) rs::UpdateCheck::reveal(path);
-        else if (cmd == 6) rs::UpdateCheck::openPage(self->updUrl);
+        if (cmd == 1 || cmd == 2) ahh::UpdateCheck::downloadStart(cmd == 1);
+        else if (cmd == 3) ahh::UpdateCheck::installStart(path);
+        else if (cmd == 4) ahh::UpdateCheck::reveal(path);
+        else if (cmd == 6) ahh::UpdateCheck::openPage(self->updUrl);
         else if (cmd == 5) {
             self->folderChooser = std::make_unique<juce::FileChooser>("Ahh: choose where updates are downloaded to", dir);
-            self->folderChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
-                [](const juce::FileChooser& fc) { const juce::File f = fc.getResult(); if (f.isDirectory()) rs::UpdateCheck::setFolder(f, true); });
+            self->folderChooser->launchAsync(juce::FileBrowserComponent::openMode |
+                                                 juce::FileBrowserComponent::canSelectDirectories,
+                                             [](const juce::FileChooser& fc) {
+                                                 const juce::File f = fc.getResult();
+                                                 if (f.isDirectory()) ahh::UpdateCheck::setFolder(f, true);
+                                             });
         }
     });
 }

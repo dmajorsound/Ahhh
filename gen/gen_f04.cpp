@@ -1,6 +1,6 @@
 // GENERATED
 #include "gen.h"
-namespace rs {
+namespace ahh {
 double Gen::F_s5n2(double l_k) {
   
   return (EQ(l_k, 25.0) ? (double)11657.0 : (double)(EQ(l_k, 26.0) ? (double)11658.0 : (double)(EQ(l_k, 27.0) ? (double)11659.0 : (double)(EQ(l_k, 28.0) ? (double)11660.0 : (double)(EQ(l_k, 29.0) ? (double)11661.0 : (double)(EQ(l_k, 30.0) ? (double)11662.0 : (double)(EQ(l_k, 31.0) ? (double)11663.0 : (double)11664.0)))))));

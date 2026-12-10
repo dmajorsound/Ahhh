@@ -1,4 +1,4 @@
-# roomservice pro, Beta 5: the 5.1 panning of the direct sound (free field, no ground: the direct sound alone)
+# Ahh 5.1 (test from the surround betas), Beta 5: the 5.1 panning of the direct sound (free field, no ground: the direct sound alone)
 import numpy as np, subprocess, sys
 PRO = sys.argv[1]
 rng = np.random.default_rng(7); n = 48000 * 2 // 256 * 256

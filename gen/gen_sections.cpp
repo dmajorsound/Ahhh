@@ -1,6 +1,6 @@
 // GENERATED
 #include "gen.h"
-namespace rs {
+namespace ahh {
 void Gen::initStrings() {
   setLiteral(10000, "Arial");
   setLiteral(10001, "Ahh");

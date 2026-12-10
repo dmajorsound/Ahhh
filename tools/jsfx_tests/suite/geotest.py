@@ -1,4 +1,4 @@
-# roomservice pro, Beta 7: loudspeaker list. The ring sits on the listener and turns with his facing; ring in the room = the
+# Ahh 5.1 (test from the surround betas), Beta 7: loudspeaker list. The ring sits on the listener and turns with his facing; ring in the room = the
 # listener held in the middle; ITU angles adjustable; Film with fixed cinema angles and surround arrays
 import subprocess, re, sys, numpy as np
 jsfx = sys.argv[1]; res = []

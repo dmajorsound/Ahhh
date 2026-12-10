@@ -1,4 +1,4 @@
-# roomservice pro, Beta 6: the five tail channels are uncorrelated (front network L R C, rear network Ls Rs), the rear arrives later,
+# Ahh 5.1 (test from the surround betas), Beta 6: the five tail channels are uncorrelated (front network L R C, rear network Ls Rs), the rear arrives later,
 # the ITU downmix has no comb filter, the tail decays as in Stereo
 import numpy as np, subprocess, sys
 PRO = sys.argv[1]

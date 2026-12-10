@@ -1,6 +1,6 @@
 // GENERATED
 #include "meta.h"
-namespace rs {
+namespace ahh {
 const char* kDesc = "Ahh";
 const SliderInfo kSliders[] = {
   {1, 0.0, 0.0, 1.0, 1.0, "Mode", true, "Room|Free field"},

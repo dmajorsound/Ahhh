@@ -1,9 +1,11 @@
 # test signal for the null tests: impulse, noise burst, log sweep (stereo, 48 kHz, 3 s) -> in.f64 (float64 interleaved)
 import numpy as np
-sr = 48000; n = sr * 3
+sr = 48000
+n = sr * 3
 rng = np.random.default_rng(1)
 x = np.zeros((n, 2))
-x[100, 0] = 0.9; x[100, 1] = 0.5
+x[100, 0] = 0.9
+x[100, 1] = 0.5
 x[sr // 2:sr // 2 + 4800, :] = rng.standard_normal((4800, 2)) * 0.3
 f = np.logspace(np.log10(40), np.log10(16000), sr)
 ph = 2 * np.pi * np.cumsum(f) / sr

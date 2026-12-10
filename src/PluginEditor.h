@@ -5,33 +5,42 @@
 #include "PluginProcessor.h"
 #include "JuceGfx.h"
 
-class RoomServiceEditor : public juce::AudioProcessorEditor, private juce::Timer {
+class AhhEditor : public juce::AudioProcessorEditor, private juce::Timer {
 public:
-    explicit RoomServiceEditor(RoomServiceProcessor&);
-    ~RoomServiceEditor() override;
+    explicit AhhEditor(AhhProcessor&);
+    ~AhhEditor() override;
 
-    void paint(juce::Graphics&) override;        // puts the script's frame on screen (see the .cpp for the three cases)
+    void paint(juce::Graphics&) override;   // puts the script's frame on screen (see the .cpp for the three cases)
     void resized() override;
 
     // every mouse event only updates what the script reads (mouse_x, mouse_y, mouse_cap); it reacts in its next frame
     void mouseMove(const juce::MouseEvent& e) override { mouse(e); }
     void mouseDrag(const juce::MouseEvent& e) override { mouse(e); }
-    void mouseDown(const juce::MouseEvent& e) override { grabKeyboardFocus(); mouse(e); }
+    void mouseDown(const juce::MouseEvent& e) override {
+        grabKeyboardFocus();
+        mouse(e);
+    }
     void mouseUp(const juce::MouseEvent& e) override { mouse(e, true); }
-    void mouseEnter(const juce::MouseEvent& e) override { gfx.mouseInside = true; mouse(e); }
-    void mouseExit(const juce::MouseEvent& e) override { gfx.mouseInside = false; mouse(e); }
+    void mouseEnter(const juce::MouseEvent& e) override {
+        gfx.mouseInside = true;
+        mouse(e);
+    }
+    void mouseExit(const juce::MouseEvent& e) override {
+        gfx.mouseInside = false;
+        mouse(e);
+    }
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
     bool keyPressed(const juce::KeyPress& k) override;
     void focusGained(FocusChangeType) override { gfx.focused = true; }
     void focusLost(FocusChangeType) override { gfx.focused = false; }
 
 private:
-    void timerCallback() override;               // one frame: see the .cpp
+    void timerCallback() override;   // one frame: see the .cpp
     void mouse(const juce::MouseEvent& e, bool up = false);
-    double scale() const;                        // device pixels per point the script draws at (1 unless it asked for HiDPI)
+    double scale() const;   // device pixels per point the script draws at (1 unless it asked for HiDPI)
 
-    RoomServiceProcessor& proc;
-    rs::JuceGfx gfx;                             // the script's drawing surface and its gfx_* functions
+    AhhProcessor& proc;
+    ahh::JuceGfx gfx;   // the script's drawing surface and its gfx_* functions
     // the update note in the footer: state of the check (1 = a newer release exists), its page and tag, and the phase
     // last told to the script (-1 = none yet; see timerCallback)
     int updState = 0;
@@ -40,25 +49,37 @@ private:
     void updateClick();
     void updateMenu();
     std::unique_ptr<juce::FileChooser> folderChooser;   // "Download to ..." (kept alive while its dialog is open)
-    int lastW = 0, lastH = 0; double sizeChangeMs = -1.0e9;   // live resize: frames wait until the size stands still
-    bool freshEditor = true;                     // the first frame of this window: the script must draw everything
-    int sysDarkAge = 0; bool sysDark = false;   // the computer's dark mode (Interface: System)
-    double nextFrameMs = 0, lastPaintMs = 0;     // frame pacing: no frame before nextFrameMs; how long the last paint took
-    int quietFrames = 0, quietTick = 0;          // frames in a row without a change on screen (idle: 10 frames a second)
-    bool inputSeen = false;
-    int autoN = -1; std::string autoNames;       // the automation note last handed to the script (see timerCallback)                      // a mouse or key event since the last frame
+
+    // live resize: frames wait until the size stands still (see timerCallback)
+    int lastW = 0, lastH = 0;
+    double sizeChangeMs = -1.0e9;
+    bool freshEditor = true;   // the first frame of this window: the script must draw everything
+
+    // the computer's dark mode (Interface: System), asked about once a second
+    int sysDarkAge = 0;
+    bool sysDark = false;
+
+    // frame pacing: no frame before nextFrameMs; how long the last paint took
+    double nextFrameMs = 0, lastPaintMs = 0;
+    int quietFrames = 0, quietTick = 0;   // frames in a row without a change on screen (idle: 10 frames a second)
+    bool inputSeen = false;               // a mouse or key event since the last frame
+
+    // the automation note last handed to the script (see timerCallback)
+    int autoN = -1;
+    std::string autoNames;
+
     // pixel scale of the screen the window is on (1, 1.25, 1.5, 2 ...), taken from the paint context. A new value
     // counts only when two paints in a row report it, so the frame size cannot flip between two values.
     float lastPaintScale = 1.0f, candidateScale = 1.0f;
-    juce::RectangleList<int> dirty;              // the areas the last frame changed
-    int liveCap = 0;          // modifier + button state right now
-    int latchedButtons = 0;   // presses since the last @gfx frame (a quick click between two frames is not lost)
-    int lastCursor = -1;      // the cursor shape last set (the script asks for one every frame)
+    juce::RectangleList<int> dirty;   // the areas the last frame changed
+    int liveCap = 0;                  // modifier + button state right now
+    int latchedButtons = 0;           // presses since the last @gfx frame (a quick click between two frames is not lost)
+    int lastCursor = -1;              // the cursor shape last set (the script asks for one every frame)
     // diagnostics: per-second timing lines appended to ~/Desktop/ahh-debug.txt if that file exists
     juce::File diagFile;
     double diagT0 = 0, lastTick = 0;
     int dFrames = 0, dPaints = 0, dEvents = 0;
     double dGfx = 0, dGfxMax = 0, dGap = 0, dGapMax = 0, dPaint = 0, dPaintMax = 0;
-    void diagTick();          // writes one line per second
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RoomServiceEditor)
+    void diagTick();   // writes one line per second
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AhhEditor)
 };

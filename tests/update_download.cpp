@@ -5,18 +5,32 @@
 #include <cstdio>
 
 int main(int argc, char** argv) {
-    if (argc < 3) { std::fprintf(stderr, "usage: ahh_update_test <url> <folder>\n"); return 2; }
-    rs::UpdateCheck::setFolder(juce::File(juce::String::fromUTF8(argv[2])), false);
-    rs::UpdateCheck::setAssetForTest(argv[1]);
-    if (rs::UpdateCheck::assetUrl().empty()) { std::fprintf(stderr, "not one of our release files: %s\n", argv[1]); return 2; }
-    rs::UpdateCheck::downloadStart(false);
-    double prog = 0; std::string path, err; int st = 1;
-    for (int i = 0; i < 1800 && (st = rs::UpdateCheck::downloadState(&prog, &path, &err)) == 1; i++) juce::Thread::sleep(100);
-    rs::UpdateCheck::stopForTest();
-    if (st != 2) { std::fprintf(stderr, "download failed (state %d): %s\n", st, err.c_str()); return 1; }
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: ahh_update_test <url> <folder>\n");
+        return 2;
+    }
+    ahh::UpdateCheck::setFolder(juce::File(juce::String::fromUTF8(argv[2])), false);
+    ahh::UpdateCheck::setAssetForTest(argv[1]);
+    if (ahh::UpdateCheck::assetUrl().empty()) {
+        std::fprintf(stderr, "not one of our release files: %s\n", argv[1]);
+        return 2;
+    }
+    ahh::UpdateCheck::downloadStart(false);
+    double prog = 0;
+    std::string path, err;
+    int st = 1;
+    for (int i = 0; i < 1800 && (st = ahh::UpdateCheck::downloadState(&prog, &path, &err)) == 1; i++) juce::Thread::sleep(100);
+    ahh::UpdateCheck::stopForTest();
+    if (st != 2) {
+        std::fprintf(stderr, "download failed (state %d): %s\n", st, err.c_str());
+        return 1;
+    }
     const juce::File f(path);
     const long long size = (long long)f.getSize();
     std::printf("downloaded %s (%lld bytes)\n", path.c_str(), size);
-    if (juce::File(path + ".part").exists()) { std::fprintf(stderr, "the .part file is still there\n"); return 1; }
+    if (juce::File(path + ".part").exists()) {
+        std::fprintf(stderr, "the .part file is still there\n");
+        return 1;
+    }
     return size > 500000 ? 0 : 1;   // an installer, not an error page
 }

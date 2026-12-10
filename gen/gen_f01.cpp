@@ -1,6 +1,6 @@
 // GENERATED
 #include "gen.h"
-namespace rs {
+namespace ahh {
 double Gen::F_ffpdesc(double l_k) {
   
   return (EQ(l_k, 0.0) ? (double)10292.0 : (double)(EQ(l_k, 1.0) ? (double)10293.0 : (double)(EQ(l_k, 2.0) ? (double)10294.0 : (double)(EQ(l_k, 3.0) ? (double)10295.0 : (double)(EQ(l_k, 4.0) ? (double)10296.0 : (double)(EQ(l_k, 5.0) ? (double)10297.0 : (double)(EQ(l_k, 6.0) ? (double)10298.0 : (double)(EQ(l_k, 7.0) ? (double)10299.0 : (double)(EQ(l_k, 8.0) ? (double)10300.0 : (double)(EQ(l_k, 9.0) ? (double)10301.0 : (double)(EQ(l_k, 10.0) ? (double)10302.0 : (double)(EQ(l_k, 11.0) ? (double)10303.0 : (double)(EQ(l_k, 12.0) ? (double)10304.0 : (double)(EQ(l_k, 13.0) ? (double)10305.0 : (double)(EQ(l_k, 14.0) ? (double)10306.0 : (double)(EQ(l_k, 15.0) ? (double)10307.0 : (double)10308.0))))))))))))))));

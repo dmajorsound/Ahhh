@@ -4,7 +4,8 @@ and reports texts that run into each other, leave the window or were cut short. 
 import sys
 
 def load(path):
-    W = H = 0; items = []
+    W = H = 0
+    items = []
     for n, ln in enumerate(open(path, encoding='utf-8', errors='replace').read().split('\n')):
         f = ln.split('\t')
         if f[0] == 'S': W, H = int(f[1]), int(f[2])
@@ -16,15 +17,19 @@ def load(path):
     return W, H, items
 
 def check(path):
-    W, H, items = load(path); out = []
+    W, H, items = load(path)
+    out = []
     texts = [t for t in items if t[0] == 'T' and t[7] >= 0.25 and t[8].strip()]
     rects = [r for r in items if r[0] == 'R']
-    vis = []; part = {}
+    vis = []
+    part = {}
     for t in texts:
         _, n, d, x, y, w, h, a, s = t[:9]
         x0, y0, x1, y1 = int(x), int(y), int(x + w + 0.999), int(y + h + 0.999)
         bw, bh = max(1, x1 - x0), max(1, y1 - y0)
-        m = bytearray(bw * bh); narrow = bytearray(bw * bh)   # which pixels of the ink box later areas paint over
+        # which pixels of the ink box later areas paint over
+        m = bytearray(bw * bh)
+        narrow = bytearray(bw * bh)
         for r in rects:
             if r[1] < n or r[2] != d: continue
             ax0, ay0, ax1, ay1 = max(x0, r[3]), max(y0, r[4]), min(x1, r[3] + r[5]), min(y1, r[4] + r[6])
@@ -48,7 +53,8 @@ def check(path):
         for j in range(i + 1, len(vis)):
             b = vis[j]
             if a[2] != b[2]: continue
-            ox = min(a[3] + a[5], b[3] + b[5]) - max(a[3], b[3]); oy = min(a[4] + a[6], b[4] + b[6]) - max(a[4], b[4])
+            ox = min(a[3] + a[5], b[3] + b[5]) - max(a[3], b[3])
+            oy = min(a[4] + a[6], b[4] + b[6]) - max(a[4], b[4])
             if ox > 1.0 and oy > 1.0:
                 if a[8] == b[8] and abs(a[3] - b[3]) <= 1 and abs(a[4] - b[4]) <= 1: continue   # the same text drawn twice
                 out.append('OVERLAP  "%s" (%d,%d w %.0f) and "%s" (%d,%d w %.0f): %.0f x %.0f px' % (a[8], a[3], a[4], a[5], b[8], b[3], b[4], b[5], ox, oy))
@@ -58,7 +64,8 @@ def check(path):
 
 bad = 0
 for p in sys.argv[1:]:
-    n, out = check(p); bad += len(out)
+    n, out = check(p)
+    bad += len(out)
     print('%-28s %3d texts  %s' % (p.split('/')[-1], n, 'ok' if not out else '%d findings' % len(out)))
     for o in sorted(set(out)): print('    ' + o)
 print('findings', bad)

@@ -1,58 +1,93 @@
-# Ahh! 1.5.4 – stereo, 5.1, 7.1 and Dolby Atmos up to 9.1.6 in one (formerly Roomservice) – nativer VST3/AU/CLAP-Port (JUCE)
+# Ahh! 1.5.4
 
-Nativer C++-Port von `Roomservice.jsfx` (Version 1.5.4, Stereo, 5.1, 7.1 und Dolby Atmos bis 9.1.6 (7.1.2 als Bed, größer: Bed + Objekte)) als VST3 und CLAP (macOS zusätzlich AU).
-Audio und Oberfläche sind die der JSFX. Es läuft keine EEL2-Engine mit, der ganze Code ist kompiliertes C++.
+A room and space plug-in for film sound and animation students, by dmajorsound: a source and a listener in a room you
+can see - direct sound, reflections, late reverb, barriers, motion and delay. Stereo, 5.1, 7.1 and the Dolby Atmos
+formats up to 9.1.6 in one plug-in (a Dolby Atmos bed ends at 7.1.2; the larger formats are bed + objects).
 
-## Wie der Port gebaut ist
+Formats: VST3 and CLAP (macOS and Windows), Audio Unit (macOS). macOS builds are universal (Apple Silicon and Intel).
 
-Der JSFX-Code (≈ 1 MB EEL2, 552 Funktionen, 3310 globale Variablen) wird **maschinell** nach C++ übersetzt:
-`tools/transpile.py` → `gen/`. Der Übersetzer bildet die Rechenregeln des REAPER-EEL2-x64-JIT exakt nach:
+Manual and downloads: <https://dmajorsound.com/software/ahh/> · Releases: <https://github.com/dmajorsound/Ahhh/releases>
 
-- Operator-Rangfolge aus `eel2.y` (z. B. `a*b/c` = `a*(b/c)`, `a+b-c` = `a+(b-c)`, Unär-Minus vor `^`)
-- Optimierer-Umformungen aus `nseel-compiler.c`, die Zahlen verändern (`x/0` → `x*0`, `0*x` → 0, `(a^b)^c` → `a^(c*b)` …)
-- unscharfe Vergleiche (`==` ±0,00001), Wahrheitswert |x| ≥ 0,00001, `%` mit Beträgen, Bitoperationen auf int64
-- Zuweisung löscht Denormals, Inf und NaN (wie `nseel_asm_assign`)
-- `local()`-Variablen behalten ihren Wert zwischen Aufrufen; Parameter-Auswertung in EEL-Reihenfolge
-- 8M-Slot-Speicher mit Index-Regel `trunc(x + 0,00001)`, Strings mit den JSFX-Nummernbereichen
-- `@serialize` als float32, wie REAPER/ysfx
+## How the plug-in is built
 
-`src/rt.*` ist die Laufzeit (Speicher, Strings, FFT aus WDL, Serialisierung), `src/engine.*` der JSFX-Host-Ablauf
-(@init / @slider / @block / @sample, Transport, `ext_noinit`). `src/JuceGfx.*` bildet die gfx-/LICE-Befehle auf JUCE ab,
-`src/PluginEditor.*` ruft `@gfx` mit 30 fps auf (Maus, Tastatur, Retina-Skalierung über `gfx_ext_retina`).
+The sound and the whole window are written in one script, `jsfx/Ahh.jsfx` (EEL2, the language of REAPER's JSFX). That
+script is **the source**. `tools/transpile.py` translates it to C++ (`gen/`), and a small JUCE shell (`src/`) runs the
+generated code as a plug-in. No script interpreter runs inside the plug-in: everything is compiled C++.
 
-Den generierten Code ändert man nicht von Hand: JSFX ändern → `python3 tools/transpile.py jsfx/Ahh.jsfx gen` → bauen.
+The translator reproduces the arithmetic of REAPER's EEL2 exactly, so the plug-in sounds like the script, bit for bit:
 
-## Bauen
+- operator precedence as in `eel2.y` (for example `a*b/c` = `a*(b/c)`, `a+b-c` = `a+(b-c)`, unary minus before `^`)
+- the optimizer rewrites of `nseel-compiler.c` that change numbers (`x/0` → `x*0`, `0*x` → 0, `(a^b)^c` → `a^(c*b)` …)
+- fuzzy comparisons (`==` within 0.00001), truth = |x| ≥ 0.00001, `%` on magnitudes, bit operations on int64
+- an assignment flushes denormals, infinities and NaN (as `nseel_asm_assign` does)
+- `local()` variables keep their value between calls; arguments are evaluated in EEL order
+- memory of 8 million slots with the index rule `trunc(x + 0.00001)`; strings with the JSFX number ranges
+- `@serialize` stores float32, as REAPER does
 
-Voraussetzungen: CMake ≥ 3.22, C++17-Compiler, JUCE (getestet mit 9.0.5, Commit `d60b7a7`).
+For the same reason the compiler flags `-ffp-contract=off` (MSVC: `/fp:precise`) must stay: with fused multiply-add or
+fast-math the arithmetic no longer matches the script.
+
+## Where things are
+
+| Folder | What it holds |
+| --- | --- |
+| `jsfx/Ahh.jsfx` | The source of the sound and the window. Edit only this file. |
+| `gen/` | C++ generated from the script. Never edit by hand; commit it together with the script. |
+| `src/` | The JUCE shell: `PluginProcessor` (host parameters, audio, state), `PluginEditor` (the window, 30 frames a second), `engine` (runs the script's sections), `rt` (runtime: memory, strings, FFT, state), `JuceGfx` (the script's drawing commands on JUCE), `native.cpp` (two hand-written hot loops, bit-identical to the script), `UpdateCheck` (the update note in the footer). |
+| `tools/` | The translator (`transpile.py`, `eellex.py`, `eelparse.py`, `eelgen.py`) and the checks run on every build. |
+| `test/` | Reference cases (`cases/` stereo, `cases51/` 5.1) and the test tools (`bench/`, `host/`). |
+| `installer/` | macOS package and disk image, Windows installer (Inno Setup), release notes. |
+| `.github/workflows/` | `build.yml` builds every format and the installers and publishes a release. |
+
+## Changing the plug-in
+
+```
+# 1. edit jsfx/Ahh.jsfx, then translate it and run the checks
+python3 tools/transpile.py jsfx/Ahh.jsfx gen
+python3 tools/check_order.py jsfx/Ahh.jsfx     # every function is defined above its first call
+python3 tools/check_vopt.py jsfx/Ahh.jsfx      # view options and sound settings stay apart
+python3 tools/check_fonts.py jsfx/Ahh.jsfx     # every character is in the built-in font
+```
+
+## Building
+
+You need CMake 3.22 or newer, a C++17 compiler and JUCE 9.0.5 (commit `d60b7a7`) next to this folder.
 
 ```
 git clone https://github.com/juce-framework/JUCE.git ../juce
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --target Roomservice_VST3      # macOS zusätzlich: Roomservice_AU
+cmake --build build --config Release --target Ahh_VST3      # macOS also: Ahh_AU; with clap-juce-extensions: Ahh_CLAP
 ```
 
-Ergebnis: `build/Roomservice_artefacts/Release/VST3/Roomservice.vst3`.
+The result is `build/Ahh_artefacts/Release/VST3/Ahh.vst3`. On a Mac, `bash build_mac.sh` does all of this and installs
+the plug-in into your plug-in folders. The released installers come from the GitHub workflow (Actions → Build).
 
-**macOS und Windows ohne eigenen Rechner:** Projekt in ein GitHub-Repo legen. Der Workflow `.github/workflows/build.yml`
-baut dann VST3 + AU (macOS, Universal, ad-hoc signiert) und VST3 (Windows) und legt sie als Artefakte ab.
+## Tests
 
-Wichtig: `-ffp-contract=off` (bzw. `/fp:precise`) nicht entfernen, sonst stimmt die Arithmetik nicht mehr mit der JSFX überein.
+All tests run on a Linux machine without a DAW. They do not replace listening in a host.
 
-## Tests (Linux)
+- `test/runcases.sh` – null test: every case in `test/cases/` and `test/cases51/` through the original script (ysfx,
+  `test/refrender.cpp`) and through the generated C++ (`test/natrender.cpp`); the two must be bit-identical.
+- `test/bench/` – `ahhtools shot` (screenshot of the window without a host), `ahhtools perf` (CPU load),
+  `ahhtools hot` (distortion with a hot input) and `ahhbench` (time per frame of the window).
+- `tools/check_scales.sh` – draws 18 views at 100, 125, 150 and 200 % and checks them for overlapping or cut texts
+  (`tools/check_layout.py`).
+- `test/host/` – a small VST3 host: null test through the built plug-in, state round trip, the editor on screen.
 
-- `test/refrender.cpp`: Original-JSFX über ysfx (auf 256 Slider + `slider_automate` mit 2 Argumenten gepatcht)
-- `test/natrender.cpp`: derselbe Ablauf mit dem generierten C++
-- `test/runcases.sh`: Null-Test aller Fälle in `test/cases/` (21 Einstellungen über alle Module)
-- `test/host/`: kleiner VST3-Host: Null-Test durch das fertige Binary, Zustands-Rundlauf, Editor auf dem Bildschirm
-- `test/xinput.py`: Klicks/Drags per XTest (für die Oberfläche unter Xvfb)
+## Names and hidden IDs
 
-## Stand
+The plug-in is called **Ahh**; "Ahh!" with the exclamation mark is the graphic name (window title, logo, manual,
+installer and release titles). Files and host names never carry it: `Ahh.vst3`, `Ahh.component`, `Ahh.clap`.
 
-- 84 Null-Tests C++ gegen JSFX bitgleich (21 Fälle × 44,1/48/96 kHz, Blockgrößen 33/64/256/1024)
-- 21 Null-Tests durch das gebaute VST3-Binary bitgleich; Zustand speichern/laden byte-identisch
-- Oberfläche: Basic- und Expert-Ansicht gezeichnet, Klicks und Drags (Quelle im Stage View) funktionieren,
-  Drags melden Touch-Automation an den Host
-- Getestet nur unter Linux (Xvfb, eigener Test-Host). Nicht getestet: REAPER, andere DAWs, macOS, Windows, Retina.
+A few identifiers that users never see still carry the plug-in's first name, Roomservice, or must stay as they are for
+another reason: the plug-in codes (`Dmjs` / `AhhS`), the bundle identifier `com.dmajorsound.Roomservice`, the CLAP id,
+the macOS package identifiers, the Inno Setup `AppId` and the magic number at the start of a saved state (`RSV1`).
+Hosts and installers find the plug-in by them - changing one would make existing projects lose the plug-in. Each has a
+comment at its place in the code.
 
-Dolby and Dolby Atmos are registered trademarks of Dolby Laboratories Licensing Corporation. Ahh! is not affiliated with, sponsored or endorsed by Dolby Laboratories.
+## Legal
+
+Dolby and Dolby Atmos are registered trademarks of Dolby Laboratories Licensing Corporation. Ahh! is not affiliated
+with, sponsored or endorsed by Dolby Laboratories.
+
+Fonts: Mulish and Arimo (SIL Open Font License, see `resources/fonts/`). FFT: WDL (`third_party/wdl`).

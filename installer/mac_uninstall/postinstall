@@ -9,6 +9,10 @@ for BASE in "/Library/Audio/Plug-Ins" "$USER_HOME/Library/Audio/Plug-Ins"; do
     rm -rf "$BASE/VST3/$NAME.vst3" "$BASE/Components/$NAME.component" "$BASE/CLAP/$NAME.clap"
   done
 done
-for ID in vst3 au clap uninstall; do pkgutil --forget "com.dmajorsound.ahh.$ID" >/dev/null 2>&1; pkgutil --forget "com.dmajorsound.roomservice.$ID" >/dev/null 2>&1; done
+# macOS forgets the installer receipts (under the current package ids and those of the Roomservice installers)
+for ID in vst3 au clap uninstall; do
+  pkgutil --forget "com.dmajorsound.ahh.$ID" >/dev/null 2>&1
+  pkgutil --forget "com.dmajorsound.roomservice.$ID" >/dev/null 2>&1
+done
 killall -9 AudioComponentRegistrar >/dev/null 2>&1   # hosts read the Audio Unit list again
 exit 0

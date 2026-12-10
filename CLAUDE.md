@@ -10,9 +10,16 @@ the plugin, the code and the commits in American English.
 - The plugin is **Ahh**. The exclamation mark belongs only to the graphic name: "Ahh!" in the window title, logo,
   help, manual, installer titles and release titles. Files and host names never carry it: `Ahh.vst3`,
   `Ahh.component`, `Ahh.clap`, `Ahh_<version>_installer_mac.dmg`, "Ahh" in the host's plugin list.
-- The old name Roomservice is history. Code, comments and docs say Ahh. Exception: the hidden IDs that hosts use to
-  find the plugin in saved projects (plugin codes Dmjs/Rmsv, CLAP ID `com.dmajorsound.roomservice`, macOS package IDs,
-  the Inno Setup AppId). Changing them would make existing projects lose the plugin - keep them, with a comment why.
+- The old name Roomservice is history. Code, comments and docs say Ahh (C++ namespace `ahh`, classes `AhhProcessor` /
+  `AhhEditor`, CMake target `Ahh`, test tools `ahhtools` / `ahhbench`, test variables `AHH_TEST_...`).
+- Exception: the hidden IDs that hosts and installers use to find the plugin. Changing one would make existing
+  projects lose the plugin - keep them, each has a comment why at its place:
+  - plugin codes `Dmjs` / `AhhS` and `BUNDLE_ID com.dmajorsound.Roomservice` (`CMakeLists.txt`), CLAP ID
+    `com.dmajorsound.ahh`
+  - the state magic `RSV1` (`kStateMagic` in `src/PluginProcessor.cpp`)
+  - macOS package IDs `com.dmajorsound.ahh.*` (`build.yml`), the Inno Setup `AppId` (`installer/win/ahh.iss`)
+- The old name also stays where it means the old product: the installers and uninstallers remove `Roomservice.vst3`
+  etc. and say so, `reference/roomservice_1.0_base.jsfx` and `docs/roomservice_51_Konzept.md` are history.
 
 ## Where things are
 
@@ -29,7 +36,9 @@ the plugin, the code and the commits in American English.
 
 ## Every change to the script
 
-1. Edit `jsfx/Ahh.jsfx`. Comment the code cleanly – Bernd wants it readable.
+1. Edit `jsfx/Ahh.jsfx`. Comment the code cleanly – Bernd wants it readable: lines of at most 128 characters, a
+   comment above the code it explains (no comments far out to the right), spaces between statements.
+   `python3 tools/format_script.py jsfx/Ahh.jsfx` puts over-long lines right (it only moves comments and line breaks).
 2. `python3 tools/transpile.py jsfx/Ahh.jsfx gen`
 3. `python3 tools/check_order.py` · `python3 tools/check_vopt.py jsfx/Ahh.jsfx` · `python3 tools/check_fonts.py`
 4. Build the plugin (`cmake --build build`) or the test tools (below), look at the result, run the layout test.
@@ -46,24 +55,25 @@ EEL traps that have bitten before:
 
 - Sound: `test/runcases.sh` renders the reference cases; stereo and 5.1 must stay bit-identical unless the change is
   meant to change the sound (then say where and by how much).
-- Layout: draw the views with `rstools shot` and `AHH_TEST_TEXTLOG`, then `python3 tools/check_layout.py logs/*.txt` (no
-  overlaps, no cut texts). `tools/check_scales.sh <rstools>` does 18 views at 100/125/150/200 % (`DARK=1` for the dark
+- Layout: draw the views with `ahhtools shot` and `AHH_TEST_TEXTLOG`, then `python3 tools/check_layout.py logs/*.txt` (no
+  overlaps, no cut texts). `tools/check_scales.sh <ahhtools>` does 18 views at 100/125/150/200 % (`DARK=1` for the dark
   look). Also look at the screenshots yourself – Bernd wants a double check for design and text errors, in every
   module, tab and window, light and dark. Light mode is WHITE, never gray (header and footer stay gray).
-- Performance: `rstools perf 8 20 case.txt` (9.1.6) – compare before / after on this machine.
+- Performance: `ahhtools perf 8 20 case.txt` (9.1.6) – compare before / after on this machine.
 - Be honest about what was tested: everything here runs on a Linux test machine, not in Nuendo.
 
 ## Test tools (test/bench)
 
 Build: `cmake -S test/bench -B test/bench/build -DCMAKE_BUILD_TYPE=Release && cmake --build test/bench/build -j8`
 (JUCE in `../juce`: `git clone --depth 1 https://github.com/juce-framework/JUCE.git ../juce`; first build ~15 min;
-more than -j4 can run out of memory). Binary: `test/bench/build/rstools_artefacts/Release/rstools`.
-- `rstools shot out.png W H dark "click x y;move x y;idle n;set slider value"` – screenshot; x/y in the 760-wide design
-  space. Env: `RS_SLIDERS="136:8"`, `AHH_TEST_HOSTFMT=8` (9.1.6 track), `AHH_TEST_NOBROWSER=1`, `AHH_TEST_TEXTLOG`.
-- `rstools perf fmt seconds [sliders.txt]` – load in % of one core (mean, p99, max).
-- `rstools hot fmt out.f64 amp [slider value]...` then `tools/twotone.py out.f64 channels` – distortion with a hot input
+more than -j4 can run out of memory). Binary: `test/bench/build/ahhtools_artefacts/Release/ahhtools`.
+- `ahhtools shot out.png W H dark "click x y;move x y;idle n;set slider value"` – screenshot; x/y in the 760-wide design
+  space. Env: `AHH_TEST_SLIDERS="136:8"`, `AHH_TEST_HOSTFMT=8` (9.1.6 track), `AHH_TEST_NOBROWSER=1`, `AHH_TEST_TEXTLOG`.
+- `ahhtools perf fmt seconds [sliders.txt]` – load in % of one core (mean, p99, max).
+- `ahhtools hot fmt out.f64 amp [slider value]...` then `tools/twotone.py out.f64 channels` – distortion with a hot input
   (`GUARD=1` = Input Guard on).
-- `rsbench` – reference renders (used by `test/runcases.sh`).
+- `ahhbench` – time per frame of the window while the mouse drags.
+- C++ in `src/`, `test/` and `tests/` is formatted with `clang-format -i` (rules in `.clang-format`; not `gen/`).
 Formats: 0 stereo, 1 5.1, 2 7.1, 3 5.1.2, 4 5.1.4, 5 7.1.2, 6 7.1.4, 7 9.1.4, 8 9.1.6 (slider 136).
 
 ## Bernd's rules

@@ -1,8 +1,8 @@
 // The runtime: everything the generated code (gen/) needs around it - the arithmetic rules of the script language
 // (EEL2), the script's memory and strings, and its library functions (memset, fft, file_var, gfx_* ...).
 // The generated class Gen derives from Runtime; Engine (engine.h) runs it.
-// roomservice native port - EEL2 runtime semantics in C++
-// Mirrors the REAPER / ysfx x64 EEL2 JIT:
+//
+// The semantics mirror the REAPER / ysfx x64 EEL2 JIT:
 //  * all values double; memory is 8M doubles, index = trunc(x + 0.00001), out of range -> one shared dummy slot
 //  * truth: |x| >= 0.00001;  == / != are fuzzy (0.00001), === / !== exact
 //  * '%' = trunc|a| mod trunc|b| (0 when b truncates to 0); & | ~ on int64; << >> on int32
@@ -18,15 +18,21 @@
 #include <initializer_list>
 #include <limits>
 
-namespace rs {
+namespace ahh {
 
-constexpr int64_t MEMSIZE = 8388608;                 // the script's memory: 8 M numbers (as in REAPER)
+constexpr int64_t MEMSIZE = 8388608;   // the script's memory: 8 M numbers (as in REAPER)
 constexpr double RT_INF = std::numeric_limits<double>::infinity();
 constexpr double RT_NAN = std::numeric_limits<double>::quiet_NaN();
 
 // noinline libm wrappers (EEL folds constants with the runtime libm; keep the compiler from folding them differently)
-double rt_sin(double); double rt_cos(double); double rt_tan(double); double rt_exp(double);
-double rt_log(double); double rt_log10(double); double rt_pow(double, double); double rt_atan2(double, double);
+double rt_sin(double);
+double rt_cos(double);
+double rt_tan(double);
+double rt_exp(double);
+double rt_log(double);
+double rt_log10(double);
+double rt_pow(double, double);
+double rt_atan2(double, double);
 
 // truth and comparison as the script language defines them (see the head of this file)
 inline bool B(double x) { return std::fabs(x) >= 0.00001; }
@@ -35,7 +41,8 @@ inline bool NE(double a, double b) { return std::fabs(a - b) >= 0.00001; }
 // "denormal flush": what an assignment stores - 0 instead of a tiny value, an infinity or a NaN (decided from the
 // exponent bits, exactly as the original's machine code does)
 inline double dnf(double v) {
-    uint64_t u; std::memcpy(&u, &v, 8);
+    uint64_t u;
+    std::memcpy(&u, &v, 8);
     const uint32_t hw = (uint32_t)(u >> 32);
     return (((hw + 0x00100000u) & 0x7ff00000u) <= 0x00200000u) ? 0.0 : v;
 }
@@ -53,8 +60,16 @@ inline double rt_ceil(double x) {
     if (t == x) return x;
     return t < x ? t + 1.0 : (t == 0.0 ? -0.0 : t);   // ceil(-0.3) = -0.0
 }
-inline double& ASG(double& d, double v) { d = dnf(v); return d; }   // the script's "=" for a computed value
-inline double& CASG(double& d, double v) { d = v; return d; }      // "=" for a plain copy or a constant: stored as it is
+// the script's "=" for a computed value
+inline double& ASG(double& d, double v) {
+    d = dnf(v);
+    return d;
+}
+// "=" for a plain copy or a constant: stored as it is
+inline double& CASG(double& d, double v) {
+    d = v;
+    return d;
+}
 inline int64_t rt_i64(double x) {   // cvttsd2si semantics
     if (!(x > -9223372036854775808.0 && x < 9223372036854775808.0)) return INT64_MIN;
     return (int64_t)x;
@@ -73,11 +88,13 @@ inline double rt_or(double a, double b) { return (double)(rt_i64(a) | rt_i64(b))
 inline double rt_xor(double a, double b) { return (double)(rt_i64(a) ^ rt_i64(b)); }
 inline double rt_or0(double a) { return (double)rt_i64(a); }
 inline double rt_shl(double a, double b) {
-    const uint64_t v = (uint64_t)(uint32_t)rt_i64(a); const int s = (int)(rt_i64(b) & 63);
+    const uint64_t v = (uint64_t)(uint32_t)rt_i64(a);
+    const int s = (int)(rt_i64(b) & 63);
     return (double)(int32_t)(uint32_t)(v << s);
 }
 inline double rt_shr(double a, double b) {
-    const int64_t v = (int64_t)(uint32_t)rt_i64(a); const int s = (int)(rt_i64(b) & 63);
+    const int64_t v = (int64_t)(uint32_t)rt_i64(a);
+    const int s = (int)(rt_i64(b) & 63);
     return (double)(int32_t)(uint32_t)(v >> s);
 }
 inline double rt_sqr(double x) { return x * x; }
@@ -111,7 +128,7 @@ struct GfxBackend {
 struct HostCallbacks {
     virtual ~HostCallbacks() = default;
     virtual void sliderAutomate(int idx, int touchMode) = 0;   // touchMode: -1 one-shot, 0 begin/continue, 1 end
-    virtual void sliderChanged(int idx) = 0;                    // idx < 0: all
+    virtual void sliderChanged(int idx) = 0;                   // idx < 0: all
 };
 
 // The script's memory: 8M doubles (64 MB of address space). Taken as zero pages the system only backs with RAM when
@@ -133,17 +150,16 @@ struct Runtime {
     virtual ~Runtime() = default;
 
     Mem mem;
-    double fakeTime = -1.0;     // tests: the value time_precise() returns (< 0: the real clock)
-    double memLimit = 0.0;      // MEMSIZE, or 0 when the memory could not be reserved (every access then hits memfail)
+    double fakeTime = -1.0;   // tests: the value time_precise() returns (< 0: the real clock)
+    double memLimit = 0.0;    // MEMSIZE, or 0 when the memory could not be reserved (every access then hits memfail)
     double memfail = 0.0;
-    double sl[257] = {};        // slider1 ... slider256 (index = slider number)
-    double spl[64] = {};        // spl0 ... spl63: the audio channels of the current sample
+    double sl[257] = {};   // slider1 ... slider256 (index = slider number)
+    double spl[64] = {};   // spl0 ... spl63: the audio channels of the current sample
     // the script language's built-in variables (sample rate, transport, drawing state, mouse)
-    double v_srate = 48000, v_samplesblock = 0, v_play_state = 0, v_play_position = 0, v_beat_position = 0,
-           v_tempo = 120, v_ts_num = 4, v_ts_denom = 4, v_num_ch = 2, v_ext_noinit = 0, v_ext_nodenorm = 0,
-           v_pdc_delay = 0, v_pdc_bot_ch = 0, v_pdc_top_ch = 0, v_pdc_midi = 0,
-           v_gfx_r = 1, v_gfx_g = 1, v_gfx_b = 1, v_gfx_a = 1, v_gfx_x = 0, v_gfx_y = 0, v_gfx_w = 0, v_gfx_h = 0,
-           v_gfx_mode = 0, v_gfx_clear = 0, v_gfx_dest = -1, v_gfx_texth = 8, v_gfx_ext_retina = 0,
+    double v_srate = 48000, v_samplesblock = 0, v_play_state = 0, v_play_position = 0, v_beat_position = 0, v_tempo = 120,
+           v_ts_num = 4, v_ts_denom = 4, v_num_ch = 2, v_ext_noinit = 0, v_ext_nodenorm = 0, v_pdc_delay = 0, v_pdc_bot_ch = 0,
+           v_pdc_top_ch = 0, v_pdc_midi = 0, v_gfx_r = 1, v_gfx_g = 1, v_gfx_b = 1, v_gfx_a = 1, v_gfx_x = 0, v_gfx_y = 0,
+           v_gfx_w = 0, v_gfx_h = 0, v_gfx_mode = 0, v_gfx_clear = 0, v_gfx_dest = -1, v_gfx_texth = 8, v_gfx_ext_retina = 0,
            v_mouse_x = 0, v_mouse_y = 0, v_mouse_cap = 0, v_mouse_wheel = 0, v_mouse_hwheel = 0;
 
     GfxBackend* gfx = nullptr;
@@ -188,10 +204,13 @@ struct Runtime {
 
     // strings: the script names them by number - 0 ... 1023 its own slots, higher numbers literals and named strings
     // (#name); literals are read-only
-    struct Str { std::string s; bool ro = false; };
+    struct Str {
+        std::string s;
+        bool ro = false;
+    };
     std::unordered_map<int, Str> strs;
-    void setLiteral(int id, const char* s) { strs[id] = Str{s, true}; }
-    void setString(int id, const char* s) { strs[id] = Str{s, false}; }
+    void setLiteral(int id, const char* s) { strs[id] = Str { s, true }; }
+    void setString(int id, const char* s) { strs[id] = Str { s, false }; }
     Str* str(double id, bool forWrite);
     const std::string& cstr(double id);
     double strcpy(double d, double s);
@@ -204,7 +223,7 @@ struct Runtime {
     std::string format(const std::string& fmt, const double* args, int nargs);
 
     // serialization (@serialize): float32 values, like REAPER / ysfx
-    int serMode = -1;                 // 1 write, 0 read, -1 idle
+    int serMode = -1;   // 1 write, 0 read, -1 idle
     std::vector<float> serBuf;
     size_t serPos = 0;
     double file_avail(double h);
@@ -236,4 +255,4 @@ struct Runtime {
     double gfx_getchar(std::initializer_list<double> a);
 };
 
-} // namespace rs
+}   // namespace ahh

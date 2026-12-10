@@ -1,8 +1,8 @@
 // OFFSCREEN SCREENSHOT of Ahh! (engine + window code, no host, no display needed):
-//   rstools shot out.png W H dark "commands"
+//   ahhtools shot out.png W H dark "commands"
 // commands, separated by ";":  click x y · move x y · idle n (frames) · set slider value
 // x / y are in the 760-wide design space, so one command list works at every window size (W = 760 x scale).
-// Environment: RS_SLIDERS="n:v,..." sets sliders first · AHH_TEST_HOSTFMT=8 pretends a 9.1.6 track ·
+// Environment: AHH_TEST_SLIDERS="n:v,..." sets sliders first · AHH_TEST_HOSTFMT=8 pretends a 9.1.6 track ·
 // AHH_TEST_NOBROWSER=1 no web lookups · AHH_TEST_TEXTLOG=file.txt logs texts and areas for tools/check_layout.py
 // The input is quiet noise, so meters and spectrum show something.
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -12,32 +12,82 @@ using namespace juce;
 int shot_main(int argc, char** argv) {
     if (argc < 6) return 1;
     ScopedJuceInitialiser_GUI gui;
-    const int W = atoi(argv[2]), H = atoi(argv[3]); const bool dark = atoi(argv[4]) != 0; const double k = W / 760.0; const int BS = 320;
-    rs::Engine e; e.setSampleRate(48000); e.setBlockSize(BS);
-    auto* g = e.gen.get(); g->fakeTime = 1000.0;
-    std::vector<double> zl((size_t)BS), zr((size_t)BS); std::vector<std::vector<double>> ob(16, std::vector<double>((size_t)BS));
-    const double* in[2] = {zl.data(), zr.data()}; double* out[16]; for (int i = 0; i < 16; i++) out[i] = ob[(size_t)i].data();
-    rs::TimeInfo ti; double pos = 0; uint32 seed = 1;
-    auto audio = [&](int blocks) { for (int b = 0; b < blocks; b++) {
-        for (int i = 0; i < BS; i++) { seed = seed * 1664525u + 1013904223u; zl[(size_t)i] = zr[(size_t)i] = ((seed >> 8) / 8388608.0 - 1.0) * 0.2; }
-        ti.position = pos / 48000.0; e.process(in, out, 2, 16, BS, ti); pos += BS; } };
-    if (const char* sv = std::getenv("RS_SLIDERS")) { StringArray t; t.addTokens(sv, ",", ""); for (auto& x : t) e.setSlider(x.upToFirstOccurrenceOf(":", false, false).getIntValue(), x.fromFirstOccurrenceOf(":", false, false).getDoubleValue()); }
+    const int W = atoi(argv[2]), H = atoi(argv[3]);
+    const bool dark = atoi(argv[4]) != 0;
+    const double k = W / 760.0;
+    const int BS = 320;
+    ahh::Engine e;
+    e.setSampleRate(48000);
+    e.setBlockSize(BS);
+    auto* g = e.gen.get();
+    g->fakeTime = 1000.0;
+    std::vector<double> zl((size_t)BS), zr((size_t)BS);
+    std::vector<std::vector<double>> ob(16, std::vector<double>((size_t)BS));
+    const double* in[2] = { zl.data(), zr.data() };
+    double* out[16];
+    for (int i = 0; i < 16; i++) out[i] = ob[(size_t)i].data();
+    ahh::TimeInfo ti;
+    double pos = 0;
+    uint32 seed = 1;
+    auto audio = [&](int blocks) {
+        for (int b = 0; b < blocks; b++) {
+            for (int i = 0; i < BS; i++) {
+                seed = seed * 1664525u + 1013904223u;
+                zl[(size_t)i] = zr[(size_t)i] = ((seed >> 8) / 8388608.0 - 1.0) * 0.2;
+            }
+            ti.position = pos / 48000.0;
+            e.process(in, out, 2, 16, BS, ti);
+            pos += BS;
+        }
+    };
+    if (const char* sv = std::getenv("AHH_TEST_SLIDERS")) {
+        StringArray t;
+        t.addTokens(sv, ",", "");
+        for (auto& x : t)
+            e.setSlider(x.upToFirstOccurrenceOf(":", false, false).getIntValue(),
+                        x.fromFirstOccurrenceOf(":", false, false).getDoubleValue());
+    }
     audio(4);
-    rs::JuceGfx gfx(*g);
+    ahh::JuceGfx gfx(*g);
     auto frame = [&](double mx, double my, int cap) {
-        g->fakeTime += 1.0 / 30.0; audio(5); g->g_sysdark = dark ? 1.0 : 0.0;
-        g->v_mouse_x = mx * k; g->v_mouse_y = my * k; g->v_mouse_cap = cap;
-        gfx.beginFrame(W, H); e.runGfx(&gfx, W, H); gfx.endFrame(); };
+        g->fakeTime += 1.0 / 30.0;
+        audio(5);
+        g->g_sysdark = dark ? 1.0 : 0.0;
+        g->v_mouse_x = mx * k;
+        g->v_mouse_y = my * k;
+        g->v_mouse_cap = cap;
+        gfx.beginFrame(W, H);
+        e.runGfx(&gfx, W, H);
+        gfx.endFrame();
+    };
     double lx = 300, ly = 560;
-    auto idle = [&](int n) { for (int i = 0; i < n; i++) frame(lx, ly, 0); };
+    auto idle = [&](int n) {
+        for (int i = 0; i < n; i++) frame(lx, ly, 0);
+    };
     idle(8);
-    StringArray cmds; cmds.addTokens(argv[5], ";", "");
-    for (auto& c : cmds) { StringArray a; a.addTokens(c.trim(), " ", ""); if (a.size() < 2) continue;
-        if (a[0] == "click") { lx = a[1].getDoubleValue(); ly = a[2].getDoubleValue(); idle(2); frame(lx, ly, 1); idle(3); }
-        else if (a[0] == "move") { lx = a[1].getDoubleValue(); ly = a[2].getDoubleValue(); idle(2); }
-        else if (a[0] == "idle") idle(a[1].getIntValue());
-        else if (a[0] == "set") e.setSlider(a[1].getIntValue(), a[2].getDoubleValue()); }
+    StringArray cmds;
+    cmds.addTokens(argv[5], ";", "");
+    for (auto& c : cmds) {
+        StringArray a;
+        a.addTokens(c.trim(), " ", "");
+        if (a.size() < 2) continue;
+        if (a[0] == "click") {
+            lx = a[1].getDoubleValue();
+            ly = a[2].getDoubleValue();
+            idle(2);
+            frame(lx, ly, 1);
+            idle(3);
+        } else if (a[0] == "move") {
+            lx = a[1].getDoubleValue();
+            ly = a[2].getDoubleValue();
+            idle(2);
+        } else if (a[0] == "idle") idle(a[1].getIntValue());
+        else if (a[0] == "set") e.setSlider(a[1].getIntValue(), a[2].getDoubleValue());
+    }
     idle(4);
-    File f(argv[1]); f.deleteFile(); FileOutputStream fos(f); PNGImageFormat().writeImageToStream(gfx.screen(), fos);
+    File f(argv[1]);
+    f.deleteFile();
+    FileOutputStream fos(f);
+    PNGImageFormat().writeImageToStream(gfx.screen(), fos);
     return 0;
 }

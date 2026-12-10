@@ -3,7 +3,9 @@
 import sys, eellex, eelparse
 sys.setrecursionlimit(100000)
 def load(path):
-    secs = eellex.sections(path); funcs = {}; trees = {}
+    secs = eellex.sections(path)
+    funcs = {}
+    trees = {}
     for name in ('init', 'slider', 'block', 'sample', 'serialize', 'gfx'):
         if name in secs:
             st, src = secs[name]

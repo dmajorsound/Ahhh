@@ -1,6 +1,6 @@
 // GENERATED
 #include "gen.h"
-namespace rs {
+namespace ahh {
 double Gen::F_ibtn(double l_x, double l_y, double l_w, double l_h, double l_act, double l_c) {
   double l_hit = 0.0; 
   return (((void)((B(g_cctlon) ? (double)(l_c = g_cctl) : 0.0)), (void)((l_hit = F_inbox(l_x, l_y, l_w, l_h))), (void)((B(l_act) ? (double)(B(g_cctlon) ? (double)((void)(F_col(g_cact, 1.0)), (void)(F_rr(l_x, l_y, l_w, l_h, (l_h / 2.0))), (void)(F_col(g_cacto, 1.0)), (void)(F_rro(l_x, l_y, l_w, l_h, (l_h / 2.0))), (void)(F_rro((l_x + 0.5), (l_y + 0.5), (l_w - 1.0), (l_h - 1.0), (l_h / 2.0))), F_col(g_cactx, 1.0)) : (double)((void)([&]() -> double { const double a0_ = (B(g_monoon) ? (double)l_c : (double)F_chfill(l_c)); return F_col(a0_, 1.0); }()), (void)(F_rr(l_x, l_y, l_w, l_h, (l_h / 2.0))), [&]() -> double { const double a0_ = (B(g_monoon) ? (double)g_csurf : (double)F_oncol(l_c)); return F_col(a0_, 1.0); }())) : (double)((void)(F_col((B(l_hit) ? g_chair : g_cline), 1.0)), (void)(F_rr(l_x, l_y, l_w, l_h, (l_h / 2.0))), F_col((B(l_hit) ? g_ctext : g_cmuted), 1.0)))), (B(g_click) && B(l_hit))) ? 1.0 : 0.0);

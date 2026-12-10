@@ -1,6 +1,6 @@
 // GENERATED
 #include "gen.h"
-namespace rs {
+namespace ahh {
 double Gen::F_a_bqmag2(double l_c, double l_w) {
   double l_di = 0.0, l_dr = 0.0, l_ni = 0.0, l_nr = 0.0; 
   return ((void)((l_nr = ((M(l_c) + (M((l_c + 1.0)) * rt_cos(l_w))) + (M((l_c + 2.0)) * rt_cos((2.0 * l_w)))))), (void)((l_ni = (-((M((l_c + 1.0)) * rt_sin(l_w)) + (M((l_c + 2.0)) * rt_sin((2.0 * l_w))))))), (void)((l_dr = ((1.0 + (M((l_c + 3.0)) * rt_cos(l_w))) + (M((l_c + 4.0)) * rt_cos((2.0 * l_w)))))), (void)((l_di = (-((M((l_c + 3.0)) * rt_sin(l_w)) + (M((l_c + 4.0)) * rt_sin((2.0 * l_w))))))), (((l_nr * l_nr) + (l_ni * l_ni)) / rt_max(1e-10, ((l_dr * l_dr) + (l_di * l_di)))));

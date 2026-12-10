@@ -1,4 +1,4 @@
-# roomservice delivery check: python3 suite/runall.py NEW.jsfx PREV.jsfx   (run in /home/claude/host)
+# Ahh delivery check: python3 suite/runall.py NEW.jsfx PREV.jsfx   (run in /home/claude/host)
 import subprocess, sys, re, os
 new, prev = sys.argv[1], sys.argv[2]
 res = []
@@ -87,7 +87,7 @@ o = run(f"python3 suite/guard.py {new}"); add("Input Guard: a hot input is bent 
 o = run(f"python3 suite/reflsnap.py {new}"); add("free-field reflectors are part of snapshots, A / B and undo", "REFLSNAP PASS" in o, o.strip()[:170])
 o = run(f"python3 suite/grndlevel.py {new}"); add("Ground level: the ground reflection follows the level (-12 / 0 / +6 dB)", "GRNDLEVEL PASS" in o, o.strip()[:170])
 o = run(f"python3 suite/solotest.py {new}"); add("Solo room bypasses the delay", "SOLOTEST PASS" in o, o.strip()[:150])
-# ---- roomservice pro (Beta 1 and later): channel handling, Stereo path against the 1.0, loudspeaker list ----
+# ---- Ahh 5.1 (Beta 1 and later): channel handling, Stereo path against the 1.0, loudspeaker list ----
 if os.path.exists("base10.jsfx") and "pro" in new.lower():
     o = run(f"python3 suite/prostest.py base10.jsfx {new}"); add("pro: Stereo path identical to the 1.0, 6-channel pins and pass-through, 5.1 channels", "PROTEST PASS" in o, " | ".join(l for l in o.split("\n") if l.startswith("FAIL"))[:200])
     o = run(f"python3 suite/pantest.py {new}"); add("pro: 5.1 panning of the direct sound (ITU / Film, center phantom / discrete, overhead, power = stereo), motion in 5.1", "PANTEST PASS" in o, " | ".join(l for l in o.split("\n") if l.startswith("FAIL"))[:200])

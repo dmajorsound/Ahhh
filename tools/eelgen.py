@@ -1,4 +1,4 @@
-# EEL2 AST -> C++ code generator for the roomservice port.
+# The code generator of the translator: the syntax tree of the script (EEL2) -> C++. Third step of tools/transpile.py.
 # Semantics follow the REAPER/ysfx x64 EEL2 JIT (see notes in rt.h).
 import sys, re, collections
 sys.setrecursionlimit(200000)
@@ -42,8 +42,12 @@ def cident(name):
 class Gen:
     def __init__(self, funcs):
         self.funcs = funcs
-        self.globals = set(); self.strs = {}; self.lits = {}; self.ntemp = 0
-        self.scope = None; self.fname = None
+        self.globals = set()
+        self.strs = {}
+        self.lits = {}
+        self.ntemp = 0
+        self.scope = None
+        self.fname = None
         self.warn = collections.Counter()
         self.fmembers = []
         self.promoted = set()
@@ -64,14 +68,16 @@ class Gen:
         if m and int(m.group(1)) < 64: return 'spl[%s]' % m.group(1)
         if name in HOST_SCALARS: return 'v_' + name
         if name in self.temps:
-            self.used_temps.add(name); return 't_' + cident(name)
+            self.used_temps.add(name)
+            return 't_' + cident(name)
         self.globals.add(name)
         if name in self.cached: return 'c_' + cident(name)
         return 'g_' + cident(name)
 
     def strid(self, name):
         if name == '#':
-            self.ntemp += 1; key = '#tmp%d' % self.ntemp
+            self.ntemp += 1
+            key = '#tmp%d' % self.ntemp
             self.strs[key] = 190000 + self.ntemp
             return '%d.0' % self.strs[key]
         if name not in self.strs: self.strs[name] = 90000 + sum(1 for k in self.strs if not k.startswith('#tmp'))
@@ -93,7 +99,8 @@ class Gen:
         for c in callees: touched |= self.fglob.get(c, set())
         mine = sorted(direct - touched - self.cached - self.temps)
         if not mine: return '', '', (lambda: None)
-        self.cached |= set(mine); self.ncached += len(mine)
+        self.cached |= set(mine)
+        self.ncached += len(mine)
         for nm in mine: self.globals.add(nm)
         pro = 'double ' + ', '.join('c_%s = g_%s' % (cident(nm), cident(nm)) for nm in mine) + '; '
         epi = ''.join('g_%s = c_%s; ' % (cident(nm), cident(nm)) for nm in mine if nm in written)
@@ -129,7 +136,8 @@ class Gen:
             c = self.b(n.a[0])
             a, b_ = n.a[1], n.a[2]
             if a is not None and b_ is not None:
-                ca, ka = self.g(a); cb, kb = self.g(b_)
+                ca, ka = self.g(a)
+                cb, kb = self.g(b_)
                 if ka == 'L' and kb == 'L': return '(%s ? %s : %s)' % (c, ca, cb), 'L'
                 if ka == 'B' and kb == 'B': return '(%s ? %s : %s)' % (c, ca, cb), 'B'
                 return '(%s ? (double)%s : (double)%s)' % (c, tov(ca, ka), tov(cb, kb)), 'V'
@@ -143,7 +151,9 @@ class Gen:
         if t == 'call': return self.call(n)
         if t == 'while2':
             pro, epi, undo = self.cache_enter([n.a[0], n.a[1]])
-            cond = self.b(n.a[0]); body = self.v(n.a[1]); undo()
+            cond = self.b(n.a[0])
+            body = self.v(n.a[1])
+            undo()
             return ('[&]() -> double { int c_ = 1048576; %swhile (%s) { (void)(%s); if (--c_ <= 0) break; } %sreturn 0.0; }()'
                     % (pro, cond, body, epi)), 'V'
         # binary
@@ -201,7 +211,8 @@ class Gen:
         return '[&]() -> double& { double& r_ = %s; r_ = %s; return r_; }()' % (L, expr), 'L'
 
     def call(self, n):
-        name = n.a[0]; args = n.a[1:]
+        name = n.a[0]
+        args = n.a[1:]
         if name in self.funcs:
             f = self.funcs[name]
             if len(args) != len(f.params):
@@ -212,24 +223,28 @@ class Gen:
                 return '%s(%s)' % (cname, ', '.join(self.v(a) for a in args)), 'V'
             # EEL: non-trivial params left to right, then trivial ones (vars/consts) are read
             self.warn['eel call impure args'] += 1
-            pre = []; names = []
+            pre = []
+            names = []
             for i, a in enumerate(args):
                 if is_trivial(a): names.append(None)
                 else:
-                    pre.append('const double a%d_ = %s;' % (i, self.v(a))); names.append('a%d_' % i)
+                    pre.append('const double a%d_ = %s;' % (i, self.v(a)))
+                    names.append('a%d_' % i)
             callargs = [nm if nm else self.v(a) for nm, a in zip(names, args)]
             return '[&]() -> double { %s return %s(%s); }()' % (' '.join(pre), cname, ', '.join(callargs)), 'V'
         if name == 'loop':
             if len(args) != 2: raise SyntaxError('loop args line %d' % n.line)
             cnt = self.v(args[0])
             pro, epi, undo = self.cache_enter([args[1]])
-            body = self.v(args[1]); undo()
+            body = self.v(args[1])
+            undo()
             return ('[&]() -> double { int n_ = rt_i32(%s); if (n_ > 1048576) n_ = 1048576; %sfor (; n_ > 0; --n_) { (void)(%s); } %sreturn 0.0; }()'
                     % (cnt, pro, body, epi)), 'V'
         if name == 'while':
             if len(args) != 1: raise SyntaxError('while args line %d' % n.line)
             pro, epi, undo = self.cache_enter([args[0]])
-            cond = self.b(args[0]); undo()
+            cond = self.b(args[0])
+            undo()
             return ('[&]() -> double { int c_ = 1048576; %swhile (%s) { if (--c_ <= 0) break; } %sreturn 0.0; }()'
                     % (pro, cond, epi)), 'V'
         if name not in BUILTIN_ARGC:
@@ -264,7 +279,8 @@ def slider_automate_fix(n):
         a0 = n.a[1]
         m = re.fullmatch(r'slider(\d+)', a0.a[0]) if a0.t == 'var' else None
         if m:
-            n.a[0] = n.a[0] + '_idx'; n.a[1] = N('num', float(m.group(1)))
+            n.a[0] = n.a[0] + '_idx'
+            n.a[1] = N('num', float(m.group(1)))
         else:
             n.a[0] = n.a[0] + '_mask'
     for x in n.a:
@@ -289,7 +305,9 @@ def read_before_assigned(body, interesting, start=()):
         if n is None or not isinstance(n, N): return set()
         t = n.t
         if t in ('num', 'sid', 'lit'): return set()
-        if t == 'var': rd(n.a[0], A); return set()
+        if t == 'var':
+            rd(n.a[0], A)
+            return set()
         if t == 'seq':
             got = set()
             for x in n.a: got |= walk(x, A | got)
@@ -306,22 +324,30 @@ def read_before_assigned(body, interesting, start=()):
                 got = walk(rhs, A)
                 if op != '=': return got
                 return got | {lhs.a[0]}
-            g1 = walk(lhs, A); g2 = walk(rhs, A)      # (order not relied on)
+            # (order not relied on)
+            g1 = walk(lhs, A)
+            g2 = walk(rhs, A)
             return g1 | g2
         if t == 'while2':
-            c = walk(n.a[0], A); walk(n.a[1], A | c)
+            c = walk(n.a[0], A)
+            walk(n.a[1], A | c)
             return c                                   # the condition runs at least once
         if t in ('&&', '||'):
-            g1 = walk(n.a[0], A); walk(n.a[1], A | g1)
+            g1 = walk(n.a[0], A)
+            walk(n.a[1], A | g1)
             return g1
         if t == 'call':
-            name = n.a[0]; args = n.a[1:]
+            name = n.a[0]
+            args = n.a[1:]
             if name == 'loop':
-                g1 = walk(args[0], A); walk(args[1], A | g1)
+                g1 = walk(args[0], A)
+                walk(args[1], A | g1)
                 return g1                              # the body may run zero times
             if name == 'while':
-                walk(args[0], A); return set()
-            got = set(); lvs = LV_ARGS.get(name, ())
+                walk(args[0], A)
+                return set()
+            got = set()
+            lvs = LV_ARGS.get(name, ())
             for i, x in enumerate(args):
                 if i in lvs and isinstance(x, N) and x.t == 'var': got.add(x.a[0])
                 else: got |= walk(x, A)                # every argument against A: the order is not relied on
@@ -344,11 +370,13 @@ def promotable(f):
 HOST_VISIBLE = {'inch', 'hostfmt', 'vopt', 'updav', 'updgo', 'sysdark', 'fbw', 'mango', 'updprog', 'gs', 'hlpon', 'kovl', 'helpon', 'autn',
                 'ntdl', 'ntdr', 'ntel', 'nter', 'ntsdl', 'ntsdr', 'ntsel', 'ntser',
                 'ca', 'cdl', 'cdr', 'cgl', 'cgr', 'chl', 'chr', 'csm', 'ddl', 'ddr', 'fda', 'fdsm', 'fmov', 'grk', 'hdsl', 'hdsr', 'ibuf', 'itdn', 'lpl', 'lpr', 'maxin', 'mtrmp', 'pro_on', 'qdr', 'qer', 'qg5c', 'qg5x', 'qlfm', 'qlp', 'qsdr', 'qser', 'qspk', 'sm', 'smd', 'smm', 'smu', 'spli', 'spln', 'tmov', 'tst', 'xdl', 'xdr', 'xgl', 'xgr', 'xhl', 'xhr',
-                'nt', 'ntodl', 'ntodr', 'ntoel', 'ntoer', 'oa', 'odl', 'odr', 'ogl', 'ogr', 'ohdsl', 'ohdsr', 'ohl', 'ohr', 'olpl', 'olpr', 'osm', 'qg5o', 'qlpo', 'qodr', 'qoer', 'splo', 'splon', 'xgn', 'xgo'}   # (nt*: results of ahh_taps, src/native.cpp)
+                # (nt*: results of ahh_taps, src/native.cpp)
+                'nt', 'ntodl', 'ntodr', 'ntoel', 'ntoer', 'oa', 'odl', 'odr', 'ogl', 'ogr', 'ohdsl', 'ohdsr', 'ohl', 'ohr', 'olpl', 'olpr', 'osm', 'qg5o', 'qlpo', 'qodr', 'qoer', 'splo', 'splon', 'xgn', 'xgo'}
 
 def temp_globals(funcs, trees, fglob):
     bodies = [(f.body, set(f.params) | set(f.locals)) for f in funcs.values()] + [(t, set()) for t in trees.values() if t is not None]
-    bad = set(HOST_VISIBLE); seen = set()
+    bad = set(HOST_VISIBLE)
+    seen = set()
     for body, scope in bodies:
         if body is None: continue
         d, c, w = set(), set(), set()
@@ -374,7 +402,10 @@ def collect(n, scope, direct, callees, written):
         if is_global(n.a[0], scope): direct.add(n.a[0])
         return
     if t == 'asg':
-        w = set(); collect(n.a[1], scope, w, set(), set()); written |= w      # every variable on the left side
+        # every variable on the left side
+        w = set()
+        collect(n.a[1], scope, w, set(), set())
+        written |= w
     if t == 'call':
         name = n.a[0]
         if name in LV_ARGS:
@@ -386,16 +417,20 @@ def collect(n, scope, direct, callees, written):
 
 def function_globals(funcs):
     """per user function: every global it or a function it calls may read or write"""
-    own = {}; calls = {}
+    own = {}
+    calls = {}
     for name, f in funcs.items():
         d, c, w = set(), set(), set()
         collect(f.body, set(f.params) | set(f.locals), d, c, w)
-        own[name] = d; calls[name] = c
+        own[name] = d
+        calls[name] = c
     changed = True
     while changed:
         changed = False
         for name in funcs:
             for c in calls[name]:
                 add = own.get(c, set()) - own[name]
-                if add: own[name] |= add; changed = True
+                if add:
+                    own[name] |= add
+                    changed = True
     return own

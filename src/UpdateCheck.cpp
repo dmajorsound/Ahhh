@@ -7,7 +7,7 @@
 #include <mutex>
 #include <vector>
 
-namespace rs {
+namespace ahh {
 
 // (the repository is called Ahhh; if it is renamed, GitHub forwards the request)
 static const char* kApi = "https://api.github.com/repos/dmajorsound/Ahhh/releases?per_page=1";   // newest, betas included
@@ -22,21 +22,27 @@ static std::string g_tag, g_url, g_asset;       // the newer release: its tag, i
 // the installers of our own releases, and nothing else
 static const char* kAssets = "https://github.com/dmajorsound/Ahhh/releases/download/";
 static bool ownAsset(const std::string& u) {
-   #if JUCE_LINUX
+#if JUCE_LINUX
     // (Linux builds are not shipped and have no HTTPS: the download itself is tried against a local test server)
     if (std::getenv("AHH_TEST_LOCAL") != nullptr && u.compare(0, 17, "http://127.0.0.1:") == 0) return true;
-   #endif
+#endif
     if (u.size() > 300 || u.compare(0, std::strlen(kAssets), kAssets) != 0) return false;
     for (char c : u)
-        if (c <= ' ' || c == '"' || c == '\'' || c == '`' || c == '\\' || c == '?' || c == '#' || (unsigned char)c >= 127) return false;
+        if (c <= ' ' || c == '"' || c == '\'' || c == '`' || c == '\\' || c == '?' || c == '#' || (unsigned char)c >= 127)
+            return false;
     if (u.find("..") != std::string::npos) return false;
     return true;
 }
-static bool endsWith(const std::string& s, const char* e) { const size_t n = std::strlen(e); return s.size() >= n && s.compare(s.size() - n, n, e) == 0; }
+static bool endsWith(const std::string& s, const char* e) {
+    const size_t n = std::strlen(e);
+    return s.size() >= n && s.compare(s.size() - n, n, e) == 0;
+}
 // this system's installer among a release's files
 static bool installerForThisSystem(const std::string& u) {
     if (!ownAsset(u)) return false;
-    std::string low = u; for (char& c : low) if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+    std::string low = u;
+    for (char& c : low)
+        if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
     if (low.find("uninstall") != std::string::npos) return false;
 #if JUCE_MAC
     return endsWith(low, "mac.dmg");
@@ -70,7 +76,8 @@ bool UpdateCheck::newer(const std::string& a, const std::string& b) { return ver
 static bool plainTag(const std::string& t) {
     if (t.empty() || t.size() > 24) return false;
     for (char c : t)
-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '.' || c == '-' || c == '_')) return false;
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '.' || c == '-' || c == '_'))
+            return false;
     return true;
 }
 
@@ -89,7 +96,15 @@ UpdateCheck::UpdateCheck() : juce::Thread("Ahh update check") {
 #if JUCE_LINUX
     // test hook (Linux builds are not shipped and have no HTTPS here): pretend that this release is out
     if (const char* t = std::getenv("AHH_TEST_UPDATE")) {
-        if (plainTag(t)) { { std::lock_guard<std::mutex> l(g_mu); g_tag = t; g_url = std::string(kPages) + "Ahhh/releases/tag/" + t; } g_state = 1; return; }
+        if (plainTag(t)) {
+            {
+                std::lock_guard<std::mutex> l(g_mu);
+                g_tag = t;
+                g_url = std::string(kPages) + "Ahhh/releases/tag/" + t;
+            }
+            g_state = 1;
+            return;
+        }
     }
 #endif
     startThread(juce::Thread::Priority::low);
@@ -98,10 +113,13 @@ UpdateCheck::UpdateCheck() : juce::Thread("Ahh update check") {
 static void stopJob();
 
 UpdateCheck::~UpdateCheck() {
-    stopJob();       // a download or an installer start still running: stopped before the plug-in goes
+    stopJob();   // a download or an installer start still running: stopped before the plug-in goes
     if (!mine) return;
     signalThreadShouldExit();
-    { const juce::ScopedLock l(streamLock); if (stream) stream->cancel(); }
+    {
+        const juce::ScopedLock l(streamLock);
+        if (stream) stream->cancel();
+    }
     stopThread(10000);
     if (g_state.load() == 0) g_started = false;   // stopped before the answer: the next instance asks again
 }
@@ -110,7 +128,7 @@ UpdateCheck::~UpdateCheck() {
 // The download: one background thread, the file first as "<name>.part", renamed only when it arrived whole.
 namespace {
 std::mutex d_mu;
-int d_state = 0;                 // 0 not started, 1 downloading, 2 there, 3 failed
+int d_state = 0;   // 0 not started, 1 downloading, 2 there, 3 failed
 double d_prog = 0.0;
 std::string d_path, d_err;
 juce::File d_folder;
@@ -121,7 +139,9 @@ void openInstallerNow(const juce::File& f) {
     // the installer inside the disk image; no shell: every argument goes to the program as it is
     const juce::String mount = "/tmp/ahh-update";
     juce::ChildProcess att;
-    if (att.start(juce::StringArray { "/usr/bin/hdiutil", "attach", "-nobrowse", "-noautoopen", "-quiet", "-mountpoint", mount, f.getFullPathName() }, 0))
+    if (att.start(juce::StringArray { "/usr/bin/hdiutil", "attach", "-nobrowse", "-noautoopen", "-quiet", "-mountpoint", mount,
+                                      f.getFullPathName() },
+                  0))
         att.waitForProcessToFinish(60000);
     const juce::File pkg(mount + "/Install Ahh.pkg");
     juce::ChildProcess op;
@@ -138,32 +158,56 @@ void openInstallerNow(const juce::File& f) {
 // url - only opens the installer at openPath. Destroying it cancels the transfer and waits for the thread.
 struct Job final : juce::Thread {
     Job(std::string urlToGet, std::string fileToOpen, bool installAfter)
-        : juce::Thread("Ahh update download"), url(std::move(urlToGet)), openPath(std::move(fileToOpen)), install(installAfter) { startThread(juce::Thread::Priority::low); }
+        : juce::Thread("Ahh update download"), url(std::move(urlToGet)), openPath(std::move(fileToOpen)),
+          install(installAfter) {
+        startThread(juce::Thread::Priority::low);
+    }
     ~Job() override {
         signalThreadShouldExit();
-        { const juce::ScopedLock l(lock); if (stream) stream->cancel(); }
+        {
+            const juce::ScopedLock l(lock);
+            if (stream) stream->cancel();
+        }
         stopThread(70000);
     }
     void fail(const juce::File& part, const std::string& why) {
         part.deleteFile();
-        std::lock_guard<std::mutex> l(d_mu); d_state = 3; d_err = why;
+        std::lock_guard<std::mutex> l(d_mu);
+        d_state = 3;
+        d_err = why;
     }
     void run() override {
-        if (url.empty()) { openInstallerNow(juce::File(openPath)); return; }   // "Install now" for a file that is there
-        juce::File dir; { std::lock_guard<std::mutex> l(d_mu); dir = d_folder; }
-        if (dir == juce::File()) dir = rs::UpdateCheck::folder();
+        // "Install now" for a file that is there
+        if (url.empty()) {
+            openInstallerNow(juce::File(openPath));
+            return;
+        }
+        juce::File dir;
+        {
+            std::lock_guard<std::mutex> l(d_mu);
+            dir = d_folder;
+        }
+        if (dir == juce::File()) dir = ahh::UpdateCheck::folder();
         const juce::String name = juce::String(url).fromLastOccurrenceOf("/", false, false);
-        const juce::File target = dir.getChildFile(juce::File::createLegalFileName(name)), part = dir.getChildFile(target.getFileName() + ".part");
-        if (name.isEmpty() || !dir.createDirectory()) { fail(part, "the folder cannot be written"); return; }
+        const juce::File target = dir.getChildFile(juce::File::createLegalFileName(name)),
+                         part = dir.getChildFile(target.getFileName() + ".part");
+        if (name.isEmpty() || !dir.createDirectory()) {
+            fail(part, "the folder cannot be written");
+            return;
+        }
         part.deleteFile();
         juce::int64 total = -1, done = 0;
-        bool whole = false; std::string why = "no connection";
+        bool whole = false;
+        std::string why = "no connection";
         {
             juce::WebInputStream in(juce::URL(juce::String(url)), false);
             in.withExtraHeaders("User-Agent: Ahh/" JucePlugin_VersionString "\r\n")
-              .withConnectionTimeout(30000)       // also: gives up when nothing arrives for 30 s
-              .withNumRedirectsToFollow(5);       // GitHub hands the file out from objects.githubusercontent.com
-            { const juce::ScopedLock l(lock); stream = &in; }
+                .withConnectionTimeout(30000)   // also: gives up when nothing arrives for 30 s
+                .withNumRedirectsToFollow(5);   // GitHub hands the file out from objects.githubusercontent.com
+            {
+                const juce::ScopedLock l(lock);
+                stream = &in;
+            }
             if (!threadShouldExit() && in.connect(nullptr)) {
                 const int code = in.getStatusCode();
                 if (code != 200) why = "the server answered " + std::to_string(code);
@@ -174,9 +218,16 @@ struct Job final : juce::Thread {
                     while (!threadShouldExit() && !in.isExhausted() && !in.isError()) {
                         const int n = in.read(buf.get(), 0x8000);
                         if (n <= 0) break;
-                        if (!out->write(buf.get(), (size_t)n)) { why = "the disk is full or the folder cannot be written"; done = -1; break; }
+                        if (!out->write(buf.get(), (size_t)n)) {
+                            why = "the disk is full or the folder cannot be written";
+                            done = -1;
+                            break;
+                        }
                         done += n;
-                        { std::lock_guard<std::mutex> l(d_mu); d_prog = total > 0 ? juce::jlimit(0.0, 1.0, (double)done / (double)total) : -1.0; }
+                        {
+                            std::lock_guard<std::mutex> l(d_mu);
+                            d_prog = total > 0 ? juce::jlimit(0.0, 1.0, (double)done / (double)total) : -1.0;
+                        }
                         if (total > 0 && done >= total) break;
                     }
                     out->flush();
@@ -185,13 +236,33 @@ struct Job final : juce::Thread {
                     whole = done > 0 && !in.isError() && (total > 0 ? done == total && part.getSize() == total : done > 500000);
                 } else why = "the folder cannot be written";
             }
-            { const juce::ScopedLock l(lock); stream = nullptr; }
+            {
+                const juce::ScopedLock l(lock);
+                stream = nullptr;
+            }
         }
-        if (threadShouldExit()) { part.deleteFile(); std::lock_guard<std::mutex> l(d_mu); d_state = 0; return; }
-        if (!whole) { fail(part, why); return; }
+        if (threadShouldExit()) {
+            part.deleteFile();
+            std::lock_guard<std::mutex> l(d_mu);
+            d_state = 0;
+            return;
+        }
+        if (!whole) {
+            fail(part, why);
+            return;
+        }
         target.deleteFile();
-        if (!part.moveFileTo(target)) { fail(part, "the file cannot be saved"); return; }
-        { std::lock_guard<std::mutex> l(d_mu); d_state = 2; d_prog = 1.0; d_path = target.getFullPathName().toStdString(); d_err.clear(); }
+        if (!part.moveFileTo(target)) {
+            fail(part, "the file cannot be saved");
+            return;
+        }
+        {
+            std::lock_guard<std::mutex> l(d_mu);
+            d_state = 2;
+            d_prog = 1.0;
+            d_path = target.getFullPathName().toStdString();
+            d_err.clear();
+        }
         if (install && !threadShouldExit()) openInstallerNow(target);
     }
     const std::string url, openPath;
@@ -199,24 +270,36 @@ struct Job final : juce::Thread {
     juce::CriticalSection lock;
     juce::WebInputStream* stream = nullptr;
 };
-std::unique_ptr<Job> d_job;     // (message thread and the object's destructor only)
+std::unique_ptr<Job> d_job;   // (message thread and the object's destructor only)
 
 // the plug-in's small settings file (the download folder), in the user's application data: dmajorsound/Ahh.settings
 juce::PropertiesFile::Options settingsFile() {
     juce::PropertiesFile::Options o;
-    o.applicationName = "Ahh"; o.folderName = "dmajorsound"; o.filenameSuffix = ".settings"; o.osxLibrarySubFolder = "Application Support";
+    o.applicationName = "Ahh";
+    o.folderName = "dmajorsound";
+    o.filenameSuffix = ".settings";
+    o.osxLibrarySubFolder = "Application Support";
     return o;
 }
-} // namespace
+}   // namespace
 
 static void stopJob() { d_job.reset(); }
 void UpdateCheck::stopForTest() { stopJob(); }
 
-std::string UpdateCheck::assetUrl() { std::lock_guard<std::mutex> l(g_mu); return g_asset; }
-void UpdateCheck::setAssetForTest(const std::string& url) { std::lock_guard<std::mutex> l(g_mu); g_asset = ownAsset(url) ? url : std::string(); }
+std::string UpdateCheck::assetUrl() {
+    std::lock_guard<std::mutex> l(g_mu);
+    return g_asset;
+}
+void UpdateCheck::setAssetForTest(const std::string& url) {
+    std::lock_guard<std::mutex> l(g_mu);
+    g_asset = ownAsset(url) ? url : std::string();
+}
 
 juce::File UpdateCheck::folder() {
-    { std::lock_guard<std::mutex> l(d_mu); if (d_folder != juce::File()) return d_folder; }
+    {
+        std::lock_guard<std::mutex> l(d_mu);
+        if (d_folder != juce::File()) return d_folder;
+    }
     juce::File dir;
     {
         juce::PropertiesFile pf(settingsFile());
@@ -224,18 +307,34 @@ juce::File UpdateCheck::folder() {
         if (kept.isNotEmpty() && juce::File::isAbsolutePath(kept) && juce::File(kept).isDirectory()) dir = juce::File(kept);
     }
     if (dir == juce::File()) dir = juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile("Downloads");
-    std::lock_guard<std::mutex> l(d_mu); d_folder = dir; return dir;
+    std::lock_guard<std::mutex> l(d_mu);
+    d_folder = dir;
+    return dir;
 }
 
 void UpdateCheck::setFolder(const juce::File& dir, bool save) {
-    { std::lock_guard<std::mutex> l(d_mu); d_folder = dir; }
-    if (save) { juce::PropertiesFile pf(settingsFile()); pf.setValue("updateFolder", dir.getFullPathName()); pf.saveIfNeeded(); }
+    {
+        std::lock_guard<std::mutex> l(d_mu);
+        d_folder = dir;
+    }
+    if (save) {
+        juce::PropertiesFile pf(settingsFile());
+        pf.setValue("updateFolder", dir.getFullPathName());
+        pf.saveIfNeeded();
+    }
 }
 
 void UpdateCheck::downloadStart(bool install) {
     const std::string url = assetUrl();
     if (url.empty()) return;
-    { std::lock_guard<std::mutex> l(d_mu); if (d_state == 1) return; d_state = 1; d_prog = 0.0; d_err.clear(); d_path.clear(); }
+    {
+        std::lock_guard<std::mutex> l(d_mu);
+        if (d_state == 1) return;
+        d_state = 1;
+        d_prog = 0.0;
+        d_err.clear();
+        d_path.clear();
+    }
     folder();
     d_job.reset();
     d_job = std::make_unique<Job>(url, std::string(), install);
@@ -250,7 +349,10 @@ int UpdateCheck::downloadState(double* progress, std::string* path, std::string*
 }
 
 void UpdateCheck::installStart(const std::string& path) {
-    { std::lock_guard<std::mutex> l(d_mu); if (d_state == 1) return; }
+    {
+        std::lock_guard<std::mutex> l(d_mu);
+        if (d_state == 1) return;
+    }
     d_job.reset();
     d_job = std::make_unique<Job>(std::string(), path, true);
 }
@@ -264,9 +366,12 @@ void UpdateCheck::run() {
     {
         juce::WebInputStream in(juce::URL(kApi), false);
         in.withExtraHeaders("Accept: application/vnd.github+json\r\nUser-Agent: Ahh/" JucePlugin_VersionString "\r\n")
-          .withConnectionTimeout(4000)
-          .withNumRedirectsToFollow(3);
-        { const juce::ScopedLock l(streamLock); stream = &in; }
+            .withConnectionTimeout(4000)
+            .withNumRedirectsToFollow(3);
+        {
+            const juce::ScopedLock l(streamLock);
+            stream = &in;
+        }
         bool ok = !threadShouldExit() && in.connect(nullptr) && in.getStatusCode() == 200;
         juce::MemoryOutputStream body;
         const double until = juce::Time::getMillisecondCounterHiRes() + 8000.0;
@@ -277,21 +382,38 @@ void UpdateCheck::run() {
             body.write(buf, (size_t)n);
             if (juce::Time::getMillisecondCounterHiRes() > until) ok = false;
         }
-        { const juce::ScopedLock l(streamLock); stream = nullptr; }
-        if (!ok || threadShouldExit()) { if (!threadShouldExit()) g_state = 2; return; }
+        {
+            const juce::ScopedLock l(streamLock);
+            stream = nullptr;
+        }
+        if (!ok || threadShouldExit()) {
+            if (!threadShouldExit()) g_state = 2;
+            return;
+        }
         js = body.toUTF8();
     }
     const juce::var v = juce::JSON::parse(js);
     const juce::var first = v.isArray() && v.size() > 0 ? v[0] : juce::var();
     const std::string tag = first["tag_name"].toString().toStdString(), url = first["html_url"].toString().toStdString();
-    if (!plainTag(tag) || !newer(tag, JucePlugin_VersionString) || !ownPage(url)) { g_state = 2; return; }
+    if (!plainTag(tag) || !newer(tag, JucePlugin_VersionString) || !ownPage(url)) {
+        g_state = 2;
+        return;
+    }
     std::string asset;
     if (const auto* files = first["assets"].getArray())
         for (const auto& f : *files) {
             const std::string u = f["browser_download_url"].toString().toStdString();
-            if (installerForThisSystem(u)) { asset = u; break; }
+            if (installerForThisSystem(u)) {
+                asset = u;
+                break;
+            }
         }
-    { std::lock_guard<std::mutex> l(g_mu); g_tag = tag; g_url = url; g_asset = asset; }
+    {
+        std::lock_guard<std::mutex> l(g_mu);
+        g_tag = tag;
+        g_url = url;
+        g_asset = asset;
+    }
     g_state = 1;
 }
 
@@ -309,4 +431,4 @@ void UpdateCheck::openPage(const std::string& url) {
     if (ownPage(url)) juce::URL(juce::String(url)).launchInDefaultBrowser();
 }
 
-} // namespace rs
+}   // namespace ahh

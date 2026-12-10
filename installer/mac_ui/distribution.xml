@@ -21,7 +21,7 @@
     <choice id="clap" title="CLAP" description="Ahh as CLAP plug-in, for REAPER, Bitwig Studio and other DAWs that support CLAP. Goes to /Library/Audio/Plug-Ins/CLAP." start_selected="true">
         <pkg-ref id="com.dmajorsound.ahh.clap"/>
     </choice>
-    <pkg-ref id="com.dmajorsound.ahh.vst3" version="VERSION" onConclusion="none">roomservice-vst3.pkg</pkg-ref>
-    <pkg-ref id="com.dmajorsound.ahh.au" version="VERSION" onConclusion="none">roomservice-au.pkg</pkg-ref>
-    <pkg-ref id="com.dmajorsound.ahh.clap" version="VERSION" onConclusion="none">roomservice-clap.pkg</pkg-ref>
+    <pkg-ref id="com.dmajorsound.ahh.vst3" version="VERSION" onConclusion="none">ahh-vst3.pkg</pkg-ref>
+    <pkg-ref id="com.dmajorsound.ahh.au" version="VERSION" onConclusion="none">ahh-au.pkg</pkg-ref>
+    <pkg-ref id="com.dmajorsound.ahh.clap" version="VERSION" onConclusion="none">ahh-clap.pkg</pkg-ref>
 </installer-gui-script>

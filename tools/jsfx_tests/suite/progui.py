@@ -1,4 +1,4 @@
-# roomservice pro, Beta 2: the Stage View switches - "5.1" (Output format) and ITU | Film - work by mouse; the ring is drawn only in 5.1;
+# Ahh 5.1 (test from the surround betas), Beta 2: the Stage View switches - "5.1" (Output format) and ITU | Film - work by mouse; the ring is drawn only in 5.1;
 # stopped audio (no @block) still draws the right layout (the GUI builds its own speaker list)
 import subprocess, sys, re
 jsfx = sys.argv[1]; res = []

@@ -1,4 +1,4 @@
-# roomservice – Testwerkzeuge und ysfx-Host
+# Ahh – Testwerkzeuge und ysfx-Host (aus der JSFX-Zeit)
 
 Alles, was ich benutze, um das Plugin zu prüfen, ohne es in REAPER zu laden. Der Host ist **ysfx** von jpcima – dieselbe JSFX-Engine wie in REAPER, als Bibliothek. Dazu ein kleines eigenes Hostprogramm (`render.cpp` → `render0`), das das Plugin kompiliert, Audioblöcke durchlaufen lässt, `@gfx` mit geskripteter Mauseingabe aufruft und Frames als PPM speichert.
 
@@ -96,7 +96,7 @@ Die Skriptdatei enthält eine Anweisung pro Zeile:
 In der Praxis rufe ich das nie direkt auf, sondern über `shot.py`:
 
 ```sh
-SRC=/pfad/roomservice.jsfx python3 shot.py name 1500 1080 \
+SRC=/pfad/Ahh.jsfx python3 shot.py name 1500 1080 \
   "var tb_dark 1;var tb_set 1;var tb_basic 0;var tb_vi 46;var tb_vv 7;frame;frame"
 ```
 
@@ -111,7 +111,7 @@ SRC=/pfad/roomservice.jsfx python3 shot.py name 1500 1080 \
 ### Vor jeder Lieferung, Pflicht
 
 ```sh
-python3 uxcheck.py roomservice.jsfx          # → UXCOUNT 0
+python3 uxcheck.py Ahh.jsfx          # → UXCOUNT 0
 python3 suite/runall.py NEU.jsfx VORHERIGE.jsfx
 ```
 

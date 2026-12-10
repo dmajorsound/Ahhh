@@ -1,4 +1,4 @@
-# roomservice pro, Beta 1: the Stereo path must stay identical to the 1.0; channel handling of the 6-channel pins; geometry
+# Ahh 5.1 (test from the surround betas), Beta 1: the Stereo path must stay identical to the 1.0; channel handling of the 6-channel pins; geometry
 import numpy as np, subprocess, sys, os
 BASE, PRO = sys.argv[1], sys.argv[2]
 rng = np.random.default_rng(5); n = 48000 * 2 // 256 * 256

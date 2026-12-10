@@ -25,15 +25,23 @@ def main(path):
             if hasattr(x, 't'): scan(x, idx, calls, dyn)
     info = {}
     for name, f in funcs.items():
-        i, c, d = set(), set(), []; scan(f.body, i, c, d); info[name] = (i, c, d)
+        i, c, d = set(), set(), []
+        scan(f.body, i, c, d)
+        info[name] = (i, c, d)
     audio, dyn = set(), []
     for sec in ('block', 'sample'):
-        i, c, d = set(), set(), []; scan(trees.get(sec), i, c, d); audio |= i; dyn += d
+        i, c, d = set(), set(), []
+        scan(trees.get(sec), i, c, d)
+        audio |= i
+        dyn += d
         seen, st = set(), list(c)
         while st:
             f = st.pop()
             if f in seen: continue
-            seen.add(f); st.extend(info[f][1]); audio |= info[f][0]; dyn += info[f][2]
+            seen.add(f)
+            st.extend(info[f][1])
+            audio |= info[f][0]
+            dyn += info[f][2]
     src = open(path, encoding='utf-8').read()
     lines = src.split('\n')
     errors = []

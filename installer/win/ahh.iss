@@ -1,10 +1,10 @@
 ; Ahh installer for Windows (Inno Setup 6): VST3 and CLAP into the common plug-in folders.
-; The version comes from the build (.github/workflows/build.yml): ISCC /DAppVer=1.5.4 /DFileVer=1.5.4
+; The version comes from the build (.github/workflows/build.yml): ISCC /DAppVer=1.5.5 /DFileVer=1.5.5
 #ifndef AppVer
-  #define AppVer "1.5.4"
+  #define AppVer "1.5.5"
 #endif
 #ifndef FileVer
-  #define FileVer "1.5.4"
+  #define FileVer "1.5.5"
 #endif
 
 [Setup]

@@ -1,4 +1,4 @@
-# Ahh! 1.5.4
+# Ahh! 1.5.5
 
 A room and space plug-in for film sound and animation students, by dmajorsound: a source and a listener in a room you
 can see - direct sound, reflections, late reverb, barriers, motion and delay. Stereo, 5.1, 7.1 and the Dolby Atmos

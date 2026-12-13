@@ -1,6 +1,6 @@
 // OFFSCREEN SCREENSHOT of Ahh! (engine + window code, no host, no display needed):
 //   ahhtools shot out.png W H dark "commands"
-// commands, separated by ";":  click x y · move x y · idle n (frames) · set slider value
+// commands, separated by ";":  click x y · move x y · wheel x y notches · idle n (frames) · set slider value
 // x / y are in the 760-wide design space, so one command list works at every window size (W = 760 x scale).
 // Environment: AHH_TEST_SLIDERS="n:v,..." sets sliders first · AHH_TEST_HOSTFMT=8 pretends a 9.1.6 track ·
 // AHH_TEST_NOBROWSER=1 no web lookups · AHH_TEST_TEXTLOG=file.txt logs texts and areas for tools/check_layout.py
@@ -81,6 +81,13 @@ int shot_main(int argc, char** argv) {
             lx = a[1].getDoubleValue();
             ly = a[2].getDoubleValue();
             idle(2);
+        } else if (a[0] == "wheel" && a.size() >= 4) {
+            // "wheel x y notches": the mouse wheel over x / y (one notch = 120, as in the plugin; + = up)
+            lx = a[1].getDoubleValue();
+            ly = a[2].getDoubleValue();
+            idle(2);
+            g->v_mouse_wheel += a[3].getDoubleValue() * 120.0;
+            idle(3);
         } else if (a[0] == "idle") idle(a[1].getIntValue());
         else if (a[0] == "set") e.setSlider(a[1].getIntValue(), a[2].getDoubleValue());
     }

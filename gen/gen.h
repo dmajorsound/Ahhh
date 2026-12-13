@@ -1869,6 +1869,8 @@ struct Gen : Runtime {
   double g_sphl = 0;
   double g_sphov = 0;
   double g_spk = 0;
+  double g_spkbh = 0;
+  double g_spkbx = 0;
   double g_spkg = 0;
   double g_spkhid = 0;
   double g_spkl = 0;

@@ -2101,7 +2101,7 @@ void Gen::initStrings() {
   setLiteral(12096, "Input gain");
   setLiteral(12097, "Snapshot morph");
   setLiteral(12098, "Module mix");
-  setLiteral(12099, "V 1.5.5 - developed with AI assistance");
+  setLiteral(12099, "V 1.5.6 - developed with AI assistance");
   setLiteral(12100, "00000000000000000000000000000000000000000000000000000000000000000000016adddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddbb98653100000000000000000000000000000000000000000");
   setLiteral(12101, "000000000000000000000000000000000000000000000000000000000000000000002dfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeb863000000000000000000000000000000000000");
   setLiteral(12102, "00000000000000000000000000000000000000000000000000000000000000000000cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeb7300000000000000000000000000000000");

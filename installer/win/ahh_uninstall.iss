@@ -1,10 +1,10 @@
 ; Ahh uninstaller for Windows (Inno Setup 6): removes Ahh and Roomservice (its name up to 1.0.4), VST3 and CLAP.
-; Projects and presets stay untouched. The version comes from the build: ISCC /DAppVer=1.5.5 /DFileVer=1.5.5
+; Projects and presets stay untouched. The version comes from the build: ISCC /DAppVer=1.5.6 /DFileVer=1.5.6
 #ifndef AppVer
-  #define AppVer "1.5.5"
+  #define AppVer "1.5.6"
 #endif
 #ifndef FileVer
-  #define FileVer "1.5.5"
+  #define FileVer "1.5.6"
 #endif
 
 [Setup]

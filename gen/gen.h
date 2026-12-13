@@ -50,6 +50,7 @@ struct Gen : Runtime {
   double g_anadone = 0;
   double g_anaem = 0;
   double g_anahop = 0;
+  double g_analast = 0;
   double g_anamax = 0;
   double g_anan = 0;
   double g_ananv = 0;
@@ -1869,6 +1870,8 @@ struct Gen : Runtime {
   double g_sphl = 0;
   double g_sphov = 0;
   double g_spk = 0;
+  double g_spkbh = 0;
+  double g_spkbx = 0;
   double g_spkg = 0;
   double g_spkhid = 0;
   double g_spkl = 0;
@@ -1921,6 +1924,8 @@ struct Gen : Runtime {
   double g_stal = 0;
   double g_stb = 0;
   double g_stc = 0;
+  double g_stgopt = 0;
+  double g_stgrows = 0;
   double g_sth = 0;
   double g_sthold = 0;
   double g_stn = 0;
@@ -2374,6 +2379,7 @@ struct Gen : Runtime {
   double F_amtpt(double, double);
   double F_anaest();
   double F_anari(double);
+  double F_anasw();
   double F_apinit();
   double F_apmark();
   double F_apstage(double, double, double, double, double, double, double, double);
@@ -2469,6 +2475,7 @@ struct Gen : Runtime {
   double F_dset(double, double, double, double, double, double);
   double F_dvlin(double, double);
   double F_ecasc(double, double);
+  double F_echorow(double, double, double);
   double F_edgedraw(double, double);
   double F_edgehit();
   double F_elsign();
@@ -2718,6 +2725,7 @@ struct Gen : Runtime {
   double F_odlin(double, double);
   double F_odsat(double, double);
   double F_oncol(double);
+  double F_optflow(double);
   double F_osdn(double);
   double F_oslin(double, double);
   double F_osup(double);
@@ -2962,6 +2970,7 @@ struct Gen : Runtime {
   double F_urover(double);
   double F_urparam(double);
   double F_ursave();
+  double F_v71set();
   double F_vbap5(double, double, double, double);
   double F_vbapn(double, double, double, double, double);
   double F_vbapset();

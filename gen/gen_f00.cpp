@@ -202,8 +202,13 @@ double Gen::F_areax(double l_j, double l_bw, double l_bd, double l_bh, double l_
 }
 
 double Gen::F_arrow3d(double l_x0, double l_y0, double l_x1, double l_y1, double l_r, double l_c, double l_al) {
-  double l_dx = 0.0, l_dy = 0.0, l_ex = 0.0, l_ey = 0.0, l_l = 0.0; 
-  return ((void)((l_dx = (l_x1 - l_x0))), (void)((l_dy = (l_y1 - l_y0))), (void)((l_l = rt_max(0.001, rt_sqrt(((l_dx * l_dx) + (l_dy * l_dy)))))), (void)((l_dx /= l_l)), (void)((l_dy /= l_l)), ((l_l > 0.6) ? (double)((void)((l_l = rt_max(l_l, (l_r + 17.0)))), (void)((l_x1 = (l_x0 + (l_dx * l_l)))), (void)((l_y1 = (l_y0 + (l_dy * l_l)))), (void)((l_ex = (l_x1 - (l_dx * 6.0)))), (void)((l_ey = (l_y1 - (l_dy * 6.0)))), (void)(F_col(l_c, l_al)), (void)(F_lnw((l_x0 + (l_dx * (l_r + 2.0))), (l_y0 + (l_dy * (l_r + 2.0))), l_ex, l_ey, 1.5)), F_poly4(l_x1, l_y1, (l_ex - (l_dy * 3.6)), (l_ey + (l_dx * 3.6)), (l_ex + (l_dy * 3.6)), (l_ey - (l_dx * 3.6)), l_x1, l_y1)) : 0.0));
+  double l_dx = 0.0, l_dy = 0.0, l_ex = 0.0, l_ey = 0.0; 
+  return (B(F_arrowtip(l_x0, l_y0, l_x1, l_y1, l_r)) ? (double)((void)((l_dx = g_atdx)), (void)((l_dy = g_atdy)), (void)((l_x1 = g_atx)), (void)((l_y1 = g_aty)), (void)((l_ex = (l_x1 - (l_dx * 6.0)))), (void)((l_ey = (l_y1 - (l_dy * 6.0)))), (void)(F_col(l_c, l_al)), (void)(F_lnw((l_x0 + (l_dx * (l_r + 2.0))), (l_y0 + (l_dy * (l_r + 2.0))), l_ex, l_ey, 1.5)), F_poly4(l_x1, l_y1, (l_ex - (l_dy * 3.6)), (l_ey + (l_dx * 3.6)), (l_ex + (l_dy * 3.6)), (l_ey - (l_dx * 3.6)), l_x1, l_y1)) : 0.0);
+}
+
+double Gen::F_arrowtip(double l_x0, double l_y0, double l_x1, double l_y1, double l_r) {
+  double l_dx = 0.0, l_dy = 0.0, l_l = 0.0; 
+  return ((void)((l_dx = (l_x1 - l_x0))), (void)((l_dy = (l_y1 - l_y0))), (void)((l_l = rt_max(0.001, rt_sqrt(((l_dx * l_dx) + (l_dy * l_dy)))))), (void)((l_dx /= l_l)), (void)((l_dy /= l_l)), (void)((g_atdx = l_dx)), (void)((g_atdy = l_dy)), ((l_l > 0.6) ? (double)((void)((l_l = rt_min(rt_max(l_l, (l_r + 17.0)), (l_r + 20.0)))), (void)(ASG(g_atx, (l_x0 + (l_dx * l_l)))), (void)(ASG(g_aty, (l_y0 + (l_dy * l_l)))), 1.0) : (double)0.0));
 }
 
 double Gen::F_atlab(double l_x, double l_y, double l_ux, double l_uy, double l_lab, double l_hot, double l_hgt) {

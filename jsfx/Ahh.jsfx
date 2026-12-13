@@ -6181,12 +6181,23 @@ function ball3d(x, y, r, c, s)
   gfx_setfont(6); txt(s, x, y + 0.5, 1);
   rvTX = b3tx;
 );
-// direction arrow from the edge of a ball (center x0, y0, radius r) to x1, y1 (projected)
-function arrow3d(x0, y0, x1, y1, r, c, al) local(dx, dy, l, ex, ey)
+// ARROW LENGTH on screen: the arrow points 0.7 m ahead in the room, but on screen it stays between r + 17 and r + 20 px
+// from the ball center - readable in a large room, and in a small room (Size 0.25x, a big zoom) not longer than the
+// room is deep. Sets the tip atx, aty; returns 0 when the arrow points straight at the viewer (then no arrow is drawn).
+function arrowtip(x0, y0, x1, y1, r) local(dx, dy, l)
 (
   dx = x1 - x0; dy = y1 - y0; l = max(0.001, sqrt(dx * dx + dy * dy)); dx /= l; dy /= l;
-  l > 0.6 ? (                                            // (pointing straight at the viewer: no arrow)
-    l = max(l, r + 17); x1 = x0 + dx * l; y1 = y0 + dy * l;  // at least a readable arrow beside the ball
+  atdx = dx; atdy = dy;
+  // (projected shorter than 0.6 px: pointing straight at the viewer)
+  l > 0.6 ? (
+    l = min(max(l, r + 17), r + 20); atx = x0 + dx * l; aty = y0 + dy * l; 1;
+  ) : 0;
+);
+// direction arrow from the edge of a ball (center x0, y0, radius r) towards x1, y1 (projected), see arrowtip
+function arrow3d(x0, y0, x1, y1, r, c, al) local(dx, dy, ex, ey)
+(
+  arrowtip(x0, y0, x1, y1, r) ? (
+    dx = atdx; dy = atdy; x1 = atx; y1 = aty;
     ex = x1 - dx * 6; ey = y1 - dy * 6;
     col(c, al); LNW(x0 + dx * (r + 2), y0 + dy * (r + 2), ex, ey, 1.5);
     POLY4(x1, y1, ex - dy * 3.6, ey + dx * 3.6, ex + dy * 3.6, ey - dx * 3.6, x1, y1);
@@ -14730,7 +14741,10 @@ time_precise() - lkT < 2.5 ? (
     // Alt + click on the source has its own double-click (below) - not the 'to the room center'
     !basic && (mouse_cap & 16) && dSrc < 15 && !(dLs < dSrc) ? dctgt = 0;
 // double-click on the listener's facing arrow (its tip, outside the ball) = Facing back to the default (Fixed, straight ahead)
-    PJ(lx + cos(face) * 0.7, ly + sin(face) * 0.7, lz); dTip = sqrt(sqr(mx - qx) + sqr(my - qy));
+    PJ(lx, ly, lz); dtx = qx; dty = qy; PJ(lx + cos(face) * 0.7, ly + sin(face) * 0.7, lz);
+    // (the tip as drawn: the arrow length on screen is limited, see arrowtip)
+    arrowtip(dtx, dty, qx, qy, pbr(slider15)) ? ( qx = atx; qy = aty; );
+    dTip = sqrt(sqr(mx - qx) + sqr(my - qy));
     !lockL && !(mouse_cap & 16) && dTip < 9 && dTip < dLs && dLs >= 8 && dSrc >= 12 ? dctgt = 4;
     dcnow = time_precise();
     dctgt > 0 && dctgt == dclast && dcnow - dctime < 0.5 ? (

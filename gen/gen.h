@@ -85,6 +85,10 @@ struct Gen : Runtime {
   double g_as = 0;
   double g_asy = 0;
   double g_asz = 0;
+  double g_atdx = 0;
+  double g_atdy = 0;
+  double g_atx = 0;
+  double g_aty = 0;
   double g_autn = 0;
   double g_aw = 0;
   double g_ax0 = 0;
@@ -2390,6 +2394,7 @@ struct Gen : Runtime {
   double F_areab(double, double, double, double, double, double, double, double, double);
   double F_areax(double, double, double, double, double, double, double, double, double);
   double F_arrow3d(double, double, double, double, double, double, double);
+  double F_arrowtip(double, double, double, double, double);
   double F_atlab(double, double, double, double, double, double, double);
   double F_atmap(double, double, double);
   double F_atspk(double, double, double, double);

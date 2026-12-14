@@ -233,7 +233,7 @@ double Gen::F_autom(double l_m) {
 
 double Gen::F_autonote(double l_ty) {
   double l_w = 0.0, l_x = 0.0; 
-  return ((g_autn > 0.0) ? (double)((void)(gfx_setfont({7.0})), (void)((l_x = (((12.0 + F_tws(90000.0)) + 18.0) + (((g_lgn > 0.0) && EQ(g_lgpos, 0.0)) ? (double)(g_lgnw + 14.0) : (double)0.0)))), (void)((l_w = ((((((g_wt - 20.0) - (10.0 * (g_lgw / g_lgh))) - F_tws(10010.0)) - 40.0) - (B(g_updav) ? (double)170.0 : (double)0.0)) - l_x))), ((l_w > 60.0) ? (double)((void)(F_col(g_camb, 1.0)), (void)(F_cif((l_x + 3.0), l_ty, 2.6, 1.0)), (void)(F_col(g_ctext, 1.0)), F_txtfit(1002.0, (l_x + 10.0), l_ty, (l_w - 10.0))) : 0.0)) : 0.0);
+  return ((g_autn > 0.0) ? (double)((void)(gfx_setfont({7.0})), (void)((l_x = (((12.0 + F_tws(90000.0)) + 18.0) + ((g_lgn > 0.0) ? (double)(g_lgnw + 14.0) : (double)0.0)))), (void)((l_w = ((((((g_wt - 20.0) - (10.0 * (g_lgw / g_lgh))) - F_tws(10010.0)) - 40.0) - (B(g_updav) ? (double)170.0 : (double)0.0)) - l_x))), ((l_w > 60.0) ? (double)((void)(F_col(g_camb, 1.0)), (void)(F_cif((l_x + 3.0), l_ty, 2.6, 1.0)), (void)(F_col(g_ctext, 1.0)), F_txtfit(1002.0, (l_x + 10.0), l_ty, (l_w - 10.0))) : 0.0)) : 0.0);
 }
 
 double Gen::F_axcon(double l_which, double l_nx, double l_ny, double l_thr) {

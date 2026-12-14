@@ -57,7 +57,7 @@ set_target_properties(AhhData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # the sources: the JUCE shell (src/), the generated script (gen/) and the FFT the script's fft() calls use (WDL)
 file(GLOB AHH_GEN ${CMAKE_CURRENT_SOURCE_DIR}/gen/*.cpp)
 target_sources(Ahh PRIVATE
-  src/PluginProcessor.cpp src/PluginEditor.cpp src/JuceGfx.cpp src/UpdateCheck.cpp src/rt.cpp src/native.cpp src/engine.cpp
+  src/PluginProcessor.cpp src/PluginEditor.cpp src/JuceGfx.cpp src/UpdateCheck.cpp src/ErrorLog.cpp src/rt.cpp src/native.cpp src/engine.cpp
   third_party/wdl/fft.c ${AHH_GEN})
 target_include_directories(Ahh PRIVATE src gen third_party/wdl)
 
@@ -97,6 +97,12 @@ endif()
 
 # The build's self-test of the update download (see tests/update_download.cpp): the same code as in the plug-in
 juce_add_console_app(ahh_update_test PRODUCT_NAME "ahh_update_test")
-target_sources(ahh_update_test PRIVATE tests/update_download.cpp src/UpdateCheck.cpp)
+target_sources(ahh_update_test PRIVATE tests/update_download.cpp src/UpdateCheck.cpp src/ErrorLog.cpp)
 target_compile_definitions(ahh_update_test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_VersionString="0.0.0")
 target_link_libraries(ahh_update_test PRIVATE juce::juce_core juce::juce_data_structures PUBLIC juce::juce_recommended_config_flags)
+
+# The build's self-test of the log behind the note in the footer (see tests/error_log.cpp): the same code as in the plug-in
+juce_add_console_app(ahh_log_test PRODUCT_NAME "ahh_log_test")
+target_sources(ahh_log_test PRIVATE tests/error_log.cpp src/ErrorLog.cpp)
+target_compile_definitions(ahh_log_test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_VersionString="0.0.0")
+target_link_libraries(ahh_log_test PRIVATE juce::juce_core PUBLIC juce::juce_recommended_config_flags)

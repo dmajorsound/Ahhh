@@ -11,6 +11,8 @@ static juce::String enumLabel(const ahh::SliderInfo& s, double v) {
     return juce::isPositiveAndBelow(i, items.size()) ? items[i] : juce::String(v);
 }
 
+static std::string hostDescription();
+
 // One float parameter per script slider, with the slider's range, step, default and label. The parameter ID is
 // "s<slider number>": it stays the same when sliders are added, so automation in old projects keeps its target.
 AhhProcessor::AhhProcessor()
@@ -43,6 +45,8 @@ AhhProcessor::AhhProcessor()
     engine.onAutomate = [this](int idx, int mode) { scriptAutomate(idx, mode); };
     engine.onChanged = [this](int idx) { scriptChanged(idx); };
     startTimerHz(30);   // delivers the script's parameter edits to the host, see timerCallback
+    // the host's name for the log's running mark ("Nuendo 13.0.40 (VST3)")
+    ahh::ErrorLog::setHost(hostDescription());
 }
 
 AhhProcessor::~AhhProcessor() { stopTimer(); }
@@ -98,6 +102,28 @@ static int channelMap(const juce::AudioChannelSet& s, int* map) {
     return n;
 }
 
+// the host and the plug-in format, for the log: "Nuendo (VST3)"
+static std::string hostDescription() {
+    juce::PluginHostType h;
+    const juce::String name = h.type == juce::PluginHostType::UnknownHost ? "An unknown host" : h.getHostDescription();
+    return (name + " (" + juce::AudioProcessor::getWrapperTypeDescription(juce::PluginHostType::getPluginLoadedAs()) + ")")
+        .toStdString();
+}
+
+// the names of the track formats in the script's numbering (formatOf)
+static const char* formatName(int f) {
+    static const char* n[] = { "Stereo", "5.1", "7.1", "5.1.2", "5.1.4", "7.1.2", "7.1.4", "9.1.4", "9.1.6" };
+    return f >= 0 && f <= 8 ? n[f] : "an unknown format";
+}
+
+std::string AhhProcessor::audioInfo() const {
+    const auto in = getChannelLayoutOfBus(true, 0), out = getChannelLayoutOfBus(false, 0);
+    const int of = (int)std::floor(engine.getSlider(136) + 0.5);
+    return "Plug-in: " + hostDescription() + "\nAudio: " + juce::String(sampleRateNow, 0).toStdString() + " Hz, blocks of " +
+           std::to_string(blockSamples.load()) + " samples\nTrack: " + in.getDescription().toStdString() + " in, " +
+           out.getDescription().toStdString() + " out; Output format " + formatName(of);
+}
+
 bool AhhProcessor::isBusesLayoutSupported(const BusesLayout& l) const {
     const auto in = l.getMainInputChannelSet(), out = l.getMainOutputChannelSet();
     const int f = formatOf(out);
@@ -132,6 +158,7 @@ void AhhProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     {
         const juce::ScopedLock sl(engineLock);
         engine.setSampleRate(sampleRate);
+        sampleRateNow = sampleRate;
         engine.setBlockSize(samplesPerBlock);
         // @init runs here, not inside the first audio block: the host gets the latency before it starts processing
         // (no restart request out of the first block), and the first block carries no start-up work
@@ -233,6 +260,10 @@ void AhhProcessor::notifyChanged(int idx) {
 // 30 times a second on the message thread: what the script raised on the audio thread since the last call.
 // Flags per slider (pending[]): 1 value, 2 touch begins, 4 touch ends, 8 display only.
 void AhhProcessor::timerCallback() {
+    if (++logTicks >= 30) {
+        logTicks = 0;
+        logTick();
+    }
     if (!pendingAny.exchange(false)) return;
     for (int i = 0; i < ahh::kNumSliders; i++) {
         const int n = ahh::kSliders[i].idx;
@@ -246,11 +277,44 @@ void AhhProcessor::timerCallback() {
     }
 }
 
+// Once a second on the message thread: what the audio thread counted goes into the log (see ErrorLog.h). Each kind is
+// written at most once in ten minutes per instance, so a lasting problem does not fill the log.
+void AhhProcessor::logTick() {
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    if (const int bad = badBlocks.exchange(0); bad > 0 && now - lastBadLogMs > 600000.0) {
+        lastBadLogMs = now;
+        ahh::ErrorLog::add("Invalid samples at the output (NaN or infinite) in " + std::to_string(bad) +
+                               (bad == 1 ? " block" : " blocks"),
+                           true);
+    }
+    // more than one block in a second too slow: a note (a single slow block can be the computer, not Ahh)
+    const int over = overBlocks.exchange(0);
+    const float worst = overWorst.exchange(0.0f);
+    if (over >= 3 && now - lastOverLogMs > 600000.0) {
+        lastOverLogMs = now;
+        ahh::ErrorLog::add("Too slow for the audio buffer: " + std::to_string(over) + " blocks in one second, up to " +
+                               std::to_string((int)std::lround(worst)) + " % of the buffer time",
+                           false);
+    }
+    // the track format does not match the Output format for 5 s while audio runs: a note (the window shows a hint)
+    const int tf = engine.hostFormat, of = (int)std::floor(engine.getSlider(136) + 0.5);
+    const bool running = now - lastBlockMs.load() < 2000.0;
+    if (!running || tf == of) fmtWrongSinceMs = -1.0;
+    else if (fmtWrongSinceMs < 0.0) fmtWrongSinceMs = now;
+    else if (now - fmtWrongSinceMs > 5000.0 && fmtLogged != tf * 16 + of) {
+        fmtLogged = tf * 16 + of;
+        ahh::ErrorLog::add(std::string("Track format ") + formatName(tf) + ", Output format " + formatName(of) +
+                               " – Ahh plays only on a matching track",
+                           false);
+    }
+}
+
 // One audio block: parameters in, transport in, audio through the engine, latency out.
 template <class Real> void AhhProcessor::process(juce::AudioBuffer<Real>& buffer) {
     // no ScopedNoDenormals: the script handles denormals itself (assignments flush them, as in EEL2), and FTZ/DAZ
     // would change the arithmetic against the JSFX
     const juce::ScopedLock sl(engineLock);
+    const juce::int64 tick0 = juce::Time::getHighResolutionTicks();
     hasRun = true;
     syncParamsToEngine();
     ahh::TimeInfo ti;
@@ -280,6 +344,25 @@ template <class Real> void AhhProcessor::process(juce::AudioBuffer<Real>& buffer
     engine.inputChannels = nIn;   // (for the input meters: 1 mono, 2 stereo, 6 5.1)
     engine.hostFormat = juce::jmax(0, formatOf(outSet));
     engine.processT<Real>(ins, outs, ni, no, n, ti);
+    // FOR THE LOG (only counted here, see logTick): invalid samples at the output - x * 0 is 0 for every number and
+    // NaN for NaN and infinity, so one sum finds them all
+    {
+        Real z = 0;
+        for (int c = 0; c < no; c++)
+            for (int i = 0; i < n; i++) z += outs[c][i] * (Real)0;
+        if (z != z) badBlocks.fetch_add(1, std::memory_order_relaxed);
+    }
+    // ... and the time the block took against its own length (not while the host renders offline)
+    if (!isNonRealtime() && sampleRateNow > 0.0 && n > 0) {
+        const double used = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - tick0);
+        const float pct = (float)(used * sampleRateNow / n * 100.0);
+        if (pct > 100.0f) {
+            overBlocks.fetch_add(1, std::memory_order_relaxed);
+            if (pct > overWorst.load(std::memory_order_relaxed)) overWorst.store(pct, std::memory_order_relaxed);
+        }
+    }
+    blockSamples.store(n, std::memory_order_relaxed);
+    lastBlockMs.store(juce::Time::getMillisecondCounterHiRes(), std::memory_order_relaxed);
     const int lat = engine.latency();
     if (lat != lastLatency) {
         lastLatency = lat;
@@ -323,17 +406,38 @@ void AhhProcessor::getStateInformation(juce::MemoryBlock& dest) {
 // The host hands a state back: a project being loaded, or a preset / an undo step into a running instance. Layout as
 // written above. Unknown slider numbers (a state from a newer version) are ignored, missing ones keep their value.
 void AhhProcessor::setStateInformation(const void* data, int size) {
+    if (size <= 0) return;   // (nothing to read: no state, not a broken one)
     juce::MemoryInputStream is(data, (size_t)size, false);
-    if (is.readInt() != kStateMagic) return;
+    if (size < 8 || is.readInt() != kStateMagic) {
+        ahh::ErrorLog::add("A project or preset could not be read (not an Ahh state, " + std::to_string(size) + " bytes)",
+                           true);
+        return;
+    }
     const int ns = is.readInt();
     std::vector<std::pair<int, double>> sl;
-    for (int i = 0; i < ns && !is.isExhausted(); i++) {
+    // a state that ends too early: what is there is used, and the log says so (12 bytes per slider, 4 per float)
+    bool cut = false;
+    for (int i = 0; i < ns; i++) {
+        if (is.getNumBytesRemaining() < 12) {
+            cut = true;
+            break;
+        }
         const int n = is.readInt();
         sl.push_back({ n, is.readDouble() });
     }
-    const int nf = is.readInt();
+    int nf = 0;
+    if (is.getNumBytesRemaining() >= 4) nf = is.readInt();
+    else cut = true;
     std::vector<float> ser;
-    for (int i = 0; i < nf && !is.isExhausted(); i++) ser.push_back(is.readFloat());
+    for (int i = 0; i < nf; i++) {
+        if (is.getNumBytesRemaining() < 4) {
+            cut = true;
+            break;
+        }
+        ser.push_back(is.readFloat());
+    }
+    if (cut)
+        ahh::ErrorLog::add("A project or preset was read only in part (" + std::to_string(size) + " bytes, cut short)", true);
     {
         const juce::ScopedLock l(engineLock);
         // project load into an instance that has not run yet: start from a fresh script, so @init sees the stored

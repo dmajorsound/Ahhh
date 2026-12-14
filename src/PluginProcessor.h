@@ -7,6 +7,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "engine.h"
 #include "UpdateCheck.h"
+#include "ErrorLog.h"
 
 class AhhProcessor : public juce::AudioProcessor, private juce::Timer {
 public:
@@ -57,6 +58,9 @@ public:
     std::atomic<bool> hasRun { false };
     const double createdMs = juce::Time::getMillisecondCounterHiRes();   // a project load sets the state right after creation
 
+    // for the saved log (see ErrorLog::report): plug-in format, host, sample rate, block size, track and output format
+    std::string audioInfo() const;
+
 private:
     template <class Real> void process(juce::AudioBuffer<Real>& buffer);   // one block, float or double
     void syncParamsToEngine();                                             // host parameter values -> script sliders
@@ -74,7 +78,22 @@ private:
     std::unique_ptr<std::atomic<int>[]> pending;   // per slider: 1 value, 2 touch begin, 4 touch end, 8 display only
     std::atomic<bool> pendingAny { false };
     juce::SharedResourcePointer<ahh::UpdateCheck> updateCheck;   // one check for all instances
-    int lastLatency = -1;                                        // the latency last reported to the host
+    juce::SharedResourcePointer<ahh::ErrorLog> errorLog;         // the log's session (running mark, crash checks)
+
+    // THE LOG, from the audio thread: it never writes files, it only counts here; logTick() (message thread, once a
+    // second) turns the counts into log entries
+    std::atomic<int> badBlocks { 0 };          // blocks with invalid output (not a number / infinite)
+    std::atomic<int> overBlocks { 0 };         // blocks that took longer than their own length
+    std::atomic<float> overWorst { 0.0f };     // the worst of them, in % of the block's length
+    std::atomic<double> lastBlockMs { 0.0 };   // when the last block ran (the track format is only judged while audio runs)
+    std::atomic<int> blockSamples { 0 };       // the last block's length
+    double sampleRateNow = 0.0;                // (prepareToPlay)
+    int logTicks = 0;                          // timer ticks since the last logTick
+    double lastBadLogMs = -1.0e12, lastOverLogMs = -1.0e12;   // each kind at most once in a while
+    double fmtWrongSinceMs = -1.0;                            // the track format has not matched the Output format since then
+    int fmtLogged = -1;                                       // the mismatch already written down (track * 16 + output format)
+    void logTick();
+    int lastLatency = -1;         // the latency last reported to the host
     bool prepared = false;        // prepareToPlay has run: the sample rate is known (guarded by engineLock)
     std::vector<float> heldSer;   // a state that arrived before that (guarded by engineLock)
     void applyHeldState();        // reads it, once the sample rate is known

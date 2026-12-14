@@ -1039,8 +1039,9 @@ struct Gen : Runtime {
   double g_lgnw = 0;
   double g_lgnx = 0;
   double g_lgny = 0;
+  double g_lgp = 0;
   double g_lgpan = 0;
-  double g_lgpos = 0;
+  double g_lgpm = 0;
   double g_lgs = 0;
   double g_lgsh = 0;
   double g_lgt = 0;
@@ -2113,7 +2114,6 @@ struct Gen : Runtime {
   double g_updav = 0;
   double g_updgo = 0;
   double g_updprog = 0;
-  double g_updw = 0;
   double g_urb = 0;
   double g_urctx = 0;
   double g_urcx = 0;

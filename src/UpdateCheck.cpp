@@ -181,7 +181,7 @@ struct Job final : juce::Thread {
     void fail(const juce::File& part, const std::string& why) {
         part.deleteFile();
         // (a note in the log, see ErrorLog.h - the footer says so as well)
-        ahh::ErrorLog::add("Update download failed: " + why, false);
+        ahh::ErrorLog::add("Update download failed: " + why, ahh::ErrorLog::kNote);
         std::lock_guard<std::mutex> l(d_mu);
         d_state = 3;
         d_err = why;

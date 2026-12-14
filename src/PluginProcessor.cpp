@@ -285,7 +285,7 @@ void AhhProcessor::logTick() {
         lastBadLogMs = now;
         ahh::ErrorLog::add("Invalid samples at the output (NaN or infinite) in " + std::to_string(bad) +
                                (bad == 1 ? " block" : " blocks"),
-                           true);
+                           ahh::ErrorLog::kProblem);
     }
     // more than one block in a second too slow: a note (a single slow block can be the computer, not Ahh)
     const int over = overBlocks.exchange(0);
@@ -294,7 +294,7 @@ void AhhProcessor::logTick() {
         lastOverLogMs = now;
         ahh::ErrorLog::add("Too slow for the audio buffer: " + std::to_string(over) + " blocks in one second, up to " +
                                std::to_string((int)std::lround(worst)) + " % of the buffer time",
-                           false);
+                           ahh::ErrorLog::kNote);
     }
     // the track format does not match the Output format for 5 s while audio runs: a note (the window shows a hint)
     const int tf = engine.hostFormat, of = (int)std::floor(engine.getSlider(136) + 0.5);
@@ -305,7 +305,7 @@ void AhhProcessor::logTick() {
         fmtLogged = tf * 16 + of;
         ahh::ErrorLog::add(std::string("Track format ") + formatName(tf) + ", Output format " + formatName(of) +
                                " – Ahh plays only on a matching track",
-                           false);
+                           ahh::ErrorLog::kNote);
     }
 }
 
@@ -410,7 +410,7 @@ void AhhProcessor::setStateInformation(const void* data, int size) {
     juce::MemoryInputStream is(data, (size_t)size, false);
     if (size < 8 || is.readInt() != kStateMagic) {
         ahh::ErrorLog::add("A project or preset could not be read (not an Ahh state, " + std::to_string(size) + " bytes)",
-                           true);
+                           ahh::ErrorLog::kProblem);
         return;
     }
     const int ns = is.readInt();
@@ -437,7 +437,8 @@ void AhhProcessor::setStateInformation(const void* data, int size) {
         ser.push_back(is.readFloat());
     }
     if (cut)
-        ahh::ErrorLog::add("A project or preset was read only in part (" + std::to_string(size) + " bytes, cut short)", true);
+        ahh::ErrorLog::add("A project or preset was read only in part (" + std::to_string(size) + " bytes, cut short)",
+                           ahh::ErrorLog::kProblem);
     {
         const juce::ScopedLock l(engineLock);
         // project load into an instance that has not run yet: start from a fresh script, so @init sees the stored

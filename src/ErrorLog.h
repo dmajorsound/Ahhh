@@ -9,10 +9,13 @@ namespace ahh {
 // support@dmajorsound.com. Nothing is ever sent by itself.
 //
 // What goes in (see the callers):
-//   problems - the last session ended without closing Ahh (a crash of the host or a forced quit), a macOS crash report
-//              that names Ahh, invalid samples (not a number / infinite) at the output, a project Ahh could not read
+//   severe   - the last session ended without closing Ahh (a crash of the host or a forced quit), a macOS crash report
+//              that names Ahh
+//   problems - invalid samples (not a number / infinite) at the output, a project Ahh could not read
 //   notes    - more work than the audio buffer allows, a failed update download, a track format that does not match
-// Problems make the note in the footer blink until the log was opened; notes are only written down.
+// The note in the footer shows problems with a red dot that stands still - it must not distract during work. Only a
+// severe problem makes it blink, and only for a few seconds after the window opens, until the log was opened once.
+// Notes alone show a gray dot.
 //
 // The file is shared by every instance and every host on the computer (one line per entry, oldest first, at most
 // kMaxLines lines). Where it is: macOS ~/Library/Logs/dmajorsound/Ahh, Windows %APPDATA%\dmajorsound\Ahh\Logs,
@@ -28,19 +31,20 @@ public:
 
     struct Entry {
         juce::Time time;
-        bool problem = false;
+        int level = 0;   // kNote, kProblem or kSevere
         std::string text;
     };
 
     // the host's name for the running mark ("Nuendo 13.0"; set by the first processor)
     static void setHost(const std::string& host);
     // writes one entry (any thread but the audio thread: it takes a lock and writes the file)
-    static void add(const std::string& text, bool problem);
+    enum Level { kNote = 0, kProblem = 1, kSevere = 2 };
+    static void add(const std::string& text, int level);
     // the newest entries first (at most max)
     static std::vector<Entry> recent(int max);
     static int count();       // entries in the log
-    static int problems();    // problems among them
-    static bool unseen();     // a problem newer than the last time the log was opened
+    static int problems();    // problems among them (severe ones included)
+    static bool unseen();     // a severe problem newer than the last time the log was opened
     static void markSeen();   // the log was opened: the note stops blinking (kept in the folder, for every host)
     static void clear();      // empties the log (and forgets the crash reports it listed)
     // changes with every add / clear / markSeen - the window redraws its note when it does

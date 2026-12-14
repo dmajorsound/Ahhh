@@ -206,6 +206,7 @@ void AhhEditor::timerCallback() {
         logChange = cc;
         logToScript();
     }
+    g->g_lgnew = logUnseen && juce::Time::getMillisecondCounterHiRes() - logBlinkFromMs < kBlinkMs ? 1.0 : 0.0;
     // a newly opened editor has empty images: the script must draw a whole frame, whatever it believes is still on screen
     // (it only knew a reopened window by a pause of 0.25 s - a quick close and open in the host left the window blank)
     if (freshEditor) {
@@ -466,7 +467,7 @@ void AhhEditor::logToScript() {
     for (int k = 0; k < (int)rec.size(); k++) {
         g->setString(1010 + k, logWhen(rec[(size_t)k].time).c_str());
         g->setString(1020 + k, rec[(size_t)k].text.c_str());
-        if (rec[(size_t)k].problem) mask |= 1 << k;
+        if (rec[(size_t)k].level >= ahh::ErrorLog::kProblem) mask |= 1 << k;
     }
     const std::string label = p > 0 ? std::to_string(p) + (p == 1 ? " problem logged" : " problems logged")
                                     : std::to_string(n) + (n == 1 ? " note in the log" : " notes in the log");
@@ -475,7 +476,11 @@ void AhhEditor::logToScript() {
                              : "Ahh wrote something down – click to see the log");
     g->g_lgn = (double)n;
     g->g_lgp = (double)p;
-    g->g_lgnew = ahh::ErrorLog::unseen() ? 1.0 : 0.0;
+    // a severe problem that was not seen yet: the dot blinks for kBlinkMs from now (the window opened, or it just
+    // happened) - then it stands still, so it never distracts for long
+    const bool un = ahh::ErrorLog::unseen();
+    if (un && !logUnseen) logBlinkFromMs = juce::Time::getMillisecondCounterHiRes();
+    logUnseen = un;
     g->g_lgsh = (double)rec.size();
     g->g_lgpm = (double)mask;
     g->g_fbw = 0.0;   // the footer is part of the full frame: draw one

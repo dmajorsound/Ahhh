@@ -33,10 +33,11 @@ juce::File crashListFile() { return ErrorLog::folder().getChildFile("crashreport
 juce::File crashScanFile() { return ErrorLog::folder().getChildFile("crashscan.txt"); }
 juce::File runningFolder() { return ErrorLog::folder().getChildFile("running"); }
 
-// one entry as one line: milliseconds since 1970, the time for people, P (problem) or N (note), the text
+// one entry as one line: milliseconds since 1970, the time for people, S (severe), P (problem) or N (note), the text
 juce::String toLine(const ErrorLog::Entry& e) {
     return juce::String(e.time.toMilliseconds()) + "\t" + e.time.formatted("%Y-%m-%d %H:%M:%S") + "\t" +
-           (e.problem ? "P" : "N") + "\t" + juce::String::fromUTF8(e.text.c_str());
+           (e.level >= ErrorLog::kSevere ? "S" : (e.level == ErrorLog::kProblem ? "P" : "N")) + "\t" +
+           juce::String::fromUTF8(e.text.c_str());
 }
 
 bool fromLine(const juce::String& line, ErrorLog::Entry& e) {
@@ -44,7 +45,7 @@ bool fromLine(const juce::String& line, ErrorLog::Entry& e) {
     f.addTokens(line, "\t", "");
     if (f.size() < 4) return false;
     e.time = juce::Time(f[0].getLargeIntValue());
-    e.problem = f[2] == "P";
+    e.level = f[2] == "S" ? ErrorLog::kSevere : (f[2] == "P" ? ErrorLog::kProblem : ErrorLog::kNote);
     // (the text itself never holds a tab, see add)
     e.text = f[3].toStdString();
     return e.time.toMilliseconds() > 0;
@@ -127,7 +128,7 @@ void scanCrashReports() {
         // (the dash as UTF-8 bytes in a std::string: a juce::String made from a char literal takes ASCII only)
         ErrorLog::add((prog + " crashed " + f.getLastModificationTime().formatted("%Y-%m-%d %H:%M")).toStdString() +
                           " \xe2\x80\x93 the macOS crash report names Ahh",
-                      true);
+                      ErrorLog::kSevere);
         crashListFile().appendText(f.getFullPathName() + "\n");
     }
 #endif
@@ -143,7 +144,7 @@ void scanRunningMarks() {
         f.readLines(l);
         const juce::String host = l[0].isNotEmpty() ? l[0] : juce::String("the host");
         // (when that session began is in the mark's second line; the report does not need it)
-        ErrorLog::add((host + " ended without closing Ahh last time (crash or forced quit)").toStdString(), true);
+        ErrorLog::add((host + " ended without closing Ahh last time (crash or forced quit)").toStdString(), ErrorLog::kSevere);
         f.deleteFile();
     }
 }
@@ -186,12 +187,12 @@ void ErrorLog::setHost(const std::string& host) {
     }
 }
 
-void ErrorLog::add(const std::string& text, bool problem) {
+void ErrorLog::add(const std::string& text, int level) {
     std::lock_guard<std::mutex> l(mu);
     refresh(true);
     Entry e;
     e.time = juce::Time::getCurrentTime();
-    e.problem = problem;
+    e.level = level;
     // one line per entry: no tabs or line breaks in the text
     e.text = juce::String::fromUTF8(text.c_str()).replaceCharacters("\t\r\n", "   ").toStdString();
     cache.push_back(e);
@@ -226,7 +227,7 @@ int ErrorLog::problems() {
     std::lock_guard<std::mutex> l(mu);
     refresh(false);
     int n = 0;
-    for (auto& e : cache) n += e.problem ? 1 : 0;
+    for (auto& e : cache) n += e.level >= kProblem ? 1 : 0;
     return n;
 }
 
@@ -234,7 +235,7 @@ bool ErrorLog::unseen() {
     std::lock_guard<std::mutex> l(mu);
     refresh(false);
     for (auto& e : cache)
-        if (e.problem && e.time.toMilliseconds() > seenMs) return true;
+        if (e.level >= kSevere && e.time.toMilliseconds() > seenMs) return true;
     return false;
 }
 
@@ -280,10 +281,10 @@ std::string ErrorLog::report(const std::string& audioInfo) {
         all = cache;
         crashListFile().readLines(reports);
     }
-    r << "Entries (" << (int)all.size() << ", oldest first; P = problem, N = note):\n";
+    r << "Entries (" << (int)all.size() << ", oldest first; S = severe, P = problem, N = note):\n";
     for (auto& e : all)
-        r << e.time.formatted("%Y-%m-%d %H:%M:%S") << "  " << (e.problem ? "P" : "N") << "  "
-          << juce::String::fromUTF8(e.text.c_str()) << "\n";
+        r << e.time.formatted("%Y-%m-%d %H:%M:%S") << "  " << (e.level >= kSevere ? "S" : (e.level == kProblem ? "P" : "N"))
+          << "  " << juce::String::fromUTF8(e.text.c_str()) << "\n";
     // the crash reports the log listed (macOS), each at most 400 KB
     for (auto& p : reports) {
         const juce::File f(p.trim());

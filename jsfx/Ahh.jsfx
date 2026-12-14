@@ -17879,9 +17879,10 @@ function updnote(ty) local(x, w, h, mh, mw, xr, cx, cy)
 );
 // THE LOG NOTE in the footer, after the version: Ahh noticed something - the last session ended without closing Ahh
 // (a crash), the output had invalid samples, a project could not be read ... (see src/ErrorLog.h). The plug-in keeps
-// the log (a text file) and sets: lgn = entries, lgp = problems among them, lgnew = 1 while a problem is not seen yet
-// (the red dot blinks every 0.7 s until the log is opened), string 1003 = the label ("2 problems logged", or "1 note in
-// the log" - then gray), 1004 = its tooltip. A click opens the log panel (lgpan, see lgdraw).
+// the log (a text file) and sets: lgn = entries, lgp = problems among them, string 1003 = the label ("2 problems
+// logged", or "1 note in the log" - then gray), 1004 = its tooltip. The red dot stands still: it must not distract during
+// work. lgnew = 1 only for a severe problem (a crash) not seen yet, and only for 10 s after the window opens - then the
+// dot blinks every 0.7 s. A click opens the log panel (lgpan, see lgdraw).
 // As a JSFX in REAPER nothing sets lgn: nothing is drawn.
 function lgnote(ty) local(x, w, h, cx, cy)
 (

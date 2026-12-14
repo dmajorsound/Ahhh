@@ -66,6 +66,9 @@ private:
 
     // the log note in the footer: the log's change count last handed to the script, and the save dialog
     int logChange = -1;
+    bool logUnseen = false;                       // a severe problem not seen yet (see logToScript)
+    double logBlinkFromMs = -1.0e12;              // its dot blinks from then on ...
+    static constexpr double kBlinkMs = 10000.0;   // ... for 10 s
     void logToScript();
     void logAction(int go);   // what the log panel asked for (lggo)
     void logSaveAs();

@@ -66,6 +66,10 @@ the plug-in into your plug-in folders. The released installers come from the Git
 
 All tests run on a Linux machine without a DAW. They do not replace listening in a host.
 
+- `test/golden.py` – the sound against a frozen reference: every case in `test/cases/`, `test/cases51/` and
+  `test/casesatmos/` (7.1 and Dolby Atmos) rendered with `ahhtools render` and compared with `test/golden/`. Runs in
+  the GitHub build; a release is only published when the sound is unchanged and the layout test finds nothing new
+  (`test/layout_known.txt` lists the findings that were looked at and accepted).
 - `test/runcases.sh` – null test: every case in `test/cases/` and `test/cases51/` through the original script (ysfx,
   `test/refrender.cpp`) and through the generated C++ (`test/natrender.cpp`); the two must be bit-identical.
 - `test/bench/` – `ahhtools shot` (screenshot of the window without a host), `ahhtools perf` (CPU load),

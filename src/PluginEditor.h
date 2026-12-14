@@ -64,6 +64,16 @@ private:
     int quietFrames = 0, quietTick = 0;   // frames in a row without a change on screen (idle: 10 frames a second)
     bool inputSeen = false;               // a mouse or key event since the last frame
 
+    // the log note in the footer: the log's change count last handed to the script, and the save dialog
+    int logChange = -1;
+    bool logUnseen = false;                       // a severe problem not seen yet (see logToScript)
+    double logBlinkFromMs = -1.0e12;              // its dot blinks from then on ...
+    static constexpr double kBlinkMs = 10000.0;   // ... for 10 s
+    void logToScript();
+    void logAction(int go);   // what the log panel asked for (lggo)
+    void logSaveAs();
+    std::unique_ptr<juce::FileChooser> logChooser;
+
     // the automation note last handed to the script (see timerCallback)
     int autoN = -1;
     std::string autoNames;

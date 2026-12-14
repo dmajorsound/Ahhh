@@ -1279,7 +1279,8 @@ fzhold = 0; fzenv = 0; fzgate = 0; fzrs = 1;
 rmenu = smenu = helpon = 0; rpmenu = 0; bmenu = 0; kmenu = 0; icOL = 0; zoomv = 0; fmenu = 0;
 // Tempo tools (Expert), Expert-settings list (Basic), tap, analysis requests
 pXs = 1; rflSel = 0; rflHov = 0; rflHx0 = rflHy0 = rflHx1 = rflHy1 = 0; rflHv0 = rflHv1 = 0; lrnTp = -1; lrnB = 0; lrnW = 0;
-lrnShow = 0; lrnTL = 0; tpon = 0; tmbOn = 0; xpon = 0; tptg = 2; tnsel = 1; dmenu = 0; tapN = 0; tapLast = 0; anaSel = 0;
+lrnShow = 0; lrnTL = 0; tpon = 0; tmbOn = 0; xpon = 0; lgpan = 0; tptg = 2; tnsel = 1; dmenu = 0; tapN = 0; tapLast = 0;
+anaSel = 0;
 anaCmd = 0; anaStp = 0;
 // GUI: keep the framebuffer between frames (partial redraw of the meters when nothing else changed)
 // (vzcX1: the left edge of the Fit / 1:1 chips, see rflTop)
@@ -12214,7 +12215,7 @@ rmenu && !snedit && !vedit ? (
     (gch == 'v' || gch == 'V') && !basic && !vlock && !zoomv ? (
       vopt[12] = (vopt[12] & 512) ? vopt[12] - 512 : vopt[12] + 512;
     );
-    gch == 27 ? ( tpon = 0; xpon = 0; dmenu = 0; helpon = 0; snctx = 0; hlpon = 0; soloM = 0; kovl = 0; );
+    gch == 27 ? ( tpon = 0; xpon = 0; dmenu = 0; helpon = 0; snctx = 0; hlpon = 0; soloM = 0; kovl = 0; lgpan = 0; );
     gch == '?' ? ( kovl = !kovl; ); tabm && gch == '[' ? tabstep(-1); tabm && gch == ']' ? tabstep(1);
     (gch == 116 || gch == 84) && !basic && !learn && !vlock ? (
       vopt[45] = 0; szclr = 1; zmz ? ( vopt[48] = zfit0; (vopt[12] & 512) && !zhid0 ? vopt[12] -= 512; zmz = 0; );
@@ -12745,6 +12746,8 @@ tpin = tpvis && inbox(tpx, tpy, tpSW, tpSH);
 // Motion tab the two did not agree, so clicks went to the module under the panel and the panel got none)
 tpvis && tpSOk && mouse_x >= tpSX0 && mouse_x <= tpSX1 && mouse_y >= tpSY0 && mouse_y <= tpSY1 ? tpin = 1;
 !tpvis ? tpSOk = 0;
+// (the log panel takes the click too, see lgdraw)
+lgclick = 0; lgpan ? ( lgclick = click; click = 0; mouse_wheel = 0; menuused = 1; );
 xpon ? ( pclick = click; click = 0; menuused = 1; ) : ( tpin ? ( pclick = click; click = 0; mouse_wheel = 0; ); );
 // DELAY PRESET menu (opened from the delay heading): geometry from the button, two columns, headings per group
 (basic || (szoom && szoom != 10) || !dmenu) ? ( dmenu = 0; ) : (
@@ -13180,6 +13183,11 @@ pgkey = pgSc * 3.7 + pgDrag * 811.3 + hlpH * 1.3
       + (hlpon && mouse_x >= hkX0 && mouse_x < hkX1 && mouse_y >= hkY0 && mouse_y < hkY1) * 3049.7
           + (hlpon && mouse_x >= mnX0 && mouse_x < mnX1 && mouse_y >= hkY0 && mouse_y < hkY1) * 3061.3;
 pgst ? ( ukey += pgkey; );
+// the log note: blinks like the update note; the panel and its entries
+lgn > 0 ? (
+  ukey += (lgnew ? (floor(time_precise() * 1.6) % 2) * 5179.1 : 0) + lgn * 313.9 + lgp * 317.3 + lgpan * 5189.3 + lgsh * 7.1
+      + lgnew * 331.7;
+);
 updav ? ( ukey += (floor(time_precise() * 1.6) % 2) * 5171.3 + updav * 311.7 + floor(updprog * 100) * 17.3; );
 dofull = pgst ? ( ukey != lastukey || fullcnt <= 0 || gfxgap > 0.25 || lasttip || (mouse_cap & 3) || (lastcap & 3)
     || mouse_wheel != 0 )
@@ -17839,7 +17847,7 @@ function dmlogo(x, y, hU) local(th, lpx0, lpy0, i, j, c)
 function autonote(ty) local(x, w)
 (
   autn > 0 ? (
-    gfx_setfont(7); x = 12 + tws(#verstr) + 18;
+    gfx_setfont(7); x = 12 + tws(#verstr) + 18 + (lgn > 0 ? lgnw + 14 : 0);
     w = WT - 20 - 10 * LGW / LGH - tws("dmajorsound.com") - 40 - (updav ? 170 : 0) - x;
     w > 60 ? ( col(cAMB, 1); CIF(x + 3, ty, 2.6, 1); col(cTEXT, 1); txtfit(1002, x + 10, ty, w - 10); );
   );
@@ -17868,6 +17876,72 @@ function updnote(ty) local(x, w, h, mh, mw, xr, cx, cy)
     h && click ? ( updgo = 1; click = 0; );
     h && rclick ? ( updgo = 2; rclick = 0; );
   );
+);
+// THE LOG NOTE in the footer, after the version: Ahh noticed something - the last session ended without closing Ahh
+// (a crash), the output had invalid samples, a project could not be read ... (see src/ErrorLog.h). The plug-in keeps
+// the log (a text file) and sets: lgn = entries, lgp = problems among them, string 1003 = the label ("2 problems
+// logged", or "1 note in the log" - then gray), 1004 = its tooltip. The red dot stands still: it must not distract during
+// work. lgnew = 1 only for a severe problem (a crash) not seen yet, and only for 10 s after the window opens - then the
+// dot blinks every 0.7 s. A click opens the log panel (lgpan, see lgdraw).
+// As a JSFX in REAPER nothing sets lgn: nothing is drawn.
+function lgnote(ty) local(x, w, h, cx, cy)
+(
+  lgn > 0 ? (
+    gfx_setfont(7); w = tws(1003) + 12; x = 12 + tws(#verstr) + 18;
+    lgnx = x - 3; lgny = ty; lgnw = w + 6;
+    h = inbox(x - 3, ty - 6, w + 6, 12);
+    cx = gox + (x + 3) * gs - 0.5; cy = goy + ty * gs - 0.5;
+    lgp > 0 ? ( gfx_r = 1; gfx_g = 0.45; gfx_b = 0.42; gfx_a = 1; ) : ( col(cMUTED, 1); );
+    !lgnew || lgpan || h || floor(time_precise() * 1.6) % 2 == 0 ? gfx_circle(cx, cy, 2.6 * gs, 1, 1);
+    lgp > 0 ? ( gfx_a = h || lgpan ? 1 : 0.9; ) : ( col(h || lgpan ? cTEXT : cMUTED, 1); );
+    gfx_setfont(7); txt(1003, x + 10, ty, 0);
+    !lgpan ? ( h ? ( sprintf(#lgtt, "%s", 1004); tipbox(x - 3, ty - 6, w + 6, 12, #lgtt); ); );
+    h && click ? ( lgpan = 1; lggo = 1; click = 0; );
+  ) : ( lgnw = 0; lgpan = 0; );
+);
+// THE LOG PANEL, above the note: the newest entries (strings 1010 + k = time, 1020 + k = text, lgsh of them; bit k of
+// lgpm = entry k is a problem: red dot, else gray), then
+// Save log file ... / Email support / Clear. The plug-in does the work: lggo 2 = save, 3 = email, 4 = clear (1 = opened).
+function lgdraw() local(pw, ph, px, py, k, iy, by, nm)
+(
+  tipon = 0; click = lgclick;
+  nm = lgn - lgsh;
+  pw = 440; ph = 54 + lgsh * 20 + (nm > 0 ? 16 : 0) + 46;
+  px = min(max(6, lgnx - 6), WT - pw - 6);
+  py = lgny - 14 - ph;
+  col(cINK, 0.12); RR(px + 2, py + 4, pw, ph, 8);
+  col(cSURF, 1); RR(px, py, pw, ph, 8); col(cBORD, 1); RRO(px, py, pw, ph, 8);
+  col(cTEXT, 1); gfx_setfont(2); txt("Ahh log", px + 12, py + 15, 0);
+  col(cMUTED, 1); gfx_setfont(7); txt("Problems Ahh noticed on this computer. Nothing is sent by itself.", px + 12, py + 31, 0);
+  closex(px + pw - 18, py + 16);
+  k = 0;
+  loop(lgsh,
+    iy = py + 54 + k * 20;
+    lgpm & (2 ^ k) ? ( gfx_r = 1; gfx_g = 0.45; gfx_b = 0.42; gfx_a = 1; ) : ( col(cMUTED, 1); ); CI(px + 16, iy, 2.6, 1);
+    col(cMUTED, 1); gfx_setfont(4); txt(1010 + k, px + 26, iy, 0);
+    col(cTEXT, 1); gfx_setfont(6); txtfit(1020 + k, px + 98, iy, pw - 110);
+    // a text cut short: the whole of it as the row's tooltip
+    tws(1020 + k) > pw - 110 && inbox(px + 12, iy - 10, pw - 24, 20) ? (
+      tipbox(px + 12, iy - 10, pw - 24, 20, 1020 + k); tipforce = 1;
+    );
+    col(cHAIR, 1); LN(px + 12, iy + 10, px + pw - 12, iy + 10);
+    k += 1;
+  );
+  nm > 0 ? (
+    col(cMUTED, 1); gfx_setfont(7); sprintf(#lgmt, "+ %d older in the log file", nm);
+    txt(#lgmt, px + 26, py + 54 + lgsh * 20, 0);
+  );
+  by = py + ph - 38;
+  chip(px + 12, by, 128, 20, "Save log file", 1, cSRC) ? ( lggo = 2; );
+  tipbox(px + 12, by, 128, 20, "Save the log as a text file - with the Ahh version, host, system and track format");
+  chip(px + 148, by, 116, 20, "Email support", 0, cTEXT) ? ( lggo = 3; );
+  tipbox(px + 148, by, 116, 20, "Saves the log file, shows it, and opens a new email to support@dmajorsound.com - attach the file");
+  chip(px + pw - 76, by, 64, 20, "Clear", 0, cTEXT) ? ( lggo = 4; );
+  tipbox(px + pw - 76, by, 64, 20, "Empty the log - the note in the footer goes away");
+  col(cMUTED, 1); gfx_setfont(7); txt("Send it to support@dmajorsound.com", px + pw / 2, py + ph - 9, 1);
+  // outside or × = close
+  click && (!inbox(px, py, pw, ph) || inbox(px + pw - 28, py + 6, 20, 20)) ? ( lgpan = 0; );
+  click = 0;
 );
 // Footer: hairline, then the dmajorsound mark in the bottom right corner with "dmajorsound.com" to its left
 // (the same in every dmajorsound plugin; the mark stays 8 units clear of the window resize corner)
@@ -18377,13 +18451,15 @@ lkhit ? (
 );
 // footer
 !szoom ? (
-  dmfoot(LH - 15.5, LH - 8); col(cMUTED, 1); gfx_setfont(7); txt(#verstr, 12, LH - 8, 0); autonote(LH - 8); updnote(LH - 8);
+  dmfoot(LH - 15.5, LH - 8); col(cMUTED, 1); gfx_setfont(7); txt(#verstr, 12, LH - 8, 0); updnote(LH - 8); lgnote(LH - 8);
+  autonote(LH - 8);
 );
 // tabs: room view and tab row at the page scale, above the module
 tabm && szoom ? ( !vgone ? gfxp4(); !zoomv && !vgone ? viewgrp(VX + VW - 78 - 210, VY + 12 - 17); tabrow();
   // the footer also in Tabs
   !zoomv ? (
-    dmfoot(HT - 15.5, HT - 8); col(cMUTED, 1); gfx_setfont(7); txt(#verstr, 12, HT - 8, 0); autonote(HT - 8); updnote(HT - 8);
+    dmfoot(HT - 15.5, HT - 8); col(cMUTED, 1); gfx_setfont(7); txt(#verstr, 12, HT - 8, 0); updnote(HT - 8); lgnote(HT - 8);
+    autonote(HT - 8);
   );
   );
 szoom ? (                                                    // back to the zoom scale for the section
@@ -19506,7 +19582,7 @@ gfxp15();
   // an open menu, panel or page lies on top: no repaint of the section through it - the next frame is a full one
   // + the Motion, Free field and Reflector menus and the keys page
   ovlon = fmmenu || fnOn || vwmenu || rsave || rmenu || smenu || fmenu || bmenu || kmenu || wmenu || emenu || helpon || xpon
-      || dmenu || tpvis || snedit || shpin || shcur || hlpon || snctx || mpmenu || ffpmenu || rpmenu || kovl;
+      || lgpan || dmenu || tpvis || snedit || shpin || shcur || hlpon || snctx || mpmenu || ffpmenu || rpmenu || kovl;
   iokey += floor(dbs(qPK[2]) * 2) * 47 + floor(dbs(qPK[3]) * 2) * 53 + floor(dbs(qPK[4]) * 2) * 59 + floor(dbs(qPK[15]) * 2)
       * 61;
   // (the Atmos loudspeakers after Rs)
@@ -19603,7 +19679,14 @@ udone = 0;
 (hlpon || kovl) && tabm && szoom ? (
   gs = gsN; gox = goxN; goy = goyN; WT = WTN; HT = HTN; setfonts(); mx = (mouse_x - gox) / gs; my = (mouse_y - goy) / gs;
 );
-hlpon && dofull ? ( tipon = 0; hlpdraw(); );   // (a page that stands still is kept in the frame)
+hlpon && dofull ? ( tipon = 0; hlpdraw(); );
+// the log panel over everything, on the scale of the footer it belongs to
+lgpan && lgn > 0 && dofull && !zoomv && (!szoom || tabm) ? (
+  tabm && szoom ? (
+    gs = gsN; gox = goxN; goy = goyN; WT = WTN; HT = HTN; setfonts(); mx = (mouse_x - gox) / gs; my = (mouse_y - goy) / gs;
+  );
+  lgdraw();
+);   // (a page that stands still is kept in the frame)
 kovl && dofull ? ( tipon = 0; kovldraw(); );
 kovlw = kovl; hlpw = hlpon; snctxw = snctx;   // (the frame after closing a page or menu is a full one too)
 // ---- notify REAPER about this frame's gesture changes (one call per frame keeps the touch alive) ----

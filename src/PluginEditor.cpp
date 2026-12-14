@@ -200,6 +200,13 @@ void AhhEditor::timerCallback() {
             g->g_fbw = 0.0;   // the footer is part of the full frame: draw one
         }
     }
+    // THE LOG NOTE (see ErrorLog.h and lgnote in the script): whenever the log changed - here or in another instance or
+    // host - the label, its tooltip and the newest entries go to the script
+    if (const int cc = ahh::ErrorLog::changeCount(); cc != logChange) {
+        logChange = cc;
+        logToScript();
+    }
+    g->g_lgnew = logUnseen && juce::Time::getMillisecondCounterHiRes() - logBlinkFromMs < kBlinkMs ? 1.0 : 0.0;
     // a newly opened editor has empty images: the script must draw a whole frame, whatever it believes is still on screen
     // (it only knew a reopened window by a pause of 0.25 s - a quick close and open in the host left the window blank)
     if (freshEditor) {
@@ -240,6 +247,11 @@ void AhhEditor::timerCallback() {
         g->g_updgo = 0.0;
         if (menu) updateMenu();
         else updateClick();
+    }
+    if (g->g_lggo != 0.0) {   // the log panel: 1 opened, 2 save, 3 email, 4 clear
+        const int go = (int)g->g_lggo;
+        g->g_lggo = 0.0;
+        logAction(go);
     }
     if (g->g_mango != 0.0) {   // Help: "Read manual"
         g->g_mango = 0.0;
@@ -429,4 +441,90 @@ void AhhEditor::updateMenu() {
                                              });
         }
     });
+}
+
+// ---- the log note in the footer (see ErrorLog.h) ----
+// "Today 09:41", "Yesterday 18:03", "Dec 12 18:03" (an older year: "2025 Dec 12")
+static std::string logWhen(const juce::Time& t) {
+    const juce::Time now = juce::Time::getCurrentTime();
+    const auto day = [](const juce::Time& x) { return x.getYear() * 400 + x.getDayOfYear(); };
+    const juce::Time yesterday = now - juce::RelativeTime::days(1);
+    if (day(t) == day(now)) return ("Today " + t.formatted("%H:%M")).toStdString();
+    if (day(t) == day(yesterday)) return ("Yesterday " + t.formatted("%H:%M")).toStdString();
+    if (t.getYear() == now.getYear())
+        return (t.getMonthName(true) + " " + juce::String(t.getDayOfMonth()) + " " + t.formatted("%H:%M")).toStdString();
+    return (juce::String(t.getYear()) + " " + t.getMonthName(true) + " " + juce::String(t.getDayOfMonth())).toStdString();
+}
+
+// the log as the script shows it: lgn entries, lgp problems among them, lgnew = something new (the dot blinks),
+// lgsh rows in the panel (strings 1010 + k time, 1020 + k text, newest first; bit k of lgpm = row k is a problem),
+// string 1003 = the label, 1004 = its tooltip
+void AhhEditor::logToScript() {
+    auto* g = proc.engine.gen.get();
+    const int n = ahh::ErrorLog::count(), p = ahh::ErrorLog::problems();
+    const auto rec = ahh::ErrorLog::recent(5);
+    int mask = 0;
+    for (int k = 0; k < (int)rec.size(); k++) {
+        g->setString(1010 + k, logWhen(rec[(size_t)k].time).c_str());
+        g->setString(1020 + k, rec[(size_t)k].text.c_str());
+        if (rec[(size_t)k].level >= ahh::ErrorLog::kProblem) mask |= 1 << k;
+    }
+    const std::string label = p > 0 ? std::to_string(p) + (p == 1 ? " problem logged" : " problems logged")
+                                    : std::to_string(n) + (n == 1 ? " note in the log" : " notes in the log");
+    g->setString(1003, label.c_str());
+    g->setString(1004, p > 0 ? "Ahh noticed a problem – click to see the log and save it for support@dmajorsound.com"
+                             : "Ahh wrote something down – click to see the log");
+    g->g_lgn = (double)n;
+    g->g_lgp = (double)p;
+    // a severe problem that was not seen yet: the dot blinks for kBlinkMs from now (the window opened, or it just
+    // happened) - then it stands still, so it never distracts for long
+    const bool un = ahh::ErrorLog::unseen();
+    if (un && !logUnseen) logBlinkFromMs = juce::Time::getMillisecondCounterHiRes();
+    logUnseen = un;
+    g->g_lgsh = (double)rec.size();
+    g->g_lgpm = (double)mask;
+    g->g_fbw = 0.0;   // the footer is part of the full frame: draw one
+}
+
+// the file name for a saved log: Ahh_log_2026-12-14_0941.txt
+static juce::String logFileName() { return "Ahh_log_" + juce::Time::getCurrentTime().formatted("%Y-%m-%d_%H%M") + ".txt"; }
+
+void AhhEditor::logAction(int go) {
+    if (go == 1) ahh::ErrorLog::markSeen();
+    else if (go == 4) ahh::ErrorLog::clear();
+    else if (go == 2) logSaveAs();
+    else if (go == 3) {
+        // EMAIL SUPPORT: the file goes to the desktop (else the home folder) and is shown there, then a new email to
+        // support opens in the mail program. An email link cannot carry a file: the person attaches it.
+        juce::File dir = juce::File::getSpecialLocation(juce::File::userDesktopDirectory);
+        if (!dir.isDirectory()) dir = juce::File::getSpecialLocation(juce::File::userHomeDirectory);
+        const juce::File f = dir.getChildFile(logFileName());
+        if (!ahh::ErrorLog::saveReport(f, proc.audioInfo())) {
+            logSaveAs();   // (no right to write there, e.g. a sandboxed host: the person chooses where)
+            return;
+        }
+        if (std::getenv("AHH_TEST_NOBROWSER") != nullptr) return;
+        f.revealToUser();
+        const juce::String subject = "Ahh " JucePlugin_VersionString " log";
+        const juce::String body = "Hello,\n\nwhat I did when it happened:\n\n\nThe log is attached (" + f.getFileName() +
+                                  ", saved on the " + (dir.getFileName().isNotEmpty() ? dir.getFileName() : "computer") +
+                                  ").\n";
+        juce::Process::openDocument("mailto:support@dmajorsound.com?subject=" + juce::URL::addEscapeChars(subject, false) +
+                                        "&body=" + juce::URL::addEscapeChars(body, false),
+                                    {});
+    }
+}
+
+// SAVE LOG FILE: the system's save dialog (desktop and a dated name to start with); the saved file is shown
+void AhhEditor::logSaveAs() {
+    const juce::File start = juce::File::getSpecialLocation(juce::File::userDesktopDirectory).getChildFile(logFileName());
+    logChooser = std::make_unique<juce::FileChooser>("Ahh: save the log for support@dmajorsound.com", start, "*.txt");
+    juce::Component::SafePointer<AhhEditor> self(this);
+    logChooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles |
+                                juce::FileBrowserComponent::warnAboutOverwriting,
+                            [self](const juce::FileChooser& fc) {
+                                const juce::File f = fc.getResult();
+                                if (self == nullptr || f == juce::File()) return;
+                                if (ahh::ErrorLog::saveReport(f, self->proc.audioInfo())) f.revealToUser();
+                            });
 }

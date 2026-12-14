@@ -1,6 +1,7 @@
 // The update check and the download of a newer installer: see UpdateCheck.h. Everything that comes from the network
 // is checked before it is used: tags, page addresses and file addresses must have exactly the expected form.
 #include "UpdateCheck.h"
+#include "ErrorLog.h"
 #include <juce_data_structures/juce_data_structures.h>
 #include <cstring>
 #include <memory>
@@ -179,6 +180,8 @@ struct Job final : juce::Thread {
     }
     void fail(const juce::File& part, const std::string& why) {
         part.deleteFile();
+        // (a note in the log, see ErrorLog.h - the footer says so as well)
+        ahh::ErrorLog::add("Update download failed: " + why, ahh::ErrorLog::kNote);
         std::lock_guard<std::mutex> l(d_mu);
         d_state = 3;
         d_err = why;

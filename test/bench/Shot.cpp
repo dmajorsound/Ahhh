@@ -48,6 +48,41 @@ int shot_main(int argc, char** argv) {
                         x.fromFirstOccurrenceOf(":", false, false).getDoubleValue());
     }
     audio(4);
+    // the footer notes the plug-in sets: AHH_TEST_UPD="1.6.0" = an update note, AHH_TEST_LOG="<entries>,<problems>,<new 0/1>"
+    // = the log note with made-up entries (the first <problems> of them are problems)
+    if (const char* u = std::getenv("AHH_TEST_UPD")) {
+        g->setString(1000, u);
+        g->setString(1001, "update");
+        g->g_updav = 1.0;
+    }
+    if (const char* t = std::getenv("AHH_TEST_LOG")) {
+        int n = 0, p = 0, isNew = 1;
+        std::sscanf(t, "%d,%d,%d", &n, &p, &isNew);
+        static const char* times[] = { "Today 09:41", "Today 09:12", "Dec 12 18:03", "Dec 12 17:55", "Dec 11 10:20" };
+        static const char* texts[] = {
+            "Invalid samples at the output (NaN or infinite) – Ahh muted 3 blocks",
+            "Nuendo 13.0.40 (VST3) ended without closing Ahh last time (crash or forced quit)",
+            "A project or preset was read only in part (2048 bytes, cut short)",
+            "Too slow for the audio buffer: 4 blocks in one second, up to 132 % of the buffer time",
+            "Update download failed: the connection broke off",
+        };
+        const int sh = jmin(n, 5);
+        for (int i = 0; i < sh; i++) {
+            g->setString(1010 + i, times[i]);
+            g->setString(1020 + i, texts[i]);
+        }
+        int mask = 0;
+        for (int i = 0; i < jmin(p, sh); i++) mask |= 1 << i;
+        const std::string lab = p > 0 ? std::to_string(p) + (p == 1 ? " problem logged" : " problems logged")
+                                      : std::to_string(n) + (n == 1 ? " note in the log" : " notes in the log");
+        g->setString(1003, lab.c_str());
+        g->setString(1004, "Ahh noticed a problem – click to see the log and save it for support@dmajorsound.com");
+        g->g_lgn = n;
+        g->g_lgnew = isNew;
+        g->g_lgsh = sh;
+        g->g_lgp = p;
+        g->g_lgpm = mask;
+    }
     ahh::JuceGfx gfx(*g);
     auto frame = [&](double mx, double my, int cap) {
         g->fakeTime += 1.0 / 30.0;

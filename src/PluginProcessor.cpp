@@ -283,7 +283,7 @@ void AhhProcessor::logTick() {
     const double now = juce::Time::getMillisecondCounterHiRes();
     if (const int bad = badBlocks.exchange(0); bad > 0 && now - lastBadLogMs > 600000.0) {
         lastBadLogMs = now;
-        ahh::ErrorLog::add("Invalid samples at the output (NaN or infinite) in " + std::to_string(bad) +
+        ahh::ErrorLog::add("Invalid samples at the output (NaN or infinite) – Ahh muted " + std::to_string(bad) +
                                (bad == 1 ? " block" : " blocks"),
                            ahh::ErrorLog::kProblem);
     }
@@ -350,7 +350,12 @@ template <class Real> void AhhProcessor::process(juce::AudioBuffer<Real>& buffer
         Real z = 0;
         for (int c = 0; c < no; c++)
             for (int i = 0; i < n; i++) z += outs[c][i] * (Real)0;
-        if (z != z) badBlocks.fetch_add(1, std::memory_order_relaxed);
+        // such a block is muted (Bernd's decision): a NaN is no sound but a calculation error - passed on, it can
+        // break every reverb or limiter after Ahh until the project is loaded again. In normal work nothing changes.
+        if (z != z) {
+            for (int c = 0; c < no; c++) std::fill(outs[c], outs[c] + n, (Real)0);
+            badBlocks.fetch_add(1, std::memory_order_relaxed);
+        }
     }
     // ... and the time the block took against its own length (not while the host renders offline)
     if (!isNonRealtime() && sampleRateNow > 0.0 && n > 0) {

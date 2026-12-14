@@ -11,7 +11,8 @@ namespace ahh {
 // What goes in (see the callers):
 //   severe   - the last session ended without closing Ahh (a crash of the host or a forced quit), a macOS crash report
 //              that names Ahh
-//   problems - invalid samples (not a number / infinite) at the output, a project Ahh could not read
+//   problems - invalid samples (not a number / infinite) at the output (the block is muted), a project Ahh could
+//              not read
 //   notes    - more work than the audio buffer allows, a failed update download, a track format that does not match
 // The note in the footer shows problems with a red dot that stands still - it must not distract during work. Only a
 // severe problem makes it blink, and only for a few seconds after the window opens, until the log was opened once.

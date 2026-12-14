@@ -60,7 +60,7 @@ int shot_main(int argc, char** argv) {
         std::sscanf(t, "%d,%d,%d", &n, &p, &isNew);
         static const char* times[] = { "Today 09:41", "Today 09:12", "Dec 12 18:03", "Dec 12 17:55", "Dec 11 10:20" };
         static const char* texts[] = {
-            "Invalid samples at the output (NaN or infinite) in 3 blocks",
+            "Invalid samples at the output (NaN or infinite) – Ahh muted 3 blocks",
             "Nuendo 13.0.40 (VST3) ended without closing Ahh last time (crash or forced quit)",
             "A project or preset was read only in part (2048 bytes, cut short)",
             "Too slow for the audio buffer: 4 blocks in one second, up to 132 % of the buffer time",

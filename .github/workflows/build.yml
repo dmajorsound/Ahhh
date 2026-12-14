@@ -39,6 +39,43 @@ jobs:
           python3 -m pip install --quiet fonttools
           python3 tools/check_fonts.py jsfx/Ahh.jsfx
 
+  sound-and-layout:
+    name: Sound unchanged, layout clean (test tools on Linux)
+    # builds the test tools (the engine and the window code without a host) and runs the two checks that need them:
+    #   test/golden.py        every reference case (stereo, 5.1, 7.1, Atmos) against the frozen sound in test/golden/
+    #   check_scales.sh       18 views at 100 / 125 / 150 / 200 %, light and dark: no new overlapping or cut texts
+    #                         (the findings in test/layout_known.txt were looked at and accepted)
+    # A release is only published when this job passes.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: ${{ env.JUCE_COMMIT }}
+          path: juce
+      - name: Libraries JUCE needs on Linux
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libfreetype-dev libfontconfig1-dev libx11-dev libxext-dev libxrandr-dev \
+            libxinerama-dev libxcursor-dev libxrender-dev libasound2-dev libcurl4-openssl-dev
+      - name: Build the test tools
+        run: |
+          cmake -S test/bench -B test/bench/build -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$GITHUB_WORKSPACE/juce"
+          cmake --build test/bench/build --target ahhtools -j 4
+      - name: The sound is unchanged (null test against the frozen reference)
+        run: python3 test/golden.py test/bench/build/ahhtools_artefacts/Release/ahhtools
+      - name: No new layout findings (light and dark)
+        run: |
+          T=test/bench/build/ahhtools_artefacts/Release/ahhtools
+          KNOWN=test/layout_known.txt tools/check_scales.sh $T "$RUNNER_TEMP/light"
+          DARK=1 KNOWN=test/layout_known.txt tools/check_scales.sh $T "$RUNNER_TEMP/dark"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: layout_screenshots
+          path: ${{ runner.temp }}/*/*.png
+
   macos:
     name: macOS (Apple Silicon + Intel)
     # built on an Intel Mac (GitHub's Apple Silicon machines often have long queues); the result is still a
@@ -200,7 +237,7 @@ jobs:
   # "Run workflow" with a tag (e.g. v1.0.1) publishes the installers as a GitHub release
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.release != ''
-    needs: [ check-translation, macos, windows ]
+    needs: [ check-translation, sound-and-layout, macos, windows ]
     runs-on: ubuntu-latest
     permissions:
       contents: write

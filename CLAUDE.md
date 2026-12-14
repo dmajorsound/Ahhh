@@ -31,6 +31,8 @@ the plugin, the code and the commits in American English.
   `native.cpp` (hand-ported hot loops `ahh_taps` / `ahh_xtaps`, bit-identical to the script).
 - `tools/` – transpiler (`eelgen.py`, `eelparse.py`, `eellex.py`, `transpile.py`) and checks.
 - `test/` – reference cases (`cases/` stereo, `cases51/` 5.1), test host (`host/`), test tools (`bench/`, see below).
+- `src/ErrorLog.cpp` – the log behind the red note in the footer (crashes, invalid output, unreadable states; export
+  for support@dmajorsound.com). Self-test: `ahh_log_test` (in the GitHub build). Screenshots: `AHH_TEST_LOG` in `ahhtools shot`.
 - `installer/` – macOS pkg/dmg and Windows Inno Setup; `release_notes.md`.
 - `.github/workflows/build.yml` – builds every format and makes the release.
 - Manual and product page live in another repo: `dmajorsound/website_software`, `software/ahh/manual.html` and

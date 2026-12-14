@@ -57,12 +57,15 @@ EEL traps that have bitten before:
 
 ## Checks before anything goes out
 
-- Sound: `test/runcases.sh` renders the reference cases; stereo and 5.1 must stay bit-identical unless the change is
-  meant to change the sound (then say where and by how much).
+- Sound: `python3 test/golden.py <ahhtools>` renders every reference case (`cases/` stereo, `cases51/` 5.1,
+  `casesatmos/` 7.1 and Atmos) and compares it with the frozen sound in `test/golden/`; it must say "unchanged" unless
+  the change is meant to change the sound (then say where and by how much, and freeze it again with `--update` after
+  Bernd's OK). `test/runcases.sh` checks that the generated C++ plays exactly like the script (stereo and 5.1).
 - Layout: draw the views with `ahhtools shot` and `AHH_TEST_TEXTLOG`, then `python3 tools/check_layout.py logs/*.txt` (no
   overlaps, no cut texts). `tools/check_scales.sh <ahhtools>` does 18 views at 100/125/150/200 % (`DARK=1` for the dark
-  look). Also look at the screenshots yourself – Bernd wants a double check for design and text errors, in every
-  module, tab and window, light and dark. Light mode is WHITE, never gray (header and footer stay gray).
+  look; `KNOWN=test/layout_known.txt` fails only on findings not looked at and accepted before). Also look at the
+  screenshots yourself – Bernd wants a double check for design and text errors, in every module, tab and window,
+  light and dark. Light mode is WHITE, never gray (header and footer stay gray).
 - Performance: `ahhtools perf 8 20 case.txt` (9.1.6) – compare before / after on this machine.
 - Be honest about what was tested: everything here runs on a Linux test machine, not in Nuendo.
 
@@ -76,6 +79,7 @@ more than -j4 can run out of memory). Binary: `test/bench/build/ahhtools_artefac
 - `ahhtools perf fmt seconds [sliders.txt]` – load in % of one core (mean, p99, max).
 - `ahhtools hot fmt out.f64 amp [slider value]...` then `tools/twotone.py out.f64 channels` – distortion with a hot input
   (`GUARD=1` = Input Guard on).
+- `ahhtools render case.txt out.f64` – one reference case (built-in 3 s test signal), used by `test/golden.py`.
 - `ahhbench` – time per frame of the window while the mouse drags.
 - C++ in `src/`, `test/` and `tests/` is formatted with `clang-format -i` (rules in `.clang-format`; not `gen/`).
 Formats: 0 stereo, 1 5.1, 2 7.1, 3 5.1.2, 4 5.1.4, 5 7.1.2, 6 7.1.4, 7 9.1.4, 8 9.1.6 (slider 136).
@@ -96,7 +100,8 @@ Formats: 0 stereo, 1 5.1, 2 7.1, 3 5.1.2, 4 5.1.4, 5 7.1.2, 6 7.1.4, 7 9.1.4, 8 
    `README.md`, `jsfx/Ahh.jsfx` line 4 and the footer string (`#verstr`); transpile.
 2. Commit as `git -c user.name="Bernd Dormayer" -c user.email="noreply@dmajorsound.com" commit`.
 3. Push main, check `git ls-remote origin refs/heads/main` equals the local HEAD.
-4. `gh workflow run build.yml -R dmajorsound/Ahhh --ref main -f release=vX.Y.Z`, wait for it to finish.
+4. `gh workflow run build.yml -R dmajorsound/Ahhh --ref main -f release=vX.Y.Z`, wait for it to finish. The job
+   "Sound unchanged, layout clean" must pass, or no release is published.
 5. Links: `gh api repos/dmajorsound/Ahhh/releases/tags/vX.Y.Z -q '.assets[].browser_download_url'`
    (Mac dmg, Windows exe, both uninstallers).
 6. Manual / product page in `website_software` when features change (EN and DE; version in the manual header).

@@ -62,10 +62,32 @@ def check(path):
                 out.append('TOUCH    "%s" and "%s" at y %d: gap %.1f px' % (a[8], b[8], a[4], -ox))
     return len(vis), out
 
-bad = 0
-for p in sys.argv[1:]:
+# KNOWN FINDINGS (for the automatic test in the GitHub build): --known FILE lists findings that were looked at and
+# accepted (one "log name<TAB>finding" per line, written by --write-known FILE). They are shown as "known" and do not
+# count; the exit code is 1 when there is any NEW finding. Without these options the test reports as before.
+args, known, write = [], None, None
+it = iter(sys.argv[1:])
+for a in it:
+    if a == '--known': known = next(it)
+    elif a == '--write-known': write = next(it)
+    else: args.append(a)
+acc = set()
+if known:
+    acc = set(l.rstrip('\n') for l in open(known, encoding='utf-8') if l.strip() and not l.startswith('#'))
+bad, seen = 0, []
+for p in args:
     n, out = check(p)
-    bad += len(out)
-    print('%-28s %3d texts  %s' % (p.split('/')[-1], n, 'ok' if not out else '%d findings' % len(out)))
-    for o in sorted(set(out)): print('    ' + o)
+    name = p.split('/')[-1]
+    new = [o for o in sorted(set(out)) if name + '\t' + o not in acc]
+    seen += [name + '\t' + o for o in sorted(set(out))]
+    bad += len(new)
+    print('%-28s %3d texts  %s' % (name, n, 'ok' if not out else ('%d findings' % len(new) if new else 'known only')))
+    for o in sorted(set(out)): print('    ' + o + ('' if o in new else '   (known)'))
+if write:
+    with open(write, 'w', encoding='utf-8') as f:
+        f.write('# Layout findings that were looked at and accepted (tools/check_layout.py --known). Regenerate with\n'
+                '# --write-known only after looking at every new one in the screenshots.\n')
+        for l in seen: f.write(l + '\n')
 print('findings', bad)
+# (without --known the test only reports, as before)
+sys.exit(1 if known and bad else 0)

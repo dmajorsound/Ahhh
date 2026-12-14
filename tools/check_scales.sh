@@ -4,7 +4,7 @@
 # Needs the offscreen renderer of the test bench ("ahhtools shot" in test/bench: the engine and the window code
 # without a host), built from the current sources:
 #     tools/check_scales.sh test/bench/build/ahhtools_artefacts/Release/ahhtools [out dir]
-# DARK=1 draws the dark look, SCALES="100 150" limits the scales.
+# DARK=1 draws the dark look, SCALES="100 150" limits the scales, KNOWN=test/layout_known.txt fails only on new findings.
 # Clicks are in the 760-wide design space, so one list of views serves every scale.
 set -e
 R="$1"; OUT="${2:-/tmp/ahh_scales}"; HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -40,4 +40,6 @@ for S in ${SCALES:-100 125 150 200}; do
       "$R" shot "$OUT/${N}_$S.png" $W $H ${DARK:-0} "$C;idle 6" >/dev/null 2>&1 || echo "FAILED $N $S"
   done
 done
-python3 "$HERE/check_layout.py" "$OUT"/*.txt | grep -v " ok$"
+# KNOWN=file: findings listed there were looked at and accepted; the script then fails (exit 1) on any new one
+python3 "$HERE/check_layout.py" ${KNOWN:+--known "$KNOWN"} "$OUT"/*.txt | grep -v " ok$"
+exit "${PIPESTATUS[0]}"

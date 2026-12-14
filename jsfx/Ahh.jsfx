@@ -18603,6 +18603,9 @@ rmenu ? (
     gsS = gs; goxS = gox; goyS = goy; mxS = mx; myS = my; WTS = WT; HTS = HT; gs = gsN; gox = goxN; goy = goyN; WT = WTN;
     HT = HTN; setfonts(); mx = (mouse_x - gox) / gs; my = (mouse_y - goy) / gs;
   );
+  // the window behind the open list is dimmed (as behind a dialog): what the list cuts at its edges reads as background
+  // (black: cINK is light in the dark look and would lighten it)
+  col(0x000000, darkmode ? 0.25 : 0.08); R(-2000, -2000, 6000, 6000);
   col(cINK, 0.12); RR(roommx + 1, roommy + 3, roommw, roommh, 8);
   col(cSURF, 1); RR(roommx, roommy, roommw, roommh, 8); col(cBORD, 1); RRO(roommx, roommy, roommw, roommh, 8);
   // header: search field + Save room

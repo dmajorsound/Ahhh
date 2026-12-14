@@ -1,0 +1,95 @@
+# Layout findings that were looked at and accepted (tools/check_layout.py --known). Regenerate with
+# --write-known only after looking at every new one in the screenshots.
+learn_100.txt	OUTSIDE  "+0.38" at -86389,54 width 19 (window 760x574)
+learn_100.txt	OUTSIDE  "-12.3" at -86387,38 width 18 (window 760x574)
+learn_100.txt	OUTSIDE  "-14.0" at -86387,27 width 18 (window 760x574)
+learn_100.txt	OUTSIDE  "0.0" at -86368,115 width 10 (window 760x574)
+learn_100.txt	OUTSIDE  "0.0" at -86428,115 width 10 (window 760x574)
+learn_100.txt	OUTSIDE  "100 %" at -86313,115 width 22 (window 760x574)
+learn_100.txt	OUTSIDE  "100" at -86355,96 width 10 (window 760x574)
+learn_100.txt	OUTSIDE  "10k" at -86370,96 width 10 (window 760x574)
+learn_100.txt	OUTSIDE  "1k" at -86362,96 width 6 (window 760x574)
+learn_100.txt	OUTSIDE  "?" at -86308,8 width 2 (window 760x574)
+learn_100.txt	OUTSIDE  "Corr" at -86352,53 width 12 (window 760x574)
+learn_100.txt	OUTSIDE  "Dry / wet" at -86315,139 width 26 (window 760x574)
+learn_100.txt	OUTSIDE  "In dB" at -86431,139 width 15 (window 760x574)
+learn_100.txt	OUTSIDE  "In" at -86352,26 width 5 (window 760x574)
+learn_100.txt	OUTSIDE  "Out dB" at -86373,139 width 20 (window 760x574)
+learn_100.txt	OUTSIDE  "Out" at -86352,38 width 10 (window 760x574)
+learn_100.txt	OUTSIDE  "Output" at -86339,8 width 24 (window 760x574)
+learn_100.txt	OUTSIDE  "in" at -86400,69 width 5 (window 760x574)
+learn_100.txt	OUTSIDE  "out" at -86387,69 width 9 (window 760x574)
+learn_100.txt	OVERLAP  "1k" (-86362,96 w 6) and "10k" (-86370,96 w 10): 2 x 5 px
+learn_100.txt	TOUCH    "100" and "1k" at y 96: gap 0.5 px
+learn_125.txt	OUTSIDE  "+0.38" at -100029,62 width 22 (window 950x717)
+learn_125.txt	OUTSIDE  "-12.3" at -100028,44 width 21 (window 950x717)
+learn_125.txt	OUTSIDE  "-14.0" at -100028,31 width 21 (window 950x717)
+learn_125.txt	OUTSIDE  "0.0" at -100005,133 width 12 (window 950x717)
+learn_125.txt	OUTSIDE  "0.0" at -100075,133 width 12 (window 950x717)
+learn_125.txt	OUTSIDE  "100 %" at -99942,133 width 25 (window 950x717)
+learn_125.txt	OUTSIDE  "100" at -99989,112 width 12 (window 950x717)
+learn_125.txt	OUTSIDE  "10k" at -100007,112 width 12 (window 950x717)
+learn_125.txt	OUTSIDE  "1k" at -99998,112 width 8 (window 950x717)
+learn_125.txt	OUTSIDE  "?" at -99936,10 width 3 (window 950x717)
+learn_125.txt	OUTSIDE  "Corr" at -99987,62 width 14 (window 950x717)
+learn_125.txt	OUTSIDE  "Dry / wet" at -99944,162 width 30 (window 950x717)
+learn_125.txt	OUTSIDE  "In dB" at -100078,162 width 17 (window 950x717)
+learn_125.txt	OUTSIDE  "In" at -99987,31 width 6 (window 950x717)
+learn_125.txt	OUTSIDE  "Out dB" at -100011,162 width 23 (window 950x717)
+learn_125.txt	OUTSIDE  "Out" at -99987,44 width 12 (window 950x717)
+learn_125.txt	OUTSIDE  "Output" at -99971,9 width 27 (window 950x717)
+learn_125.txt	OUTSIDE  "in" at -100043,81 width 6 (window 950x717)
+learn_125.txt	OUTSIDE  "out" at -100027,81 width 10 (window 950x717)
+learn_125.txt	OVERLAP  "1k" (-99998,112 w 8) and "10k" (-100007,112 w 12): 3 x 5 px
+learn_125.txt	TOUCH    "100" and "1k" at y 112: gap 1.5 px
+learn_150.txt	OUTSIDE  "+0.38" at -107388,66 width 24 (window 1140x861)
+learn_150.txt	OUTSIDE  "-12.3" at -107386,47 width 22 (window 1140x861)
+learn_150.txt	OUTSIDE  "-14.0" at -107386,33 width 22 (window 1140x861)
+learn_150.txt	OUTSIDE  "0.0" at -107362,142 width 13 (window 1140x861)
+learn_150.txt	OUTSIDE  "0.0" at -107437,142 width 13 (window 1140x861)
+learn_150.txt	OUTSIDE  "100 %" at -107294,142 width 27 (window 1140x861)
+learn_150.txt	OUTSIDE  "100" at -107345,120 width 13 (window 1140x861)
+learn_150.txt	OUTSIDE  "10k" at -107364,120 width 12 (window 1140x861)
+learn_150.txt	OUTSIDE  "1k" at -107355,120 width 8 (window 1140x861)
+learn_150.txt	OUTSIDE  "?" at -107287,11 width 3 (window 1140x861)
+learn_150.txt	OUTSIDE  "Corr" at -107343,67 width 15 (window 1140x861)
+learn_150.txt	OUTSIDE  "Dry / wet" at -107297,174 width 33 (window 1140x861)
+learn_150.txt	OUTSIDE  "In dB" at -107440,174 width 18 (window 1140x861)
+learn_150.txt	OUTSIDE  "In" at -107343,33 width 6 (window 1140x861)
+learn_150.txt	OUTSIDE  "Out dB" at -107368,174 width 25 (window 1140x861)
+learn_150.txt	OUTSIDE  "Out" at -107343,47 width 13 (window 1140x861)
+learn_150.txt	OUTSIDE  "Output" at -107325,9 width 29 (window 1140x861)
+learn_150.txt	OUTSIDE  "in" at -107402,86 width 6 (window 1140x861)
+learn_150.txt	OUTSIDE  "out" at -107386,86 width 11 (window 1140x861)
+learn_150.txt	OVERLAP  "1k" (-107355,120 w 8) and "10k" (-107364,120 w 12): 4 x 6 px
+learn_150.txt	TOUCH    "100" and "1k" at y 120: gap 1.9 px
+learn_200.txt	OUTSIDE  "+0.38" at -143184,89 width 31 (window 1520x1148)
+learn_200.txt	OUTSIDE  "-12.3" at -143182,63 width 29 (window 1520x1148)
+learn_200.txt	OUTSIDE  "-14.0" at -143182,44 width 29 (window 1520x1148)
+learn_200.txt	OUTSIDE  "0.0" at -143149,190 width 17 (window 1520x1148)
+learn_200.txt	OUTSIDE  "0.0" at -143249,190 width 17 (window 1520x1148)
+learn_200.txt	OUTSIDE  "100 %" at -143058,190 width 36 (window 1520x1148)
+learn_200.txt	OUTSIDE  "100" at -143127,160 width 17 (window 1520x1148)
+learn_200.txt	OUTSIDE  "10k" at -143152,160 width 17 (window 1520x1148)
+learn_200.txt	OUTSIDE  "1k" at -143140,160 width 11 (window 1520x1148)
+learn_200.txt	OUTSIDE  "?" at -143051,13 width 4 (window 1520x1148)
+learn_200.txt	OUTSIDE  "Corr" at -143124,89 width 20 (window 1520x1148)
+learn_200.txt	OUTSIDE  "Dry / wet" at -143062,232 width 44 (window 1520x1148)
+learn_200.txt	OUTSIDE  "In dB" at -143253,232 width 24 (window 1520x1148)
+learn_200.txt	OUTSIDE  "In" at -143124,45 width 9 (window 1520x1148)
+learn_200.txt	OUTSIDE  "Out dB" at -143157,232 width 33 (window 1520x1148)
+learn_200.txt	OUTSIDE  "Out" at -143124,64 width 18 (window 1520x1148)
+learn_200.txt	OUTSIDE  "Output" at -143101,13 width 39 (window 1520x1148)
+learn_200.txt	OUTSIDE  "in" at -143203,116 width 8 (window 1520x1148)
+learn_200.txt	OUTSIDE  "out" at -143181,116 width 14 (window 1520x1148)
+learn_200.txt	OVERLAP  "1k" (-143140,160 w 11) and "10k" (-143152,160 w 17): 5 x 8 px
+presets_125.txt	OVERLAP  "Distance" (314,374 w 36) and "Gym hall" (335,369 w 38): 15 x 2 px
+presets_150.txt	OVERLAP  "Distance" (377,450 w 44) and "Gym hall" (402,443 w 46): 19 x 2 px
+presets_200.txt	OVERLAP  "Distance" (502,600 w 58) and "Gym hall" (536,591 w 61): 24 x 3 px
+presets_surround_100.txt	OVERLAP  "Distance" (251,300 w 29) and "Concert hall – phantom center" (268,299 w 105): 12 x 5 px
+presets_surround_125.txt	OVERLAP  "Distance" (314,374 w 36) and "Concert hall – phantom center" (335,374 w 131): 15 x 7 px
+presets_surround_125.txt	OVERLAP  "Predelay" (314,339 w 36) and "Cinema – sound from above too" (335,334 w 138): 15 x 2 px
+presets_surround_150.txt	OVERLAP  "Distance" (377,450 w 44) and "Concert hall – phantom center" (402,449 w 157): 19 x 8 px
+presets_surround_150.txt	OVERLAP  "Predelay" (377,408 w 44) and "Cinema – sound from above too" (402,401 w 166): 19 x 2 px
+presets_surround_200.txt	OVERLAP  "Distance" (502,600 w 58) and "Concert hall – phantom center" (536,599 w 209): 24 x 11 px
+presets_surround_200.txt	OVERLAP  "Predelay" (502,544 w 58) and "Cinema – sound from above too" (536,535 w 221): 24 x 3 px

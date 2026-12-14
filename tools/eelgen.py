@@ -368,6 +368,8 @@ def promotable(f):
 # carries a value from one run to the next: each function / section gets its own C++ local for it (t_name). Variables
 # the C++ side reads or writes by name (HOST_VISIBLE) always stay real.
 HOST_VISIBLE = {'inch', 'hostfmt', 'vopt', 'updav', 'updgo', 'sysdark', 'fbw', 'mango', 'updprog', 'gs', 'hlpon', 'kovl', 'helpon', 'autn',
+                # (the log note, see lgnote)
+                'lgn', 'lgnew', 'lgsh', 'lggo', 'lgpos',
                 'ntdl', 'ntdr', 'ntel', 'nter', 'ntsdl', 'ntsdr', 'ntsel', 'ntser',
                 'ca', 'cdl', 'cdr', 'cgl', 'cgr', 'chl', 'chr', 'csm', 'ddl', 'ddr', 'fda', 'fdsm', 'fmov', 'grk', 'hdsl', 'hdsr', 'ibuf', 'itdn', 'lpl', 'lpr', 'maxin', 'mtrmp', 'pro_on', 'qdr', 'qer', 'qg5c', 'qg5x', 'qlfm', 'qlp', 'qsdr', 'qser', 'qspk', 'sm', 'smd', 'smm', 'smu', 'spli', 'spln', 'tmov', 'tst', 'xdl', 'xdr', 'xgl', 'xgr', 'xhl', 'xhr',
                 # (nt*: results of ahh_taps, src/native.cpp)

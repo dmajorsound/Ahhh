@@ -1030,9 +1030,19 @@ struct Gen : Runtime {
   double g_lfr2 = 0;
   double g_lfrp = 0;
   double g_lgap = 0;
+  double g_lgclick = 0;
   double g_lgfast = 0;
+  double g_lggo = 0;
   double g_lgh = 0;
+  double g_lgn = 0;
+  double g_lgnew = 0;
+  double g_lgnw = 0;
+  double g_lgnx = 0;
+  double g_lgny = 0;
+  double g_lgpan = 0;
+  double g_lgpos = 0;
   double g_lgs = 0;
+  double g_lgsh = 0;
   double g_lgt = 0;
   double g_lgth = 0;
   double g_lgtw = 0;
@@ -2103,6 +2113,7 @@ struct Gen : Runtime {
   double g_updav = 0;
   double g_updgo = 0;
   double g_updprog = 0;
+  double g_updw = 0;
   double g_urb = 0;
   double g_urctx = 0;
   double g_urcx = 0;
@@ -2642,6 +2653,8 @@ struct Gen : Runtime {
   double F_lcosh(double);
   double F_lctl(double, double, double);
   double F_lfrey(double, double, double, double);
+  double F_lgdraw();
+  double F_lgnote(double);
   double F_lgrow(double, double);
   double F_lgsize(double);
   double F_lhsign();

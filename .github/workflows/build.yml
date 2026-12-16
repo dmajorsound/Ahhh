@@ -41,6 +41,9 @@ jobs:
 
   sound-and-layout:
     name: Sound unchanged, layout clean (test tools on Linux)
+    # Rationale (2026-12-14, PR #2, test gaps from the Dec 2026 review): runcases.sh only shows that the C++ plays like the
+    # script - a sound change in the script itself would go unseen. So the sound is frozen (1.5.6) and checked here, and no release
+    # without it.
     # builds the test tools (the engine and the window code without a host) and runs the two checks that need them:
     #   test/golden.py        every reference case (stereo, 5.1, 7.1, Atmos) against the frozen sound in test/golden/
     #   check_scales.sh       18 views at 100 / 125 / 150 / 200 %, light and dark: no new overlapping or cut texts

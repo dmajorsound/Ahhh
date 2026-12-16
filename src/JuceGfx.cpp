@@ -12,6 +12,8 @@ namespace ahh {
 static inline bool fin(double v) { return std::isfinite(v) && std::fabs(v) < 1.0e6; }
 static inline int ti(double v) { return fin(v) ? (int)v : 0; }   // LICE takes ints: truncation like the C cast
 
+// Rationale (2026-11-28, 1.3.2): the whole plug-in is set in Mulish (Regular and SemiBold, SIL OFL; alpha and the arrow from
+// Arimo, tools/build_fonts.py) - built in, so the text looks the same on every machine.
 // Mulish against the Arial the script's sizes were made for: the same letter size needs 10 % more font height
 // (see setfont)
 static const double kFontScale = 1.10;
@@ -280,6 +282,7 @@ void JuceGfx::roundrect(double x, double y, double w, double h, double radius, b
 }
 
 // the plug-in icon (resources/Ahh_icon.svg) as vector paths: sharp at every size and screen scale.
+// Rationale (2026-11-29, 7b5ea33, faster drawing): the icon is cached.
 // Drawing the SVG paths costs about 11 ms per frame on a Retina screen, so the icon is drawn once into a small image
 // (for its size and its position inside the pixel) and that image is copied on the next frames - the same pixels.
 void JuceGfx::ahhicon(double x, double y, double s) {

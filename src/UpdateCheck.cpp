@@ -11,6 +11,8 @@
 namespace ahh {
 
 // (the repository is called Ahhh; if it is renamed, GitHub forwards the request)
+// Rationale (2026-12-10, 8f4a8da): dmajorsound.com and the versions branch first, GitHub's API last - schools share one
+// internet connection, and the API allows 60 requests an hour per connection.
 // Where the newest release (betas included) comes from, in this order. All three answer in the shape of GitHub's API
 // ("tag_name", "html_url", "assets"). GitHub's API allows only 60 requests an hour per internet connection (a whole
 // school shares one), so it is the last resort: the first two are plain files that have no such limit.
@@ -19,6 +21,8 @@ static const char* kSources[] = {
     "https://raw.githubusercontent.com/dmajorsound/Collector/versions/releases/Ahhh.json",
     "https://api.github.com/repos/dmajorsound/Ahhh/releases?per_page=1",
 };
+// Rationale (2026-11-25, 1.0.5, rename): release pages of any dmajorsound repository are accepted, so the check survives a
+// rename of the repository.
 static const char* kPages = "https://github.com/dmajorsound/";   // (any repository of ours: the page survives a rename)
 
 // the result of the check, shared by all instances
@@ -133,6 +137,8 @@ UpdateCheck::~UpdateCheck() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Rationale (2026-11-28, 8cf3c8c, as in OLAAF 0.8.7): the footer note downloads the installer for this system and opens it; the
+// build tests this download with the released 1.2.2 installer before anything is published (build.yml).
 // The download: one background thread, the file first as "<name>.part", renamed only when it arrived whole.
 namespace {
 std::mutex d_mu;

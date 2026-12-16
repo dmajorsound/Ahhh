@@ -93,10 +93,13 @@ void AhhEditor::timerCallback() {
     // a frame that took long is followed by a pause at least as long: the host's own window, mouse and keyboard
     // handling always get half of the time, however large the window is (the picture slows down, nothing freezes)
     if (juce::Time::getMillisecondCounterHiRes() < nextFrameMs) return;
+    // Rationale (2026-11-29, 7b5ea33, faster drawing): 10 frames a second while nothing moves; the icon is cached as well (see
+    // JuceGfx::ahhicon).
     // A STILL PICTURE: after 2 s without a change on screen and without mouse or keyboard, only every third frame is
     // drawn (10 a second) - nothing moves, so nothing looks slower, and the host gets the time. Any input, any meter or
     // value that moves brings back 30 frames a second at once.
     if (quietFrames > 60 && !inputSeen && (++quietTick % 3) != 0) return;
+    // Rationale (2026-11-26, af6946e): the last frame is stretched until the size stands still.
     // WHILE THE WINDOW IS BEING RESIZED: no new frames - the last one is stretched to the window (paint), which costs nothing.
     // Every new size means new fonts and every text drawn anew; doing that 30 times a second made the resize stutter.
     // 150 ms after the last size change the frame is drawn once at the final size.
@@ -207,6 +210,7 @@ void AhhEditor::timerCallback() {
         logToScript();
     }
     g->g_lgnew = logUnseen && juce::Time::getMillisecondCounterHiRes() - logBlinkFromMs < kBlinkMs ? 1.0 : 0.0;
+    // Rationale (2026-11-26, 1.2.1, bug: a blank window after a quick close and open in the host).
     // a newly opened editor has empty images: the script must draw a whole frame, whatever it believes is still on screen
     // (it only knew a reopened window by a pause of 0.25 s - a quick close and open in the host left the window blank)
     if (freshEditor) {
@@ -347,6 +351,7 @@ void AhhEditor::mouse(const juce::MouseEvent& e, bool up) {
 void AhhEditor::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) {
     mouse(e);
     auto* g = proc.engine.gen.get();
+    // Rationale (2026-11-28, 1.3.4, bug: on macOS Shift + wheel arrived as a sideways scroll).
     // Shift + wheel: macOS (and some Windows mice) hand it over as a sideways scroll - for the script it stays the wheel
     // with Shift held (the stereo width in the Stage View, the fine step of the knobs)
     const bool shiftSideways = e.mods.isShiftDown() && w.deltaY == 0.0f && w.deltaX != 0.0f;

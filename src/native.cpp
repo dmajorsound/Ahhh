@@ -1,5 +1,7 @@
 // Native kernels: hot loops of the script written by hand in C++, called from the script as built-in functions.
 //
+// Rationale (2026-11-30, 1.5.1, faster): native tap loops. ahh_stand.md: 9.1.6 with Motion about 87 % -> 42 % of one
+// core in the test (1.5.1 / 1.5.2).
 // Why: the generated code reaches every array element through M() (an index check and a double -> int conversion per
 // access). In the tap loop that is ~20 array accesses per tap and sample, 49 taps - most of the plug-in's time.
 // Here the arrays are plain pointers. The arithmetic is the generated code's, operation for operation and in the

@@ -24,6 +24,15 @@ desc: Ahh
 //   Layout of the code: lines of at most 128 characters; a comment stands above the code it explains; statements that
 //   belong together share a line. Sections start with a "// ---- NAME ----" or "// NAME:" line.
 
+// RATIONALE COMMENTS (rule by Bernd, 2026-12-16): every idea, decision and reason stands as a comment directly above the code
+// it concerns - why it was built, why it is solved this way, which alternative was rejected and why - short, with date and
+// occasion: "Rationale (date, version, occasion): ...". Occasions: request (Bernd's wish), bug, test (found in a test), PR #n.
+// When code changes, the rationale is updated, never deleted.
+// Rationale (2026-12-10, 1.5.5, cleanup): the separate JSFX version was dropped (its test kit, the 1.0 reference script and the
+// 5.1 concept were removed); this file stays because the plug-in is generated from it. One file for sound and window is a known
+// open point (ahh_stand.md) - splitting it is only a later idea.
+// Rationale (2026-11-25, 1.0.5, rename): the plug-in is called Ahh (formerly Roomservice); the hidden ids keep the old values
+// so that existing projects still find it (see CMakeLists.txt).
 slider1:0<0,1,1{Room,Free field}>-Mode
 slider2:5.5<0.8,40,0.001>-Room width W (m)
 slider3:4.5<0.8,40,0.001>-Room depth D (m)
@@ -159,7 +168,12 @@ slider132:12<-12,24,1>-Reflector 1 level (dB)
 slider133:12<-12,24,1>-Reflector 2 level (dB)
 slider134:0<0,1,1{On,Off}>-Reflectors bypass
 slider135:0<0,1,1{On,Off}>-Doppler when dragging by hand
+// Rationale (2026-11-26 Stereo | 5.1; 2026-11-29 1.5.0 Dolby Atmos up to 9.1.6): the Output format is set by the switch beside
+// the logo and is not automatable - the host must not switch the format during playback (see PluginProcessor.cpp). The track
+// must have exactly this format; otherwise Ahh plays stereo and shows a note.
 slider136:0<0,8,1{Stereo,5.1,7.1,5.1.2,5.1.4,7.1.2,7.1.4,9.1.4,9.1.6}>-Output format
+// Rationale (2026-11-26, af6946e): the Film layout was removed, 5.1 is always ITU. The slider stays (both entries ITU) because
+// slider numbers are saved in projects: append, never reorder.
 slider137:0<0,1,1{ITU,ITU}>-Loudspeaker layout (always ITU)
 slider138:30<15,45,0.1>-ITU front angle (deg)
 slider139:110<90,150,0.1>-ITU surround angle (deg)
@@ -176,6 +190,8 @@ slider149:0<-24,6,0.1>-5.1 level C (dB)
 slider150:0<-24,6,0.1>-5.1 level Ls (dB)
 slider151:0<-24,6,0.1>-5.1 level Rs (dB)
 slider152:0<0,2,1{Front,Rear,Around}>-5.1: delay echoes (left / right) on
+// Rationale (2026-11-28, 1.3.3): LFE low-pass slope 12 / 24 / 48 / 96 dB per octave as a new parameter; its default 24 dB is
+// the slope it had before, so older projects sound the same.
 slider153:1<0,3,1{12 dB,24 dB,48 dB,96 dB}>-LFE filter slope (per octave)
 slider154:0<-24,6,0.1>-Level Lrs (dB)
 slider155:0<-24,6,0.1>-Level Rrs (dB)
@@ -187,6 +203,8 @@ slider160:0<-24,6,0.1>-Level Ltm (dB)
 slider161:0<-24,6,0.1>-Level Rtm (dB)
 slider162:0<-24,6,0.1>-Level Ltr (dB)
 slider163:0<-24,6,0.1>-Level Rtr (dB)
+// Rationale (2026-11-29, Atmos phase 2 / 1.5.0): echoes above, on the height loudspeakers. 2026-12-01 (1.5.3): travelling
+// echoes (slider165), every repeat on the next loudspeaker of a pattern.
 slider164:0<0,1,1{Off,On}>-Atmos: delay echoes (left / right) above, on the height loudspeakers
 slider165:0<0,8,1{Off,Circle,Circle back,Front to back,Corners,Circle above,Spiral up,Up and down,Random}>-Surround delay: travelling echoes (every repeat on the next loudspeaker)
 
@@ -228,6 +246,7 @@ out_pin:right top rear output
 options:want_all_kb
 
 @init
+// Rationale (Bernd's rule): the footer says "V x.y.z - developed with AI assistance".
 // THE VERSION, once: the footer text (the desc line and //version above must say the same)
 strcpy(#verstr, "V 1.5.7 - developed with AI assistance");
 ext_noinit = 1;                            // do not re-run @init at every playback start
@@ -1171,6 +1190,9 @@ dsc = 4194304; DSL = 128; dseb = dsc + 16 * DSL;
 tbo = vopt + 5960; secop = vopt + 5100; k = 1; loop(23, secop[k] = 1; k += 1; ); rtbv = vopt + 5130; stord = vopt + 5140;
 stnat = vopt + 5150; stal = vopt + 5160; barL = 1;
 stC = fzb + 1050; stS = fzb + 1070;        // bass steering: Linkwitz-Riley split at 250 Hz (2 + 2 biquads), 16 filter states
+// Rationale (2026-11-26, 1.0.6 / 1.1.0): delay and reflection reads in the plug-in go through dlyread (src/rt.cpp): windowed
+// sinc, 8 points since 1.0.6, 16 points for direct sound, first reflections and the delay since 1.1.0 - Hermite lost up to 3.3
+// dB at 16 kHz, depending on the position. Hermite stays for very short delays.
 // 4-point Hermite (Catmull-Rom) read from a circular buffer: flat to ~-0.3 dB at 10 kHz for any fraction
 // (linear interpolation loses up to 2 dB at 10 kHz and 6 dB at 16 kHz at half-sample positions)
 function rdh(b, n, rp) local(i0, im, i1, i2, t, xm, x0, x1, x2)
@@ -1552,6 +1574,8 @@ k = 7; i = -2;
 loop(5, j = -2; loop(5, m = -2; loop(5,
   abs(i) + abs(j) + abs(m) == 2 ? ( tIX[k] = i; tIY[k] = j; tIZ[k] = m; k += 1; );
   m += 1; ); j += 1; ); i += 1; );
+// Rationale (2026-11-29, 1.4.0, smoother reverb for long decays): uneven steps replaced the nearly equal ones, which made a
+// fine pattern in the tail.
 // FDN line length ratios of the main network (8 lines, 1 … 2): mutually 'irrational' spacing so the lines share few common
 // modes (uneven steps: with nearly equal steps the echoes of the lines lined up to a pattern, heard as a fine flutter in the
 // tail)
@@ -1644,6 +1668,9 @@ function dnname(n) (
 );
 // Designs a Butterworth chain of order nord at f (high-pass if ishp, else low-pass): nord / 2 biquads into cb (5 coefficients
 // each), plus a first-order section into fb for odd orders.
+// Rationale (2026-11-26, 1.0.6, bug: a 12 kHz high cut fell 10 dB at 16 kHz): filters, EQ bells, the brightness shelf, the
+// source models and the delay EQ moved to matched designs. Crossovers and the reverb loop filter keep the bilinear designs
+// (they were not part of that change).
 // ---- MAGNITUDE-MATCHED BIQUADS (VST3 / AU / CLAP; since 1.0.6) --------------------------------------------------------
 // The bilinear ("cookbook") designs squeeze everything above ~10 kHz towards Nyquist: a 12 kHz high cut fell 10 dB at
 // 16 kHz instead of 6, a bell at 12 kHz was half as wide. These designs follow the analog curve up to ~20 kHz:
@@ -2126,6 +2153,8 @@ function mdcalc() local(qWx, qDy, qHz, y0, mVol, mTb, fc, nx, ny, nz, mx, my, mz
     );
     n = min(96, n);
     n >= 2 ? (
+      // Rationale (2026-11-29, 1.4.0): room modes with twice the bandwidth, so that tail and modes together decay with the RT60
+      // (measured before: 40 - 60 % too long in the bass).
       // modal bandwidth. A mode alone would have 2.2 / T (delta / pi, delta = 6.91 / T). But the resonators are fed by the
       // tail, which already decays with T: one decay after the other rings on clearly longer than T (measured: + 40 to
       // 60 % in the bass). With twice the bandwidth - the resonators decay in T / 2 - the two together come out at T again.
@@ -3108,6 +3137,9 @@ function pang(lat) local(pp)
   pp = min(1, max(-1, lat)) * 0.78;
   pgL = cos((pp + 1) * 0.78539816); pgR = sin((pp + 1) * 0.78539816);
 );
+// KNOWN (ahh_stand.md, Dec 2026): a source in the middle plays fully on the center (about 3 dB higher peaks than L / R in
+// stereo). A quieter center would change the sound - only on Bernd's decision.
+// (The Film layout named below was removed on 2026-11-26: SPKL is always ITU now.)
 // Surround: the five loudspeaker gains of a tap (L R C Ls Rs) from its direction of arrival (rel: 0 = ahead, + = right,
 // radians) and its mono gain gm. Pairwise constant-power panning between the two loudspeakers that enclose the direction (their
 // azimuths come from the layout, SPKL - ITU or Film, as the Stage View shows them); a path from overhead (hf = its horizontal
@@ -3232,6 +3264,8 @@ function vbapset() local(f, k, n, i, j, t, nf, nr)
   // the back pair: Lrs / Rrs where the format has them, else Ls / Rs (5.1.x) - echoes "Rear" and the side of Room off
   f == 1 || f == 3 || f == 4 ? ( qBK0 = 3; qBK1 = 4; ) : ( qBK0 = 5; qBK1 = 6; );
   k = 0; loop(qNS, qFR[k] = abs(FMA[f * 16 + k]) < 90; k += 1; );
+  // Rationale (2026-11-29, Atmos phase 1): every loudspeaker its own Hadamard row of the front or rear network; 5.1 stays
+  // sample-identical to 1.4.0 (17 cases checked).
   // THE TAIL per loudspeaker: L / R / C as in 5.1 (front network, sign rows 1 / 2 / 3); every other loudspeaker gets a row
   // of its own - in front from the front network (rows 4 5 6 7 0), at the sides / behind from the rear one (rows 1 2 3 4 5 6 7
   // 0).
@@ -3819,6 +3853,9 @@ local(hfW, hfE, hfN, hfS, hfFl, fcturn, k, ddx, ddy, g0, gh, lsum, gm, ghm, gkey
   );
 
   // FDN geometry (only when the room size changes)
+  // Rationale (2026-11-29, 1.4.0, smoother reverb for long decays): a long decay spreads the lines (base x fac ^ fxp, up to 280
+  // ms) - more resonances per Hz, less ringing. Rejected: making every line longer (the tail would start late). Also in 1.4.0:
+  // two short allpasses per line, tail level from the lines' own gains.
   // A LONG DECAY NEEDS LONG LINES: the network has one resonance per Hz for every second of loop length, and a tail rings
   // (single tones stand out, "metallic") when too few of them share the decay. So the loop grows with the RT60: all
   // lines together are at least 3.5 % of it x the sum of the spread factors (in quarter-octave steps; each step is a
@@ -6182,6 +6219,8 @@ function ball3d(x, y, r, c, s)
   gfx_setfont(6); txt(s, x, y + 0.5, 1);
   rvTX = b3tx;
 );
+// Rationale (2026-12-13, 1.5.6, bug: at Size 0.25x the listener's arrow stood out of the room). Default views stay
+// pixel-identical.
 // ARROW LENGTH on screen: the arrow points 0.7 m ahead in the room, but on screen it stays between r + 17 and r + 20 px
 // from the ball center - readable in a large room, and in a small room (Size 0.25x, a big zoom) not longer than the
 // room is deep. Sets the tip atx, aty; returns 0 when the arrow points straight at the viewer (then no arrow is drawn).
@@ -6268,6 +6307,7 @@ function albfree(x0, y0, x1, y1) local(k, ok)
   loop(alN, ok && x1 > ALB[k * 4] && x0 < ALB[k * 4 + 2] && y1 > ALB[k * 4 + 1] && y0 < ALB[k * 4 + 3] ? ok = 0; k += 1; );
   ok;
 );
+// Rationale (2026-12-13, PR #1, bug: the name Rw was never drawn).
 // The distance from the loudspeaker follows the direction: the name's box must clear the loudspeaker's own box (+-spkBx)
 // by 3 px whatever the angle - a fixed distance let a diagonal name touch its own loudspeaker by half a pixel, and with
 // all four places "taken" the name (Rw at 60 degrees) was never drawn.
@@ -6289,9 +6329,14 @@ function atlab(x, y, ux, uy, lab, hot, hgt) local(w, h, t, vx, vy, d, cx2, cy2, 
   );
 );
 // the formats after 5.1: the ear ring, the dashed height ring (60 %), every loudspeaker of the format with its Dolby name, the
+// Rationale (2026-12-01, 1.5.3): the Speakers chip hides the loudspeakers in surround. 2026-12-13 (PR #1): the format line
+// beside it became the chip's tip.
 // LFE SPEAKERS chip, top left in the Stage View (surround formats): shows / hides the loudspeakers in the drawing - display
 // only, the sound stays the same (bit 1 of vopt[71]: hidden). A control, not a label: it keeps its text with Labels off.
 // Returns the width it takes (the format pill starts right of it).
+// Rationale (2026-12-13, PR #1, after the Nuendo test; Bernd approved the mockups): Stage View simplified - under the room only
+// the source pill and an Options chip, the switches used now and then in the Options row; its state is bit 2 of vopt[71] (new
+// bit, not a new slot: old projects keep their meaning).
 // vopt[71] from the three view switches it holds: bit 0 = labels hidden (hidetx), bit 1 = loudspeakers hidden (spkHid),
 // bit 2 = the options row under the Stage View open (stgOpt)
 function v71set() ( vopt[71] = (hidetx ? 1 : 0) + (spkHid ? 2 : 0) + (stgOpt ? 4 : 0); );
@@ -6398,6 +6443,8 @@ function prospkA() local(i, k, z, zh, cx, cy, ang, px, py, rr, tw, nh, f, p, d)
   k = 0;
   loop(FMN[f],
     p = (k < 3 ? k : k + 1) * 8; PJ(SPKG[p], SPKG[p + 1], SPKG[p + 2]); ang = atan2(cy - qy, cx - qx);
+    // Rationale (2026-12-13, PR #1, Bernd approved the mockups): loudspeakers small and quiet, height loudspeakers without a
+    // name.
     // the height loudspeakers carry no name in the drawing (a calm picture: 6 more names inside the ring were too much) -
     // only the one the source snaps to; pointing at any of them shows its name as a tip
     !rvTX && FME[f * 16 + k] > 0 && slider146 >= 0.5 && pro_on && qSnapK == k ? atlab(qx, qy, cos(ang), sin(ang),
@@ -7717,6 +7764,9 @@ function set51(i, v) (
 // width plays, and for some the source behind the listener. Groups: 0 Rooms, 1 Scenarios, 2 Delay, 3 Motion.
 // S5T (stride 9): group, index of the preset it loads, ring (0 listener / 1 room), Center %, LFE on, LFE dB, echoes
 // (0 front / 1 rear / 2 around), source (0 as loaded, 1 behind, 2 behind left, 3 behind right); -1 = leave as it is
+// Rationale (2026-12-01, 1.5.3): travelling echoes in surround - every repeat on the next loudspeaker of a pattern, eight
+// patterns and eight presets. Same day: every hop a little darker, a halo on the playing loudspeaker, travel switches the delay
+// on, the Delay module veils R (travel uses the L side).
 // ---- TRAVELLING ECHOES (surround delay, slider165): every repeat plays on the next loudspeaker of a pattern ----
 // TRO[0 ... trN - 1] = the loudspeakers of one lap in order (index as in FMA / qDR); TRK = sort keys (scratch);
 // qTV = the echoes of this sample per loudspeaker, qTV + 16 / + 32 = their air / barrier filter states
@@ -8542,6 +8592,8 @@ fpanic ? (
   // crossfade bookkeeping (also the order of the sums)
   memset(tSt, 0, TS); memset(xfS, 0, 16); memset(oDL, 0, 5 * TS); memset(oSM, 0, TS); ldS = ld2S = 0; oLD = oLD2 = 0;
 );   // audio-thread loop counters must not be shared with @gfx
+// Rationale (2026-12-14, PR #3): in the plug-in a block with invalid samples at the output is also muted and logged (Bernd's
+// decision, see PluginProcessor.cpp).
 // sanity: a parameter that is not a number (e.g. a new slider REAPER hands over from an older project) -> its default;
 // otherwise one NaN would silence the whole output (the runaway guard mutes it every block)
 si = 1; loop(NSL, sv0 = slider(si); !(sv0 == sv0) || abs(sv0) > 1000000 ? a_sset(si, a_sdef(si)); si += 1; );
@@ -9229,6 +9281,8 @@ inL = spl0; inR = spl1;
 // NaN / Inf / absurd values from the host or another plugin never get in
 !(abs(inL) < 1000000) ? inL = 0; !(abs(inR) < 1000000) ? inR = 0;
 cIG += (xIG - cIG) * sm; inL *= cIG; inR *= cIG;          // INPUT gain (-inf … +48 dB)
+// Rationale (2026-12-01, 1.5.3): the Input Guard became a real limiter - the level goes down instead of bent peaks. Rejected:
+// bending (soft clipping) the peaks only, which distorts a hot input. Off by default, so Original stays sample-exact.
 // INPUT GUARD (vopt[68], off by default - Original stays sample-exact): a limiter right after the input gain. Up to -1 dBFS
 // nothing changes. Above, the LEVEL is turned down (L and R together: the image stays; 0.2 ms attack, 60 ms hold, 400 ms
 // release) - a loud passage gets quieter instead of distorted. Only what the short attack lets through is bent smoothly
@@ -9363,6 +9417,8 @@ cDON > 0.00001 || dlhold > 0 ? (
   xDDV ? ( trw = dvlin(trw, dvS) * dvPk; );
   cDDR > 0.0001 ? ( dk = 1 + 4 * cDDR; trw = tnr(dk * trw) / dk; );
   TRB[trwi] = trw; dlL[dwi] = 0; dlR[dwi] = 0;
+  // Rationale (2026-12-01, 1.5.3): the room share of the travelling echoes is set to -12 dB - not yet checked by ear (open item
+  // for Bernd in Nuendo, ahh_stand.md).
   // the room hears the echoes too (reflections and reverb), 12 dB down: their place is the loudspeaker, not the source
   xroom = xsrc * cSOX + trs * 0.25; sbuf[wi] = sideIn * cSOX * cSWD; esbuf[wi] = 0;
   ) : (
@@ -9501,6 +9557,8 @@ xfade > 0 ? (
   pro_on ? memset(qODR, 0, 2 * QSPK);
   ahh_xtaps(wiD);   // the old tap set: native code, src/native.cpp (as ahh_taps, frozen, without gliding)
   xodL = ntODL; xodR = ntODR; xoeL = ntOEL; xoeR = ntOER; ti = NT;
+  // Rationale (2026-11-30, 1.5.2, bug: a click when a moving source crosses a barrier): smoothstep instead of sqrt(1 - xfade);
+  // with it the reverb input level glides and the in-loop allpasses are scaled only on crossfaded lines.
   // equal power (sin / cos) along a smoothstep: no slope at either end. sqrt(1 - xfade) rose with infinite slope - the new
   // set was at 10 % after 1 % of the fade, an audible click (loud when the barrier passes the listener)
   xfu = 1 - xfade; xfth = xfu * xfu * (3 - 2 * xfu) * 1.5707963; xgN = sin(xfth); xgO = cos(xfth);
@@ -9582,6 +9640,7 @@ pro_on ? ( qjj = 0; loop(qNS, qDR[qjj] *= cMuD; qER[qjj] *= cMuE; qjj += 1; ); q
 (
   stL = dirL + erL; stR = dirR + erR;
   stM = bqrun(stL, stC, stS, 2) + bqrun(stR, stC, stS + 4, 2);
+  // Rationale (2026-11-30, 1.5.2, bug: a tick in surround at a barrier crossing): the bass placement follows the crossfade.
   // (during a scene crossfade the place is that of the crossfaded direct sound - old and new set in their share: a jump of
   //  the place at the start of the fade was a click on every barrier crossing)
   stPa = xfade > 0 ? cGL[0] * xgN + oGL[0] * xgO : cGL[0]; stPb = xfade > 0 ? cGR[0] * xgN + oGR[0] * xgO : cGR[0];
@@ -9854,6 +9913,8 @@ abs(cPAN) > 0.0000001 ? (
                       : ( panL = panR = panW = 1; );
 // through the Doppler delay (= bpM1 / bpS1 when it is not in use)
 byL = bpMo * panL + bpSo * panW; byR = bpMo * panR - bpSo * panW;
+// Rationale (2026-11-26, 1.2.1, bug: Room off in 5.1 played stereo only): Room off is a surround panner there, and the LFE gets
+// the source too.
 // 5.1, ROOM OFF = a SURROUND PANNER: the mid goes to the loudspeakers of the source's direction (the direct sound's gains,
 // brought to constant power - no distance, as in stereo), the side stays left / right - in front on L / R, behind on Ls / Rs
 pro_on ? (
@@ -9941,6 +10002,8 @@ while ( lmqn > 0 && lmQv[(lmqh + lmqn - 1) % LMQ] >= lmg ? ( lmqn -= 1; 1; ) : 0
 lmqi = (lmqh + lmqn) % LMQ; lmQv[lmqi] = lmg; lmQt[lmqi] = lmt; lmqn += 1;
 lmQt[lmqh] <= lmt - LMN ? ( lmqh = (lmqh + 1) % LMQ; lmqn -= 1; );         // the oldest left the window
 lmt += 1; lmt > 1000000000 ? ( k0 = 0; loop(LMQ, lmQt[k0] -= 1000000000; k0 += 1; ); lmt -= 1000000000; );
+// Rationale (2026-12-01, 1.5.3): the limiter holds its gain between low-note peaks (25 ms) - a gain ripple between the half
+// waves of a low note was distortion under heavy limiting.
 // instant down; while the peaks keep coming back to the ceiling the gain is HELD (25 ms after the last one: no gain
 // ripple between the half waves of a low note = no distortion under heavy limiting); then 150 ms back up
 lmQv[lmqh] < lmr ? ( lmr = lmQv[lmqh]; lmhold = LMHOLD; ) : (
@@ -9995,6 +10058,8 @@ pro_on ? (
   qjj = 2; loop(qNS - 2, qPK[qjj] = max(abs(qO[qjj]), qPK[qjj] * pmdec); qjj += 1; );
   qPK[15] = max(abs(qO[15]), qPK[15] * pmdec);
 );
+// Rationale (2026-11-26, 1.2.0): in 5.1 the correlation meter measures the ITU stereo downmix (Lo / Ro), also shown in the
+// Output tab.
 // 5.1: the correlation of the standard stereo downmix (ITU: Lo = L + 0.707 C + 0.707 Ls, Ro = R + 0.707 C + 0.707 Rs, no LFE)
 pro_on ? (
   qFmt == 1 ? ( dmxL = outL + 0.70710678 * (qO[2] + qO[3]); dmxR = outR + 0.70710678 * (qO[2] + qO[4]); ) : (
@@ -10405,6 +10470,7 @@ function sechdr(id, s, x, y, c) local(m, op, ax, ay, hw, vi, head, colm, anyo)
     // big meters - and not in Learn)
     mmCur = -1;
     id != 7 && basic && crdW >= hw + 140 && mmN < MMCAP && goy + ay * gs > 30 * gT ? (
+      // Rationale (2026-12-01): Basic as Expert - one meter in the Stage View head is enough.
       // no level meter in the module heads any more (Basic as Expert): the Stage View head carries the one meter for input and
       // outputs
       mmCur = -1;
@@ -10980,6 +11046,8 @@ function wrapn(s, w, lnh) local(n, i, c, h)
   strlen(#wln) > 0 ? h += lnh;
   h;
 );
+// Rationale (2026-11-30, 5641a7f): the card under the format switch ("Use <track format>" / OK). 2026-12-01 (1.5.3): it docks
+// under the Stage View head.
 // FORMAT NOTE: when the chosen output format cannot play on this track (the colored dot on the switch), a card under the format
 // switch says so in words - which output Ahh! needs, and that it plays stereo until then. "Use 9.1.6" switches to the track's
 // own format (when the host tells it), "OK" hides the card until the format or the track changes (fnDis).
@@ -13230,6 +13298,8 @@ monoOn ? (
   cRMTT = cBARTT = cWALTT = cSRTT = cIOTT = cRVTT = cFLTT = cDLTT = cMOTT = cFFTT = mtit; cSTAGE = cSURF;
   cACT = cTEXT; cACTX = cBG; cWALLV = cTEXT;
 );
+// Rationale (2026-11-29, 1.3.5, Bernd's rule): the light look is WHITE - page, panels and Stage View pure white with a fine
+// outline, never gray; only the top bar and the footer keep their gray. No "A.I. Claude" look, no beige.
 // DESIGN: gray controls, colored signals. Knobs, sliders, buttons and chips stay gray; only what moves (curves, meters, waves,
 // paths, balls) carries color: blue (room, filter, motion ...) and green (source). A chosen mode / tab = soft blue fill + blue
 // outline.
@@ -14702,6 +14772,8 @@ time_precise() - lkT < 2.5 ? (
         ) : time_precise() - swDT < 0.35 ? (
           setp(98, slider98 > 50 ? 0 : 100); swClk = 1; swDT = 0;
         ) : ( swDT = time_precise(); );
+        // Rationale (2026-11-28, 1.3.4): the stereo handles (and Alt+Shift on the source) are no longer dragged; the clicks on
+        // a handle stay.
         // the handles are not dragged: the width is set with Shift + wheel (and the clicks above) - a click on a handle moves
         // nothing
         swDrag = 0; click = 0; dSrc = dLs = 999; dBh = dBe = 99; inEl = 0; swSet = 1; );
@@ -16298,6 +16370,8 @@ function gfxp6()
       : "Link the EQ: R uses low cut and high cut of L");
   // echo display: a fixed share at the right, the knobs get the rest
   dew = floor(min(170, max(112, w0 * 0.25))); dex = x0 + w0 - 14 - dew;
+  // Rationale (2026-12-13, PR #1, Bernd approved the mockups): the echo placement moved from under the Stage View into the
+  // Delay module, so the room gets more space.
   // SURROUND (surround formats): where the width of the echoes plays - front, rear, around, above - or travel (every
   // repeat on the next loudspeaker); a row of its own under the switches, the knobs move down by dsr
   dsr = slider136 >= 0.5 ? 22 : 0;
@@ -17839,7 +17913,10 @@ function dmlogo(x, y, hU) local(th, lpx0, lpy0, i, j, c)
   );
   gfx_a = 1;
 );
-// UPDATE NOTE (VST3 / AU / CLAP only): the plug-in asks GitHub once per session whether a newer release is out and
+// Rationale (2026-11-28, Bernd's rule for all dmajorsound tools, as in OLAAF 0.8.7): light red blinking dot and "x.y is out" in
+// the footer, no blue update button; a click downloads and opens the installer. 2026-12-10: the plug-in asks dmajorsound.com
+// first and GitHub's API last (see src/UpdateCheck.cpp).
+// UPDATE NOTE (VST3 / AU / CLAP only): the plug-in asks once per session whether a newer release is out and
 // then sets updav and string 1000 = its version; the plug-in downloads and opens the installer itself (see updnote).
 // As a JSFX in REAPER nothing sets updav: nothing is drawn.
 // AUTOMATION NOTE in the footer, after the version: which parameters the host is moving right now (automation, its own
@@ -17877,6 +17954,8 @@ function updnote(ty) local(x, w, h, mh, mw, xr, cx, cy)
     h && rclick ? ( updgo = 2; rclick = 0; );
   );
 );
+// Rationale (2026-12-14, PR #3, Bernd's choice from the mockups): the note sits LEFT, right after the version text (not on the
+// right). Bernd: it must not distract during work - only a crash blinks, only 10 s after the window opens, until seen.
 // THE LOG NOTE in the footer, after the version: Ahh noticed something - the last session ended without closing Ahh
 // (a crash), the output had invalid samples, a project could not be read ... (see src/ErrorLog.h). The plug-in keeps
 // the log (a text file) and sets: lgn = entries, lgp = problems among them, string 1003 = the label ("2 problems
@@ -18603,6 +18682,9 @@ rmenu ? (
     gsS = gs; goxS = gox; goyS = goy; mxS = mx; myS = my; WTS = WT; HTS = HT; gs = gsN; gox = goxN; goy = goyN; WT = WTN;
     HT = HTN; setfonts(); mx = (mouse_x - gox) / gs; my = (mouse_y - goy) / gs;
   );
+  // Rationale (2026-12-14, PR #2, Bernd's choice): the list cuts through the Room module at its left edge ("D" of Distance, "P"
+  // of Predelay peeked out). Rejected: moving the list left - it would cover BARRIER and the room size instead. So the window
+  // dims behind it: black, 8 % light / 25 % dark.
   // the window behind the open list is dimmed (as behind a dialog): what the list cuts at its edges reads as background
   // (black: cINK is light in the dark look and would lighten it)
   col(0x000000, darkmode ? 0.25 : 0.08); R(-2000, -2000, 6000, 6000);

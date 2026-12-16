@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Rationale (2026-12-14, PR #2, test gaps from the Dec 2026 review): fingerprint = hash + level per channel and 50 ms, so a
+# change shows where and how much.
 """SOUND REFERENCE: has the sound of Ahh! changed?
 
 test/runcases.sh only checks that the generated C++ plays exactly like the script. If the script itself changes the

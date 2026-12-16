@@ -29,6 +29,8 @@ AhhProcessor::AhhProcessor()
         const ahh::SliderInfo& s = ahh::kSliders[i];
         juce::NormalisableRange<float> range((float)s.lo, (float)s.hi, (float)juce::jmax(0.0, s.step));
         auto attr = juce::AudioParameterFloatAttributes();
+        // Rationale (2026-11-26, af6946e): Stereo | 5.1 beside the logo, not automatable; the same for every format since
+        // 1.5.0.
         // Stereo | 5.1 (and the fixed ITU layout) are set up once, not automated: the host must not switch the format
         // during playback
         if (s.idx == 136 || s.idx == 137) attr = attr.withAutomatable(false);
@@ -68,6 +70,8 @@ static int formatOf(const juce::AudioChannelSet& s) {
     return s == S::stereo() ? 0 : -1;
 }
 
+// Rationale (2026-11-29, Atmos phase 1): channel names and order after Dolby (ahh_atmos.md); JUCE's order differs, so every
+// channel is mapped by its type, never by its position.
 // THE SCRIPT'S CHANNEL ORDER (its pins): L R C LFE, the surrounds (Ls / Rs or Lss / Rss), Lrs Rrs, Lw Rw, Ltf Rtf, Ltm Rtm,
 // Ltr Rtr - only those the track has, in this order. JUCE numbers the channels of a set in its own order, so every pin is
 // looked up by its channel type: map[pin] = the buffer channel.
@@ -350,6 +354,7 @@ template <class Real> void AhhProcessor::process(juce::AudioBuffer<Real>& buffer
         Real z = 0;
         for (int c = 0; c < no; c++)
             for (int i = 0; i < n; i++) z += outs[c][i] * (Real)0;
+        // Rationale (2026-12-14, PR #3, Bernd's decision): mute the block instead of passing the invalid samples on.
         // such a block is muted (Bernd's decision): a NaN is no sound but a calculation error - passed on, it can
         // break every reverb or limiter after Ahh until the project is loaded again. In normal work nothing changes.
         if (z != z) {

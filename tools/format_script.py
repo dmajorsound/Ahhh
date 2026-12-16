@@ -1,3 +1,5 @@
+# Rationale (2026-12-10, 1.5.5 cleanup, Bernd's request for readable code): lines of at most 128 characters, a comment above the
+# code it explains; only line breaks and comments move, so the sound stays bit-identical.
 # Line-width formatter for the plug-in script:  python3 tools/format_script.py jsfx/Ahh.jsfx [limit]
 #
 # Keeps the script readable without touching what it does. Only line breaks and the place of comments change:

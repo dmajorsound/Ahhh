@@ -14,6 +14,8 @@ namespace ahh {
 //   problems - invalid samples (not a number / infinite) at the output (the block is muted), a project Ahh could
 //              not read
 //   notes    - more work than the audio buffer allows, a failed update download, a track format that does not match
+// Rationale (2026-12-14, PR #3, Bernd's decisions after the mockups): a log a person can send to support; the note sits
+// left after the version; only a crash blinks (aab6af8) - the log must not distract during work.
 // The note in the footer shows problems with a red dot that stands still - it must not distract during work. Only a
 // severe problem makes it blink, and only for a few seconds after the window opens, until the log was opened once.
 // Notes alone show a gray dot.
@@ -22,6 +24,7 @@ namespace ahh {
 // kMaxLines lines). Where it is: macOS ~/Library/Logs/dmajorsound/Ahh, Windows %APPDATA%\dmajorsound\Ahh\Logs,
 // Linux ~/.config/dmajorsound/Ahh/Logs (the test tools set AHH_LOG_DIR instead).
 //
+// Rationale (2026-12-14, PR #3, 168a12b): a crash or forced quit is found at the next start by the running mark.
 // One object lives while any instance of the plug-in exists (juce::SharedResourcePointer, held by every processor):
 // it marks the session as running and removes the mark when the last instance goes. A mark that is still there at the
 // next start - from a program that is no longer running - means that session ended without closing Ahh.

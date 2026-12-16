@@ -28,6 +28,8 @@ endif()
 juce_add_plugin(Ahh
   COMPANY_NAME "dmajorsound"
   COMPANY_WEBSITE "https://dmajorsound.com"
+  # Rationale (2026-11-25, 1.0.5 rename; 2026-11-26, 1.1.0 stereo and 5.1 in one plug-in): the ids stayed through the rename;
+  # 1.1.0 needed a new plug-in code (AhhS), so sessions with 1.0.x do not load it.
   # THE HIDDEN IDS - hosts find the plug-in in saved projects by these. Never change them: existing projects would
   # lose the plug-in. (PLUGIN_CODE AhhS is the id since 1.1.0, stereo and surround in one; the stereo-only plug-in
   # up to 1.0.x had another one. BUNDLE_ID still carries the plug-in's first name, Roomservice - it was derived from

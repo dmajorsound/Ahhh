@@ -115,6 +115,8 @@ template <int TAPS> inline double sincRead(const SincTable<TAPS>& tb, const doub
 }
 }   // namespace
 
+// Rationale (2026-11-26): 1.0.6 brought the 8-point windowed sinc (flat within 0.4 dB to 16 kHz at 48 kHz; Hermite lost up to
+// 3.3 dB there, depending on the position), 1.1.0 the 16-point reads for direct sound, first reflections and the delay module.
 // hq = 0: 8 taps (reflections, reverb lines); hq = 1: 16 taps (direct sound, first reflections, the delay module):
 // flat within 0.05 dB to 18 kHz at 48 kHz for every fraction. A sinc needs samples after the read point: delays shorter
 // than its half length fall back (16 -> 8 -> 4-point Hermite).

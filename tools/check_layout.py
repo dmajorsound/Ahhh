@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Rationale (2026-11-28, 1.3.2): came together with the Mulish typeface and the shortened texts; Bernd's rule: no overlaps
+# and no cut texts at any scale.
 """Layout test: reads the logs the plug-in writes with AHH_TEST_TEXTLOG=<file> (every text and filled area of one frame)
 and reports texts that run into each other, leave the window or were cut short.   check_layout.py log [log ...]"""
 import sys

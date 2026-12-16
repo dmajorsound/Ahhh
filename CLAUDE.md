@@ -91,6 +91,11 @@ Formats: 0 stereo, 1 5.1, 2 7.1, 3 5.1.2, 4 5.1.4, 5 7.1.2, 6 7.1.4, 7 9.1.4, 8 
 - In a plugin chat change only that plugin.
 - Promo, demo and walkthrough videos (and tools made only for them) are for Bernd alone – never push them.
 - Keep space around texts and graphics at every scale; no overlaps.
+- Rationale lives in the code: every idea, decision and reason as a short comment directly above the code it concerns
+  (why it was built, why it is solved this way, which alternative was rejected and why), with date and occasion:
+  `Rationale (2026-12-14, PR #3, Bernd's decision): ...` (occasions: request, bug, test, PR #n, commit). When code
+  changes, update the rationale comments, never delete them. Write only what notes, commits and PRs support.
+  `grep -rn "Rationale (" jsfx src tools test` lists them.
 - Footer: "V x.y.z - developed with AI assistance". Installer names carry the version.
 - After every build or release, post the direct GitHub download links.
 

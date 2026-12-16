@@ -39,6 +39,7 @@ Source: "welcome-brand-200.bmp"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "..\..\build\Ahh_artefacts\Release\VST3\Ahh.vst3\*"; DestDir: "{commoncf64}\VST3\Ahh.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\..\build\Ahh_artefacts\Release\CLAP\Ahh.clap"; DestDir: "{commoncf64}\CLAP"; Components: clap; Flags: ignoreversion
 
+; Rationale (2026-11-25, 1.0.5, rename).
 ; Ahh was called Roomservice up to 1.0.4 and is the same plug-in (same ids): the old files go, or hosts would find it
 ; twice
 [InstallDelete]

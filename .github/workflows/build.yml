@@ -1,5 +1,5 @@
-# Builds Ahh on GitHub's own Macs and PCs: macOS VST3 + AU + CLAP (universal: Apple Silicon and Intel, ad-hoc signed),
-# Windows VST3 + CLAP, plus the installers (Mac .dmg, Windows .exe) with the dmajorsound artwork.
+# Builds Ahh on GitHub's own Macs and PCs: macOS VST3 + AU + CLAP + AAX (universal: Apple Silicon and Intel, ad-hoc
+# signed), Windows VST3 + CLAP + AAX, plus the installers (Mac .dmg, Windows .exe) with the dmajorsound artwork.
 # The results are under "Actions" -> the run -> "Artifacts".
 # "Run workflow" with a tag (e.g. v1.0.1) also publishes the installers as a GitHub release.
 # Runs only when started by hand: this repository is private, and Mac build minutes are limited there.
@@ -19,6 +19,13 @@ env:
   PKGVER: "1.5.7"             # numeric version for the macOS package receipts
   CLAP_JUCE_COMMIT: 3837f4a6ed2ab0ba46aba69ae5b7041c7c64ce74   # clap-juce-extensions (CLAP format)
   JUCE_COMMIT: d60b7a78030661574a615b586d9325ba7a7fa7dd   # JUCE 9.0.5, the version the port is tested with
+  # Rationale (2026-12-18, request: AAX for Pro Tools): the AAX built here is not signed by PACE (that needs Bernd's iLok,
+  # which GitHub cannot reach), and regular Pro Tools refuses an unsigned AAX - only Pro Tools Developer loads it. So:
+  #   AAX: test    a plain build puts the AAX into the installers unticked, marked "test build, not signed yet";
+  #                a release leaves it out, so no student gets a plug-in their Pro Tools refuses
+  #   AAX: signed  (once the signing step exists) the AAX is in every installer, ticked like the other formats
+  AAX: "test"
+  RELEASE: ${{ inputs.release }}   # the release tag, empty in a plain build
 
 jobs:
   check-translation:
@@ -102,7 +109,7 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$GITHUB_WORKSPACE/juce" -DCLAP_JUCE_DIR="$GITHUB_WORKSPACE/clap-juce-extensions" -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
       - name: Build
-        run: cmake --build build --config Release --target Ahh_VST3 Ahh_AU Ahh_CLAP ahh_update_test ahh_log_test -j 4
+        run: cmake --build build --config Release --target Ahh_VST3 Ahh_AU Ahh_CLAP Ahh_AAX ahh_update_test ahh_log_test -j 4
       - name: Check the log behind the footer note (running mark, entries, report)
         run: build/ahh_log_test_artefacts/Release/ahh_log_test "$RUNNER_TEMP/ahh_log_test"
       - name: Check the update download (fetches the released 1.2.2 installer like the footer note does)
@@ -111,8 +118,8 @@ jobs:
         run: |
           A=build/Ahh_artefacts/Release
           mkdir -p out
-          cp -R "$A/VST3/Ahh.vst3" "$A/AU/Ahh.component" "$A/CLAP/Ahh.clap" out/
-          for p in out/Ahh.vst3 out/Ahh.component out/Ahh.clap; do
+          cp -R "$A/VST3/Ahh.vst3" "$A/AU/Ahh.component" "$A/CLAP/Ahh.clap" "$A/AAX/Ahh.aaxplugin" out/
+          for p in out/Ahh.vst3 out/Ahh.component out/Ahh.clap out/Ahh.aaxplugin; do
             strip -x "$p/Contents/MacOS/Ahh"
             lipo -info "$p/Contents/MacOS/Ahh"
             codesign --force --deep -s - "$p"
@@ -142,11 +149,20 @@ jobs:
           mk Ahh.vst3 vst3 /Library/Audio/Plug-Ins/VST3
           mk Ahh.component au /Library/Audio/Plug-Ins/Components
           mk Ahh.clap clap /Library/Audio/Plug-Ins/CLAP
+          mk Ahh.aaxplugin aax "/Library/Application Support/Avid/Audio/Plug-Ins"
           mkdir -p ui
           cp installer/mac_ui/welcome.html installer/mac_ui/logo.png installer/mac_ui/logo-dark.png installer/mac_ui/icon.png ui/
           tiffutil -cathidpicheck installer/mac_ui/background.png installer/mac_ui/background@2x.png -out ui/background.tiff
           tiffutil -cathidpicheck installer/mac_ui/background-darkAqua.png installer/mac_ui/background-darkAqua@2x.png -out ui/background-darkAqua.tiff
-          sed "s/VERSION/$PKGVER/g" installer/mac_ui/distribution.xml > distribution.xml
+          # the AAX choice (see env AAX): ticked when signed, unticked with a note in a test build, left out of a release
+          if [ "$AAX" = signed ]; then
+            sed "s/VERSION/$PKGVER/g; s/AAXNOTE//; s/AAXSEL/true/; s/<!--AAX-->//" installer/mac_ui/distribution.xml > distribution.xml
+          elif [ -z "$RELEASE" ]; then
+            sed "s/VERSION/$PKGVER/g; s/AAXNOTE/ Test build, not signed yet: loads only in Pro Tools Developer./; s/AAXSEL/false/; s/<!--AAX-->//" \
+              installer/mac_ui/distribution.xml > distribution.xml
+          else
+            sed "s/VERSION/$PKGVER/g; /<!--AAX-->/d" installer/mac_ui/distribution.xml > distribution.xml
+          fi
           productbuild --distribution distribution.xml --resources ui --package-path . "Ahh_${FILEVER}_installer_mac.pkg"
           # uninstaller: an empty package whose script removes Ahh and the former Roomservice
           pkgbuild --nopayload --scripts installer/mac_uninstall --identifier com.dmajorsound.ahh.uninstall \
@@ -222,7 +238,7 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -A x64 -DJUCE_DIR="${{ github.workspace }}/juce" -DCLAP_JUCE_DIR="${{ github.workspace }}/clap-juce-extensions"
       - name: Build
-        run: cmake --build build --config Release --target Ahh_VST3 Ahh_CLAP ahh_update_test ahh_log_test -j 4
+        run: cmake --build build --config Release --target Ahh_VST3 Ahh_CLAP Ahh_AAX ahh_update_test ahh_log_test -j 4
       - name: Check the log behind the footer note (running mark, entries, report)
         run: build/ahh_log_test_artefacts/Release/ahh_log_test.exe "$env:RUNNER_TEMP/ahh_log_test"
       - name: Check the update download (fetches the released 1.2.2 installer like the footer note does)
@@ -232,7 +248,11 @@ jobs:
         run: |
           Get-ChildItem build\Ahh_artefacts\Release\VST3
           if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVer=$env:VERSION" "/DFileVer=$env:FILEVER" installer\win\ahh.iss
+          Get-ChildItem -Recurse build\Ahh_artefacts\Release\AAX
+          # the AAX component (see env AAX): signed = ticked, test = unticked with a note, a release without it
+          $aax = @()
+          if ($env:AAX -eq "signed") { $aax = @("/DAax=signed") } elseif (-not $env:RELEASE) { $aax = @("/DAax=test") }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVer=$env:VERSION" "/DFileVer=$env:FILEVER" @aax installer\win\ahh.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVer=$env:VERSION" "/DFileVer=$env:FILEVER" installer\win\ahh_uninstall.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

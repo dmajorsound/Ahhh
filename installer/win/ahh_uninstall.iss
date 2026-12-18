@@ -1,4 +1,4 @@
-; Ahh uninstaller for Windows (Inno Setup 6): removes Ahh and Roomservice (its name up to 1.0.4), VST3 and CLAP.
+; Ahh uninstaller for Windows (Inno Setup 6): removes Ahh and Roomservice (its name up to 1.0.4), VST3 and CLAP, and the AAX.
 ; Projects and presets stay untouched. The version comes from the build: ISCC /DAppVer=1.5.7 /DFileVer=1.5.7
 #ifndef AppVer
   #define AppVer "1.5.7"
@@ -37,7 +37,7 @@ Source: "welcome-brand-200.bmp"; DestDir: "{tmp}"; Flags: dontcopy
 [Messages]
 SetupWindowTitle=Uninstall Ahh!
 WelcomeLabel1=Uninstall Ahh!
-WelcomeLabel2=This removes Ahh as VST3 and CLAP plug-in from the common plug-in folders - and Roomservice, as the plug-in was called up to version 1.0.4.%n%nYour projects and presets stay untouched.%n%nQuit your DAW first.
+WelcomeLabel2=This removes Ahh as VST3, CLAP and AAX plug-in from the common plug-in folders - and Roomservice, as the plug-in was called up to version 1.0.4.%n%nYour projects and presets stay untouched.%n%nQuit your DAW first.
 WizardReady=Ready to uninstall
 ReadyLabel1=Ahh will now be removed.
 ReadyLabel2a=Click Uninstall to continue.
@@ -55,7 +55,7 @@ FinishedLabel=Ahh has been removed. Rescan your plug-ins in your DAW.
 procedure InitializeWizard();
 begin
   BrandWelcome('Uninstall Ahh!',
-    'This removes Ahh as VST3 and CLAP plug-in from the common plug-in folders - and Roomservice, as the plug-in was called up to version 1.0.4. Your projects and presets stay untouched.' + #13#10 + #13#10 +
+    'This removes Ahh as VST3, CLAP and AAX plug-in from the common plug-in folders - and Roomservice, as the plug-in was called up to version 1.0.4. Your projects and presets stay untouched.' + #13#10 + #13#10 +
     'Quit your DAW first.');
 end;
 
@@ -86,6 +86,7 @@ begin
   Gone(ExpandConstant('{commoncf64}\CLAP\Roomservice.clap'), False, Failed);
   Gone(ExpandConstant('{commoncf64}\VST3\RoomservicePro.vst3'), True, Failed);
   Gone(ExpandConstant('{commoncf64}\CLAP\RoomservicePro.clap'), False, Failed);
+  Gone(ExpandConstant('{commoncf64}\Avid\Audio\Plug-Ins\Ahh.aaxplugin'), True, Failed);
   RegDeleteKeyIncludingSubkeys(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1C2B7E-4A3D-4E8B-9C21-7D5E0A1B2C33}_is1');
   RegDeleteKeyIncludingSubkeys(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A44B0D5E-51C0-4B7A-9E0D-5A11C0DE0100}_is1');
   DelTree(ExpandConstant('{commonappdata}\dmajorsound\Roomservice'), True, True, True);

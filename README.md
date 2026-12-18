@@ -5,6 +5,8 @@ can see - direct sound, reflections, late reverb, barriers, motion and delay. St
 formats up to 9.1.6 in one plug-in (a Dolby Atmos bed ends at 7.1.2; the larger formats are bed + objects).
 
 Formats: VST3 and CLAP (macOS and Windows), Audio Unit (macOS). macOS builds are universal (Apple Silicon and Intel).
+AAX for Pro Tools (macOS and Windows) is being built: not signed by PACE yet, so it loads only in Pro Tools Developer
+and is not in the released installers.
 
 Manual and downloads: <https://dmajorsound.com/software/ahh/> · Releases: <https://github.com/dmajorsound/Ahhh/releases>
 
@@ -56,7 +58,7 @@ You need CMake 3.22 or newer, a C++17 compiler and JUCE 9.0.5 (commit `d60b7a7`)
 ```
 git clone https://github.com/juce-framework/JUCE.git ../juce
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --target Ahh_VST3      # macOS also: Ahh_AU; with clap-juce-extensions: Ahh_CLAP
+cmake --build build --config Release --target Ahh_VST3      # macOS also: Ahh_AU; with clap-juce-extensions: Ahh_CLAP; AAX: Ahh_AAX
 ```
 
 The result is `build/Ahh_artefacts/Release/VST3/Ahh.vst3`. On a Mac, `bash build_mac.sh` does all of this and installs

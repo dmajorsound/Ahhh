@@ -1,5 +1,6 @@
-; Ahh installer for Windows (Inno Setup 6): VST3 and CLAP into the common plug-in folders.
+; Ahh installer for Windows (Inno Setup 6): VST3 and CLAP into the common plug-in folders, AAX into the Avid folder.
 ; The version comes from the build (.github/workflows/build.yml): ISCC /DAppVer=1.5.7 /DFileVer=1.5.7
+; /DAax=test (unsigned AAX, not ticked) or /DAax=signed (AAX ticked like the others); without /DAax no AAX at all.
 #ifndef AppVer
   #define AppVer "1.5.7"
 #endif
@@ -38,6 +39,9 @@ Source: "welcome-brand-100.bmp"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "welcome-brand-200.bmp"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "..\..\build\Ahh_artefacts\Release\VST3\Ahh.vst3\*"; DestDir: "{commoncf64}\VST3\Ahh.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\..\build\Ahh_artefacts\Release\CLAP\Ahh.clap"; DestDir: "{commoncf64}\CLAP"; Components: clap; Flags: ignoreversion
+#ifdef Aax
+Source: "..\..\build\Ahh_artefacts\Release\AAX\Ahh.aaxplugin\*"; DestDir: "{commoncf64}\Avid\Audio\Plug-Ins\Ahh.aaxplugin"; Components: aax; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
 
 ; Rationale (2026-11-25, 1.0.5, rename).
 ; Ahh was called Roomservice up to 1.0.4 and is the same plug-in (same ids): the old files go, or hosts would find it
@@ -55,6 +59,15 @@ Name: "custom"; Description: "Choose formats"; Flags: iscustom
 [Components]
 Name: "vst3"; Description: "VST3 (Nuendo, REAPER and most other DAWs)"; Types: full custom
 Name: "clap"; Description: "CLAP (REAPER, Bitwig Studio and other DAWs that support CLAP)"; Types: full custom
+; Rationale (2026-12-18, request: AAX for Pro Tools): until the AAX is signed with PACE's wraptool, regular Pro Tools
+; refuses it, so the test build offers it unticked and says why; a release leaves it out (build.yml, env AAX).
+#ifdef Aax
+  #if Aax == "signed"
+Name: "aax"; Description: "AAX (Pro Tools)"; Types: full custom
+  #else
+Name: "aax"; Description: "AAX (Pro Tools) - test build, not signed yet: loads only in Pro Tools Developer"; Types: custom
+  #endif
+#endif
 
 [Messages]
 WelcomeLabel1=Ahh!%nRoom Simulation

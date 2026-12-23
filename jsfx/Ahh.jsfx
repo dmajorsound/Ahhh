@@ -353,7 +353,7 @@ cvY = 0; function allocA(n) local(p) ( p = ALC; (p % 65536) + n > 65536 ? p = (f
 MMCAP = 24; mmB = alloc(5 * MMCAP); mmN = 0;   // the small In / Out meters in the module headers: x, y, scale, offsets (GUI)
 // SPKL: read by the audio thread (@block), SPKG: the same list for the GUI - every thread fills its own, so no variable is
 // written by both
-SPKN = 16; SPKL = alloc(144); SPKG = alloc(144); qSnapK = -1;
+SPKL = alloc(144); SPKG = alloc(144); qSnapK = -1;
 function spkset(base, ch, x, y, z, az, arr) local(p) (
   p = base + ch * 8; p[0] = x; p[1] = y; p[2] = z; p[3] = az; p[4] = arr; p[5] = 0; p[6] = 0;
 );
@@ -530,7 +530,7 @@ memset(SPLON, 0, TS); qLP = alloc(TS); qLPo = alloc(TS); memset(qG5x, 0, (3 * QS
 // qVD / qVR: peaks of the direct sound / the reflections per loudspeaker (the 5.1 vectorscope)
 QP5 = alloc(16 * QSPK); qDR = QP5; qER = QP5 + QSPK; qSDR = QP5 + 2 * QSPK; qSER = QP5 + 3 * QSPK; qODR = QP5 + 4 * QSPK;
 qOER = QP5 + 5 * QSPK; qNF = QP5 + 6 * QSPK; qLT = QP5 + 7 * QSPK; qO = QP5 + 8 * QSPK; qSTG = alloc(QSPK);
-qRM = QP5 + 9 * QSPK; qST = QP5 + 10 * QSPK; qBY = QP5 + 11 * QSPK; qPK = QP5 + 12 * QSPK; qVD = QP5 + 13 * QSPK;
+qST = QP5 + 10 * QSPK; qBY = QP5 + 11 * QSPK; qPK = QP5 + 12 * QSPK; qVD = QP5 + 13 * QSPK;
 qVR = QP5 + 14 * QSPK; qTR = QP5 + 15 * QSPK; memset(QP5, 0, 16 * QSPK);
 // early scattering: two allpasses per loudspeaker (lengths, see q5edset)
 qED = alloc(2 * QSPK * EDN); memset(qED, 0, 2 * QSPK * EDN); qEDL = alloc(2 * QSPK);
@@ -1136,7 +1136,7 @@ snapv = 4194304 + 4096; gchg = snapv + SLOTS; gtouch = gchg + SLOTS; gval = gtou
 memset(snapv, 0, 5 * SLOTS);   // far above the audio buffers, next to the snapshot descriptions (dsc)
 wlv = vopt + 1500;                         // waves view: level of the last 32 emitted wavefronts (GUI only)
 // listener icon: ear outline + inner fold (u = away from the head, v = to the front)
-earO = vopt + 1600; earI = earO + 56; earNO = 28; earNI = 16;
+earO = vopt + 1600; earI = earO + 56;
 earO[0] = -0.90; earO[1] = 2.80; earO[2] = -0.69; earO[3] = 3.32; earO[4] = -0.39; earO[5] = 4.04; earO[6] = 0.00;
 earO[7] = 4.60; earO[8] = 0.49; earO[9] = 4.87; earO[10] = 1.06; earO[11] = 4.97; earO[12] = 1.60; earO[13] = 4.90;
 earO[14] = 2.10; earO[15] = 4.62; earO[16] = 2.56; earO[17] = 4.16; earO[18] = 2.90; earO[19] = 3.60; earO[20] = 3.07;
@@ -1170,7 +1170,7 @@ crk = exp(-1 / (0.3 * srate)); crXY = crXX = crYY = 0;   // correlation meter: 0
 pdc_delay = LMLA + 1; pdc_bot_ch = 0; pdc_top_ch = 2;
 // fzS2: codec band-limit states, fzS1: first-order states (odd slopes)
 fzb = vopt + 400; fzS = fzb + 80; fzS2 = fzb + 104; fzS1 = fzb + 112; fzP = fzb + 130;
-fzP = fzb + 130; fzt = fzb + 160; fzTP = fzb + 240; fzresp = fzb + 270;
+ fzt = fzb + 160; fzTP = fzb + 240; fzresp = fzb + 270;
 // fzcur 400 points (from the allocator - the fixed address overlapped) // GUI: live response of the edited source EQ (400
 // points), unedited model parameters
 fzcur = alloc(400); fzBP = fzb + 1010;
@@ -1193,18 +1193,6 @@ stC = fzb + 1050; stS = fzb + 1070;        // bass steering: Linkwitz-Riley spli
 // Rationale (2026-11-26, 1.0.6 / 1.1.0): delay and reflection reads in the plug-in go through dlyread (src/rt.cpp): windowed
 // sinc, 8 points since 1.0.6, 16 points for direct sound, first reflections and the delay since 1.1.0 - Hermite lost up to 3.3
 // dB at 16 kHz, depending on the position. Hermite stays for very short delays.
-// 4-point Hermite (Catmull-Rom) read from a circular buffer: flat to ~-0.3 dB at 10 kHz for any fraction
-// (linear interpolation loses up to 2 dB at 10 kHz and 6 dB at 16 kHz at half-sample positions)
-function rdh(b, n, rp) local(i0, im, i1, i2, t, xm, x0, x1, x2)
-(
-  rp < 0 ? rp += n;
-  i0 = floor(rp); t = rp - i0; i0 >= n ? i0 -= n;
-  im = i0 - 1; im < 0 ? im += n;
-  i1 = i0 + 1; i1 >= n ? i1 -= n;
-  i2 = i1 + 1; i2 >= n ? i2 -= n;
-  xm = b[im]; x0 = b[i0]; x1 = b[i1]; x2 = b[i2];
-  x0 + t * (0.5 * (x1 - xm) + t * ((xm - 2.5 * x0 + 2 * x1 - 0.5 * x2) + t * (0.5 * (x2 - xm) + 1.5 * (x0 - x1))));
-);
 // BURST GUARD, step by step: the old content of reverb line j (j < 8: main network, 8 … 11: neighbor room) is scaled by
 // scRat[j] - but only the samples that are about to be read, block by block (scaling a whole line at once costs up to 1 ms at
 // 96 kHz: a dropout). A line has up to two readers: the current length and, during a crossfade, the old length. Cursor scC
@@ -1293,7 +1281,7 @@ fzSatN = fzClipN = 1; fzOutG = 1; fzLin = 1; xEQL = cEQL = 1; bcmpE = 1; lastfzo
 fzHPb = fzHPo = fzLPb = fzLPo = 0;
 // help texts fade in over 0.28 s (FADET)
 fzrel = exp(-1 / (0.05 * srate)); lastfz = -1; fzon = 0; shpin = 0; shsec = 0; shlast = 0; cfade = 1; FADET = 0.28; shprev = 0;
-shstart = 0; tipstart = 0; helpstart = 0;
+shstart = 0; tipstart = 0;
 // (these were lost inside the comment above and did not run - fzrs = 1 above all: it is the seed of the source model's own
 //  noise generator, and a seed of 0 is a fixed point, so the hiss became a DC offset until the transport was started once)
 eqdrag = 0; lasteqn = -1; lasteqt = 0; eqhov = -1; lasteqk = -1; wmenu = 0; emenu = 0; fzPush = 1; fzrespok = 0; fzacc = 0;
@@ -1309,239 +1297,14 @@ anaCmd = 0; anaStp = 0;
 anaLast = 2; gfx_clear = -1; lastukey = -1; fullcnt = 0; lasttip = 0; crvZ = 2; vzcX0 = vzcX1 = 99999;
 wlast = -100; wlife = 2; lastwe = -1;                  // waves view: time of the last front with signal, life of a front
 IOX = 410; IOY = 226; IOW = 180; IOH = 72;      // I/O section
-// explicit slider assignment by index (slider(i) is read-only in practice)
+// Rationale (2026-12-23, code cleanup): slider(i) is written directly. Before, sset, its audio-thread twin, sauto, sauto1,
+// sauto_end, rfset and rfauto were lists with one line per slider (some 600 lines), because slider(i) was read-only in practice
+// in the REAPER version. The plug-in's own translator can write it, and one line cannot forget a slider.
+// Sets slider i to v from the GUI (1 ... NSL; the surround sliders above that have set51, the reflectors rfset)
 function sset(i, v) (
   // a position set by the GUI (hand, preset, undo) moves the ghost path - the host's automation does not
   i >= 10 && i <= 15 ? ganDirty = 1;
-  i == 1 ? slider1 = v;
-  i == 2 ? slider2 = v;
-  i == 3 ? slider3 = v;
-  i == 4 ? slider4 = v;
-  i == 5 ? slider5 = v;
-  i == 6 ? slider6 = v;
-  i == 7 ? slider7 = v;
-  i == 8 ? slider8 = v;
-  i == 9 ? slider9 = v;
-  i == 10 ? slider10 = v;
-  i == 11 ? slider11 = v;
-  i == 12 ? slider12 = v;
-  i == 13 ? slider13 = v;
-  i == 14 ? slider14 = v;
-  i == 15 ? slider15 = v;
-  i == 16 ? slider16 = v;
-  i == 17 ? slider17 = v;
-  i == 18 ? slider18 = v;
-  i == 19 ? slider19 = v;
-  i == 20 ? slider20 = v;
-  i == 21 ? slider21 = v;
-  i == 22 ? slider22 = v;
-  i == 23 ? slider23 = v;
-  i == 24 ? slider24 = v;
-  i == 25 ? slider25 = v;
-  i == 26 ? slider26 = v;
-  i == 27 ? slider27 = v;
-  i == 28 ? slider28 = v;
-  i == 29 ? slider29 = v;
-  i == 30 ? slider30 = v;
-  i == 31 ? slider31 = v;
-  i == 32 ? slider32 = v;
-  i == 33 ? slider33 = v;
-  i == 34 ? slider34 = v;
-  i == 35 ? slider35 = v;
-  i == 36 ? slider36 = v;
-  i == 37 ? slider37 = v;
-  i == 38 ? slider38 = v;
-  i == 39 ? slider39 = v;
-  i == 40 ? slider40 = v;
-  i == 41 ? slider41 = v;
-  i == 42 ? slider42 = v;
-  i == 43 ? slider43 = v;
-  i == 44 ? slider44 = v;
-  i == 45 ? slider45 = v;
-  i == 46 ? slider46 = v;
-  i == 47 ? slider47 = v;
-  i == 48 ? slider48 = v;
-  i == 49 ? slider49 = v;
-  i == 50 ? slider50 = v;
-  i == 51 ? slider51 = v;
-  i == 52 ? slider52 = v;
-  i == 53 ? slider53 = v;
-  i == 54 ? slider54 = v;
-  i == 55 ? slider55 = v;
-  i == 56 ? slider56 = v;
-  i == 57 ? slider57 = v;
-  i == 58 ? slider58 = v;
-  i == 59 ? slider59 = v;
-  i == 60 ? slider60 = v;
-  i == 61 ? slider61 = v;
-  i == 62 ? slider62 = v;
-  i == 63 ? slider63 = v;
-  i == 64 ? slider64 = v;
-  i == 65 ? slider65 = v;
-  i == 66 ? slider66 = v;
-  i == 67 ? slider67 = v;
-  i == 68 ? slider68 = v;
-  i == 69 ? slider69 = v;
-  i == 70 ? slider70 = v;
-  i == 71 ? slider71 = v;
-  i == 72 ? slider72 = v;
-  i == 73 ? slider73 = v;
-  i == 74 ? slider74 = v;
-  i == 75 ? slider75 = v;
-  i == 76 ? slider76 = v;
-  i == 77 ? slider77 = v;
-  i == 78 ? slider78 = v;
-  i == 79 ? slider79 = v;
-  i == 80 ? slider80 = v;
-  i == 81 ? slider81 = v;
-  i == 82 ? slider82 = v;
-  i == 83 ? slider83 = v;
-  i == 84 ? slider84 = v;
-  i == 85 ? slider85 = v;
-  i == 86 ? slider86 = v;
-  i == 87 ? slider87 = v;
-  i == 88 ? slider88 = v;
-  i == 89 ? slider89 = v;
-  i == 90 ? slider90 = v;
-  i == 91 ? slider91 = v;
-  i == 92 ? slider92 = v;
-  i == 93 ? slider93 = v;
-  i == 94 ? slider94 = v;
-  i == 95 ? slider95 = v;
-  i == 96 ? slider96 = v;
-  i == 97 ? slider97 = v;
-  i == 98 ? slider98 = v;
-  i == 99 ? slider99 = v;
-  i == 100 ? slider100 = v;
-  i == 101 ? slider101 = v;
-  i == 102 ? slider102 = v;
-  i == 103 ? slider103 = v;
-  i == 104 ? slider104 = v;
-  i == 105 ? slider105 = v;
-  i == 106 ? slider106 = v;
-  i == 107 ? slider107 = v;
-  i == 108 ? slider108 = v;
-  i == 109 ? slider109 = v;
-  i == 110 ? slider110 = v;
-  i == 111 ? slider111 = v; i == 112 ? slider112 = v; i == 113 ? slider113 = v; i == 114 ? slider114 = v;
-  i == 115 ? slider115 = v; i == 116 ? slider116 = v; i == 117 ? slider117 = v; i == 118 ? slider118 = v;
-  i == 119 ? slider119 = v;
-);
-// audio-thread copy (see the note at the GUI design functions: one function must not run in two threads)
-function a_sset(i, v) (
-  i == 1 ? slider1 = v;
-  i == 2 ? slider2 = v;
-  i == 3 ? slider3 = v;
-  i == 4 ? slider4 = v;
-  i == 5 ? slider5 = v;
-  i == 6 ? slider6 = v;
-  i == 7 ? slider7 = v;
-  i == 8 ? slider8 = v;
-  i == 9 ? slider9 = v;
-  i == 10 ? slider10 = v;
-  i == 11 ? slider11 = v;
-  i == 12 ? slider12 = v;
-  i == 13 ? slider13 = v;
-  i == 14 ? slider14 = v;
-  i == 15 ? slider15 = v;
-  i == 16 ? slider16 = v;
-  i == 17 ? slider17 = v;
-  i == 18 ? slider18 = v;
-  i == 19 ? slider19 = v;
-  i == 20 ? slider20 = v;
-  i == 21 ? slider21 = v;
-  i == 22 ? slider22 = v;
-  i == 23 ? slider23 = v;
-  i == 24 ? slider24 = v;
-  i == 25 ? slider25 = v;
-  i == 26 ? slider26 = v;
-  i == 27 ? slider27 = v;
-  i == 28 ? slider28 = v;
-  i == 29 ? slider29 = v;
-  i == 30 ? slider30 = v;
-  i == 31 ? slider31 = v;
-  i == 32 ? slider32 = v;
-  i == 33 ? slider33 = v;
-  i == 34 ? slider34 = v;
-  i == 35 ? slider35 = v;
-  i == 36 ? slider36 = v;
-  i == 37 ? slider37 = v;
-  i == 38 ? slider38 = v;
-  i == 39 ? slider39 = v;
-  i == 40 ? slider40 = v;
-  i == 41 ? slider41 = v;
-  i == 42 ? slider42 = v;
-  i == 43 ? slider43 = v;
-  i == 44 ? slider44 = v;
-  i == 45 ? slider45 = v;
-  i == 46 ? slider46 = v;
-  i == 47 ? slider47 = v;
-  i == 48 ? slider48 = v;
-  i == 49 ? slider49 = v;
-  i == 50 ? slider50 = v;
-  i == 51 ? slider51 = v;
-  i == 52 ? slider52 = v;
-  i == 53 ? slider53 = v;
-  i == 54 ? slider54 = v;
-  i == 55 ? slider55 = v;
-  i == 56 ? slider56 = v;
-  i == 57 ? slider57 = v;
-  i == 58 ? slider58 = v;
-  i == 59 ? slider59 = v;
-  i == 60 ? slider60 = v;
-  i == 61 ? slider61 = v;
-  i == 62 ? slider62 = v;
-  i == 63 ? slider63 = v;
-  i == 64 ? slider64 = v;
-  i == 65 ? slider65 = v;
-  i == 66 ? slider66 = v;
-  i == 67 ? slider67 = v;
-  i == 68 ? slider68 = v;
-  i == 69 ? slider69 = v;
-  i == 70 ? slider70 = v;
-  i == 71 ? slider71 = v;
-  i == 72 ? slider72 = v;
-  i == 73 ? slider73 = v;
-  i == 74 ? slider74 = v;
-  i == 75 ? slider75 = v;
-  i == 76 ? slider76 = v;
-  i == 77 ? slider77 = v;
-  i == 78 ? slider78 = v;
-  i == 79 ? slider79 = v;
-  i == 80 ? slider80 = v;
-  i == 81 ? slider81 = v;
-  i == 82 ? slider82 = v;
-  i == 83 ? slider83 = v;
-  i == 84 ? slider84 = v;
-  i == 85 ? slider85 = v;
-  i == 86 ? slider86 = v;
-  i == 87 ? slider87 = v;
-  i == 88 ? slider88 = v;
-  i == 89 ? slider89 = v;
-  i == 90 ? slider90 = v;
-  i == 91 ? slider91 = v;
-  i == 92 ? slider92 = v;
-  i == 93 ? slider93 = v;
-  i == 94 ? slider94 = v;
-  i == 95 ? slider95 = v;
-  i == 96 ? slider96 = v;
-  i == 97 ? slider97 = v;
-  i == 98 ? slider98 = v;
-  i == 99 ? slider99 = v;
-  i == 100 ? slider100 = v;
-  i == 101 ? slider101 = v;
-  i == 102 ? slider102 = v;
-  i == 103 ? slider103 = v;
-  i == 104 ? slider104 = v;
-  i == 105 ? slider105 = v;
-  i == 106 ? slider106 = v;
-  i == 107 ? slider107 = v;
-  i == 108 ? slider108 = v;
-  i == 109 ? slider109 = v;
-  i == 110 ? slider110 = v;
-  i == 111 ? slider111 = v; i == 112 ? slider112 = v; i == 113 ? slider113 = v; i == 114 ? slider114 = v;
-  i == 115 ? slider115 = v; i == 116 ? slider116 = v; i == 117 ? slider117 = v; i == 118 ? slider118 = v;
-  i == 119 ? slider119 = v;
+  i >= 1 && i <= NSL ? slider(i) = v;
 );
 // PREDELAY FOLLOWS THE ROOM (vopt[8], Reverb row): when width, depth, height or size are changed by hand, the predelay
 // goes with the room as in the presets - about 3.5 ms per meter of mean free path (4 V / S) above 0.8 m, 0 ... 60 ms
@@ -1651,13 +1414,6 @@ function dnote(n) (
       : (n == 5 ? 1 : (n == 6 ? 0.75 : (n == 7 ? 2 / 3 : (n == 8 ? 0.5
       : (n == 9 ? 0.375 : (n == 10 ? 1 / 3 : (n == 11 ? 0.25 : 0.125)))))))))));
 );
-// (GUI copy)
-function g_dnote(n) (
-  n = floor(n + 0.5);
-  n == 0 ? 4 : (n == 1 ? 3 : (n == 2 ? 2 : (n == 3 ? 1.5 : (n == 4 ? 4 / 3
-      : (n == 5 ? 1 : (n == 6 ? 0.75 : (n == 7 ? 2 / 3 : (n == 8 ? 0.5
-      : (n == 9 ? 0.375 : (n == 10 ? 1 / 3 : (n == 11 ? 0.25 : 0.125)))))))))));
-);
 // Returns the note-value name (1/1 ... 1/32, dotted, triplet) for delay index n, rounded to the nearest integer.
 function dnname(n) (
   n = floor(n + 0.5);
@@ -1742,6 +1498,11 @@ function fdesignbl(cb, fb, ishp, f, nord) local(k, q, w0, cw, al, a0, tk)
   );
 );
 // bqrun(x, cb, st, n) - x through n cascaded biquads - is native (src/rt.cpp).
+// One step of an allpass that smears a reflection over a few milliseconds (EARLY SCATTERING in @sample): buf = its ring of EDN
+// values, written at edi, d = its delay in samples
+function esmear(x, buf, d) local(old, new) (
+  old = buf[(edi - d + EDN) % EDN]; new = x + 0.5 * old; buf[edi] = new; old - 0.5 * new;
+);
 // Runs x through one first-order section (coefficients c[0..2], state z[0..1]) and returns the output.
 function forun(x, c, z) local(y) ( y = c[0] * x + c[1] * z[0] - c[2] * z[1]; z[0] = x; z[1] = y; y; );
 // Writes high-shelf biquad coefficients into cb[0..4] for corner f (Hz) and gain gdb (dB) at the current sample rate.
@@ -1880,8 +1641,6 @@ function fzedit(pb) local(j, b, n, si)
 function fzkeyf() local(i, k) ( k = 0; i = 47; loop(13, k += slider(i) * (i * 131 + 7); i += 1; ); k; );
 // is the source EQ edited?
 function fzanyf() local(i, k) ( k = 0; i = 47; loop(13, abs(slider(i)) > 0.0005 ? k = 1; i += 1; ); k; );
-// GUI-thread copy of fzkeyf: checksum of the 13 Source EQ sliders (47-59).
-function g_fzkeyf() local(i, k) ( k = 0; i = 47; loop(13, k += slider(i) * (i * 131 + 7); i += 1; ); k; );
 // Builds the source-model filter set into cb: fills pb for model m, applies EQ edits if ed, designs HP, LP and up to three
 // bells.
 function fzdesign(cb, pb, m, ed)
@@ -1894,211 +1653,45 @@ function fzdesign(cb, pb, m, ed)
   pb[4] >= 2 ? pkdesign(cb + 53, pb[8], pb[9], pb[10]);
   pb[4] >= 3 ? pkdesign(cb + 58, pb[11], pb[12], pb[13]);
 );
-// GUI-thread copies of the design functions: EEL2 functions keep their parameters and locals in static storage, so the
-// audio thread and the GUI must never run the same function at the same time (a shared copy corrupts the coefficients)
-// GUI-thread copies of the matched designs
-function g_mbq(cb, w0, wp, q, n0, n1, n2) local(z, r, a1, a2, D0, D1, D2, p0, p1, p2, B0, B1, B2, u, v, wm, W)
-(
-  z = 1 / (2 * q);
-  z < 1 ? ( r = cos(wp * sqrt(1 - z * z)); ) : ( r = sqrt(z * z - 1) * wp; r = (exp(r) + exp(-r)) / 2; );
-  a1 = -2 * exp(-z * wp) * r; a2 = exp(-2 * z * wp);
-  D0 = sqr(1 + a1 + a2); D1 = sqr(1 - a1 + a2); D2 = -4 * a2;
-  B0 = n0 * n0 * D0;
-  u = $pi / w0; v = $pi / wp; B1 = (sqr(n0 - n2 * u * u) + sqr(n1 * u)) / (sqr(1 - v * v) + sqr(v / q)) * D1;
-  wm = min(w0, 0.98 * $pi); p1 = sqr(sin(wm / 2)); p0 = 1 - p1; p2 = 4 * p0 * p1;
-  u = wm / w0; v = wm / wp;
-  B2 = ((sqr(n0 - n2 * u * u) + sqr(n1 * u)) / (sqr(1 - v * v) + sqr(v / q)) * (D0 * p0 + D1 * p1 + D2 * p2) - B0 * p0 - B1
-      * p1) / p2;
-  W = 0.5 * (sqrt(B0) + sqrt(B1));
-  cb[0] = 0.5 * (W + sqrt(max(0, W * W + B2))); cb[1] = 0.5 * (sqrt(B0) - sqrt(B1)); cb[2] = -B2 / (4 * cb[0]);
-  cb[3] = a1; cb[4] = a2;
-);
-// matched high-pass: the double zero at DC kept exactly (12 dB/oct below the corner), the level at the corner matched (= q)
-function g_mhp(cb, w0, q) local(z, r, a1, a2, p0, p1, p2)
-(
-  z = 1 / (2 * q);
-  z < 1 ? ( r = cos(w0 * sqrt(1 - z * z)); ) : ( r = sqrt(z * z - 1) * w0; r = (exp(r) + exp(-r)) / 2; );
-  a1 = -2 * exp(-z * w0) * r; a2 = exp(-2 * z * w0);
-  p1 = sqr(sin(w0 / 2)); p0 = 1 - p1; p2 = 4 * p0 * p1;
-  cb[0] = q * sqrt(sqr(1 + a1 + a2) * p0 + sqr(1 - a1 + a2) * p1 - 4 * a2 * p2) / (4 * p1);
-  cb[1] = -2 * cb[0]; cb[2] = cb[0]; cb[3] = a1; cb[4] = a2;
-);
-// matched first-order section (odd slopes): fb[0..1] = b0 b1, fb[2] = a1; level matched at DC and Nyquist
-function g_mfo(fb, w0, hp) local(a1, h2, B0, B1)
-(
-  a1 = -exp(-w0); h2 = sqr($pi / w0); h2 = hp ? h2 / (1 + h2) : 1 / (1 + h2);
-  B0 = hp ? 0 : sqr(1 + a1); B1 = h2 * sqr(1 - a1);
-  fb[0] = (sqrt(B0) + sqrt(B1)) / 2; fb[1] = (sqrt(B0) - sqrt(B1)) / 2; fb[2] = a1;
-);
-function g_fdesign(cb, fb, ishp, f, nord) local(k, q, w0)
-(
-  f = min(f, 0.45 * srate); w0 = 2 * $pi * f / srate;
-  k = 0;
-  loop(floor(nord / 2),
-    q = (nord % 2) ? 1 / (2 * cos((k + 1) * $pi / nord)) : 1 / (2 * cos((2 * k + 1) * $pi / (2 * nord)));
-    ishp ? g_mhp(cb + k * 5, w0, q) : g_mbq(cb + k * 5, w0, w0, q, 1, 0, 0);
-    k += 1;
-  );
-  (nord % 2) ? g_mfo(fb, w0, ishp);
-);
-// GUI-thread copy: fills parameter block pb with the filter/distortion/gain settings of source model m (0-12).
-function g_fzparams(m, pb)
-(
-  pb[0] = 20; pb[1] = 0; pb[2] = 20000; pb[3] = 0; pb[4] = 0; pb[14] = 0; pb[15] = 0; pb[16] = 0; pb[17] = 0; pb[18] = 0;
-  pb[19] = 1; pb[20] = 0;
-  m == 1 ? (
-    pb[0] = 300; pb[1] = 6; pb[2] = 3400; pb[3] = 8; pb[4] = 2; pb[5] = 1000; pb[6] = 3; pb[7] = 0.9; pb[8] = 2700; pb[9] = 5;
-    pb[10] = 2; pb[11] = 0; pb[12] = 0; pb[13] = 1; pb[14] = 2.5; pb[15] = 0; pb[16] = 0; pb[17] = 0; pb[18] = 0; pb[19] = 1.25;
-    pb[20] = 0.1;
-  );
-  m == 2 ? (
-    pb[0] = 300; pb[1] = 8; pb[2] = 3400; pb[3] = 8; pb[4] = 2; pb[5] = 1800; pb[6] = 4; pb[7] = 1; pb[8] = 500; pb[9] = -3;
-    pb[10] = 1.5; pb[11] = 0; pb[12] = 0; pb[13] = 1; pb[14] = 0; pb[15] = 0; pb[16] = 8000; pb[17] = 8; pb[18] = 0;
-    pb[19] = 1.3; pb[20] = 0;
-  );
-  m == 3 ? (
-    pb[0] = 700; pb[1] = 4; pb[2] = 14000; pb[3] = 2; pb[4] = 3; pb[5] = 3200; pb[6] = 6; pb[7] = 1.2; pb[8] = 1500; pb[9] = 3;
-    pb[10] = 1; pb[11] = 7000; pb[12] = 3; pb[13] = 1; pb[14] = 1.5; pb[15] = 0; pb[16] = 0; pb[17] = 0; pb[18] = 0;
-    pb[19] = 1.2; pb[20] = 0.15;
-  );
-  m == 4 ? (
-    pb[0] = 400; pb[1] = 6; pb[2] = 2800; pb[3] = 8; pb[4] = 2; pb[5] = 1700; pb[6] = 8; pb[7] = 1.5; pb[8] = 800; pb[9] = -2;
-    pb[10] = 1; pb[11] = 0; pb[12] = 0; pb[13] = 1; pb[14] = 0; pb[15] = 8; pb[16] = 0; pb[17] = 0; pb[18] = 0.012; pb[19] = 1;
-    pb[20] = 0;
-  );
-  m == 5 ? (
-    pb[0] = 180; pb[1] = 4; pb[2] = 4500; pb[3] = 6; pb[4] = 3; pb[5] = 800; pb[6] = 5; pb[7] = 1; pb[8] = 2200; pb[9] = 3;
-    pb[10] = 1.5; pb[11] = 3600; pb[12] = -2; pb[13] = 1; pb[14] = 3.5; pb[15] = 0; pb[16] = 0; pb[17] = 0; pb[18] = 0;
-    pb[19] = 1.2; pb[20] = 0.15;
-  );
-  m == 6 ? (
-    pb[0] = 70; pb[1] = 4; pb[2] = 12000; pb[3] = 2; pb[4] = 3; pb[5] = 110; pb[6] = 6; pb[7] = 1.2; pb[8] = 600; pb[9] = -3;
-    pb[10] = 1; pb[11] = 5000; pb[12] = 3; pb[13] = 1; pb[14] = 2.5; pb[15] = 0; pb[16] = 0; pb[17] = 0; pb[18] = 0;
-    pb[19] = 1.1; pb[20] = 0.2;
-  );
-  m == 7 ? (
-    pb[0] = 180; pb[1] = 4; pb[2] = 10000; pb[3] = 2; pb[4] = 3; pb[5] = 400; pb[6] = 4; pb[7] = 2; pb[8] = 2500; pb[9] = 3;
-    pb[10] = 1.2; pb[11] = 1000; pb[12] = -2; pb[13] = 1.2; pb[14] = 1.5; pb[15] = 0; pb[16] = 0; pb[17] = 0; pb[18] = 0;
-    pb[19] = 1.2; pb[20] = 0.1;
-  );
-  m == 8 ? (
-    pb[0] = 400; pb[1] = 4; pb[2] = 15000; pb[3] = 2; pb[4] = 3; pb[5] = 800; pb[6] = -4; pb[7] = 1; pb[8] = 3800; pb[9] = 5;
-    pb[10] = 1; pb[11] = 1600; pb[12] = -2; pb[13] = 1.5; pb[14] = 1.5; pb[15] = 0; pb[16] = 0; pb[17] = 0; pb[18] = 0;
-    pb[19] = 1.3; pb[20] = 0.15;
-  );
-  m == 9 ? (
-    pb[0] = 300; pb[1] = 4; pb[2] = 15000; pb[3] = 2; pb[4] = 2; pb[5] = 2600; pb[6] = 5; pb[7] = 1; pb[8] = 650; pb[9] = -4;
-    pb[10] = 1; pb[11] = 0; pb[12] = 0; pb[13] = 1; pb[14] = 1.2; pb[15] = 0; pb[16] = 0; pb[17] = 0; pb[18] = 0; pb[19] = 1.2;
-    pb[20] = 0.1;
-  );
-  m == 10 ? (
-    pb[0] = 140; pb[1] = 4; pb[2] = 13000; pb[3] = 2; pb[4] = 3; pb[5] = 170; pb[6] = 4; pb[7] = 1.4; pb[8] = 500; pb[9] = -3;
-    pb[10] = 1; pb[11] = 2500; pb[12] = 3; pb[13] = 1; pb[14] = 2; pb[15] = 0; pb[16] = 0; pb[17] = 0; pb[18] = 0;
-    pb[19] = 1.15; pb[20] = 0.2;
-  );
-  m == 11 ? (
-    pb[0] = 1500; pb[1] = 4; pb[2] = 9000; pb[3] = 2; pb[4] = 2; pb[5] = 3500; pb[6] = 6; pb[7] = 1; pb[8] = 7000; pb[9] = 3;
-    pb[10] = 1.5; pb[11] = 0; pb[12] = 0; pb[13] = 1; pb[14] = 0; pb[15] = 0; pb[16] = 0; pb[17] = 0; pb[18] = 0; pb[19] = 0.45;
-    pb[20] = 0;
-  );
-  m == 12 ? (
-    pb[0] = 450; pb[1] = 6; pb[2] = 4000; pb[3] = 6; pb[4] = 2; pb[5] = 1300; pb[6] = 9; pb[7] = 2; pb[8] = 2600; pb[9] = 5;
-    pb[10] = 3; pb[11] = 0; pb[12] = 0; pb[13] = 1; pb[14] = 0; pb[15] = 10; pb[16] = 0; pb[17] = 0; pb[18] = 0; pb[19] = 1;
-    pb[20] = 0;
-  );
-);
-// GUI-thread copy of pkdesign: peaking-EQ biquad coefficients into cb[0..4] for f (Hz), gdb (dB), q.
-function g_pkdesign(cb, f, gdb, q) local(pA, w0)
-(
-  pA = 10 ^ (gdb / 40); w0 = 2 * $pi * min(f, 0.45 * srate) / srate;
-  g_mbq(cb, w0, w0, q * pA, 1, pA / q, 1);
-);
-function g_fzfill(pb, m) local(j, b)                    // model parameters + neutral defaults for unused bands
-(
-  g_fzparams(m, pb);
-  j = pb[4];
-  while (
-    j < 3 ? ( b = 5 + 3 * j; pb[b] = j == 0 ? 250 : (j == 1 ? 1000 : 4000); pb[b + 1] = 0; pb[b + 2] = 1; ); j += 1; j < 3;
-  );
-);
-// GUI-thread copy of fzedit: applies the Source EQ slider offsets to parameter block pb in place.
-function g_fzedit(pb) local(j, b, n, si)
-(
-  abs(slider47) > 0.0005 ? ( pb[0] = min(20000, max(20, pb[0] * 2 ^ slider47)); pb[1] < 2 ? pb[1] = 2; );
-  abs(slider48) > 0.0005 ? ( pb[2] = min(20000, max(20, pb[2] * 2 ^ slider48)); pb[3] < 2 ? pb[3] = 2; );
-  slider58 >= 0.5 ? pb[1] = min(8, floor(slider58 + 0.5));      // slopes chosen by hand: order 1..8 = 6..48 dB/oct
-  slider59 >= 0.5 ? pb[3] = min(8, floor(slider59 + 0.5));
-  n = pb[4]; j = 0;
-  loop(3,
-    b = 5 + 3 * j; si = 49 + 3 * j;
-    (abs(slider(si)) > 0.0005 || abs(slider(si + 1)) > 0.005 || abs(slider(si + 2)) > 0.0005) ? (
-      pb[b] = min(20000, max(20, pb[b] * 2 ^ slider(si)));
-      pb[b + 1] = min(24, max(-24, pb[b + 1] + slider(si + 1)));
-      pb[b + 2] = min(12, max(0.2, pb[b + 2] * 2 ^ slider(si + 2)));
-      n = max(n, j + 1);
-    );
-    j += 1;
-  );
-  pb[4] = n;
-);
-// GUI-thread copy of fzdesign: builds HP, LP and bell coefficients into cb for model m (ed = apply EQ edits) using the g_
-// helpers.
-function g_fzdesign(cb, pb, m, ed)
-(
-  g_fzfill(pb, m);
-  ed ? g_fzedit(pb);
-  pb[1] > 0 ? g_fdesign(cb, cb + 64, 1, pb[0], pb[1]);
-  pb[3] > 0 ? g_fdesign(cb + 24, cb + 68, 0, pb[2], pb[3]);
-  pb[4] >= 1 ? g_pkdesign(cb + 48, pb[5], pb[6], pb[7]);
-  pb[4] >= 2 ? g_pkdesign(cb + 53, pb[8], pb[9], pb[10]);
-  pb[4] >= 3 ? g_pkdesign(cb + 58, pb[11], pb[12], pb[13]);
-);
 // signal order as in a real device: input high-pass -> (codec) -> amplifier distortion -> loudspeaker resonances and low-pass.
 // The distortion products are shaped by the speaker response instead of passing unfiltered.
-// audio-thread copies of the magnitude helpers (the GUI has its own): a_bqmag2 = squared magnitude of one biquad (c[0..4]) at
-// angular frequency w (a_fzlin below uses them: mean power gain of the source filter for speech, 16 points from 200 Hz to 5
-// kHz, equal weight per octave)
-function a_bqmag2(c, w) local(nr, ni, dr, di)
+// Squared magnitude of one biquad (coefficients c[0..4]: b0 b1 b2 a1 a2) at angular frequency w
+function bqmag2(c, w) local(nr, ni, dr, di)
 (
   nr = c[0] + c[1] * cos(w) + c[2] * cos(2 * w); ni = -(c[1] * sin(w) + c[2] * sin(2 * w));
   dr = 1 + c[3] * cos(w) + c[4] * cos(2 * w);     di = -(c[3] * sin(w) + c[4] * sin(2 * w));
   (nr * nr + ni * ni) / max(0.0000000001, dr * dr + di * di);
 );
-// Audio-thread copy: squared magnitude of a first-order section (coefficients c[0..2]) at angular frequency w.
-function a_fomag2(c, w) (
+// Squared magnitude of a first-order section (odd slopes; coefficients c[0..2]) at angular frequency w
+function fomag2(c, w) (
   (sqr(c[0] + c[1] * cos(w)) + sqr(c[1] * sin(w))) / max(0.0000000001, sqr(1 + c[2] * cos(w)) + sqr(c[2] * sin(w)));
 );
-// Returns the mean power gain of the current source filter (fzb/fzP) over 16 points, 200 Hz to 5 kHz, for equal-loudness
-// compensation.
-function a_fzlin() local(i, j, w, m2, acc)
+// Squared magnitude of the whole current source filter (fzb / fzP: high-pass, low-pass, bells) at angular frequency w
+function fzmag2(w) local(j, m2)
+(
+  m2 = 1;
+  j = 0; loop(floor(fzP[1] / 2), m2 *= bqmag2(fzb + j * 5, w); j += 1; );
+  (fzP[1] % 2) ? m2 *= fomag2(fzb + 64, w);
+  j = 0; loop(floor(fzP[3] / 2), m2 *= bqmag2(fzb + 24 + j * 5, w); j += 1; );
+  (fzP[3] % 2) ? m2 *= fomag2(fzb + 68, w);
+  j = 0; loop(fzP[4], m2 *= bqmag2(fzb + 48 + j * 5, w); j += 1; );
+  m2;
+);
+// The mean power gain of the current source filter over 16 points, 200 Hz to 5 kHz, equal weight per octave (speech): for the
+// equal-loudness compensation.
+function fzlin() local(i, acc)
 (
   acc = 0; i = 0;
-  loop(16,
-    w = 2 * $pi * min(200 * 25 ^ (i / 15), 0.49 * srate) / srate; m2 = 1;
-    j = 0; loop(floor(fzP[1] / 2), m2 *= a_bqmag2(fzb + j * 5, w); j += 1; );
-    (fzP[1] % 2) ? m2 *= a_fomag2(fzb + 64, w);
-    j = 0; loop(floor(fzP[3] / 2), m2 *= a_bqmag2(fzb + 24 + j * 5, w); j += 1; );
-    (fzP[3] % 2) ? m2 *= a_fomag2(fzb + 68, w);
-    j = 0; loop(fzP[4], m2 *= a_bqmag2(fzb + 48 + j * 5, w); j += 1; );
-    acc += m2; i += 1;
-  );
+  loop(16, acc += fzmag2(2 * $pi * min(200 * 25 ^ (i / 15), 0.49 * srate) / srate); i += 1; );
   acc / 16;
 );
 
 // the highest power gain of the model's filter (120 points 60 Hz … 12 kHz, 1/15 octave) - the delay loop through the device is
 // scaled by it, so a resonant model never makes the repeats grow
-function a_fzpk() local(i, j, w, m2, mx)
+function fzpk() local(i, mx)
 (
   mx = 0.000001; i = 0;
-  loop(120,
-    w = 2 * $pi * min(60 * 200 ^ (i / 119), 0.49 * srate) / srate; m2 = 1;
-    j = 0; loop(floor(fzP[1] / 2), m2 *= a_bqmag2(fzb + j * 5, w); j += 1; );
-    (fzP[1] % 2) ? m2 *= a_fomag2(fzb + 64, w);
-    j = 0; loop(floor(fzP[3] / 2), m2 *= a_bqmag2(fzb + 24 + j * 5, w); j += 1; );
-    (fzP[3] % 2) ? m2 *= a_fomag2(fzb + 68, w);
-    j = 0; loop(fzP[4], m2 *= a_bqmag2(fzb + 48 + j * 5, w); j += 1; );
-    mx = max(mx, m2); i += 1;
-  );
+  loop(120, mx = max(mx, fzmag2(2 * $pi * min(60 * 200 ^ (i / 119), 0.49 * srate) / srate)); i += 1; );
   mx;
 );
 // ---- ROOM MODES (small rooms, low frequencies) ----
@@ -2450,7 +2043,7 @@ function qlstep(x) local(y)
 );
 // Runs one sample through the source model: duck, hiss, HP, codec crush, band limit/packet loss, 4x saturation/clip, bells, LP,
 // then output gain.
-function fzrun(x) local(y, du)
+function fzrun(x) local(y)
 (
   fzDk > 0 || dqGg < 0.9999 ? x = fzduck(x);
   fzHiss > 0 ? (                                     // squelch: noise only while the source is active
@@ -2560,33 +2153,22 @@ function fzside(x) (
   fzLPo ? x = forun(x, fzb + 68, fzSs + 34);
   x * fzOutG;
 );
-// Returns the linear magnitude of the biquad at cb c (b0,b1,b2,a1,a2) at angular frequency w.
-function bqmag(c, w) local(nr, ni, dr, di)
-(
-  nr = c[0] + c[1] * cos(w) + c[2] * cos(2 * w); ni = -(c[1] * sin(w) + c[2] * sin(2 * w));
-  dr = 1 + c[3] * cos(w) + c[4] * cos(2 * w);     di = -(c[3] * sin(w) + c[4] * sin(2 * w));
-  sqrt((nr * nr + ni * ni) / max(0.0000000001, dr * dr + di * di));
-);
-// first-order section (odd slopes): magnitude at w
-function g_fomag(c, w) (
-  sqrt((sqr(c[0] + c[1] * cos(w)) + sqr(c[1] * sin(w))) / max(0.0000000001, sqr(1 + c[2] * cos(w)) + sqr(c[2] * sin(w))));
-);
 // response of the GUI's temp design fzt / fzTP at fq, in dB (source EQ display, help page)
 function fzmagdb(fq) local(w, mag, j)
 (
   w = 2 * $pi * min(fq, 0.49 * srate) / srate; mag = fzTP[19];
-  j = 0; loop(floor(fzTP[1] / 2), mag *= bqmag(fzt + j * 5, w); j += 1; );
-  (fzTP[1] % 2) ? mag *= g_fomag(fzt + 64, w);
-  j = 0; loop(floor(fzTP[3] / 2), mag *= bqmag(fzt + 24 + j * 5, w); j += 1; );
-  (fzTP[3] % 2) ? mag *= g_fomag(fzt + 68, w);
-  j = 0; loop(fzTP[4], mag *= bqmag(fzt + 48 + j * 5, w); j += 1; );
+  j = 0; loop(floor(fzTP[1] / 2), mag *= sqrt(bqmag2(fzt + j * 5, w)); j += 1; );
+  (fzTP[1] % 2) ? mag *= sqrt(fomag2(fzt + 64, w));
+  j = 0; loop(floor(fzTP[3] / 2), mag *= sqrt(bqmag2(fzt + 24 + j * 5, w)); j += 1; );
+  (fzTP[3] % 2) ? mag *= sqrt(fomag2(fzt + 68, w));
+  j = 0; loop(fzTP[4], mag *= sqrt(bqmag2(fzt + 48 + j * 5, w)); j += 1; );
   20 * log10(max(0.000001, mag));
 );
 function fzcache() local(m, gi)       // frequency responses for the help page (GUI thread, temp blocks)
 (
   m = 0;
   loop(13,
-    g_fzdesign(fzt, fzTP, m, 0);
+    fzdesign(fzt, fzTP, m, 0);
     gi = 0; loop(48, fzresp[m * 48 + gi] = fzmagdb(40 * 500 ^ (gi / 47)); gi += 1; );
     m += 1;
   );
@@ -2709,11 +2291,6 @@ function srcsub2(k) ( k == 0 ? "unprocessed" : (k == 1 ? "saturation"
 // ---------- physics ------------------------------------------------------------
 // ---------- BARRIER (wall / window / door parallel to the back wall) ----------
 // back-part material (the part between back wall and barrier): 0 = same as the room
-// GUI copy
-function g_bkA(i) (
-  i == 1 ? 0.05 : (i == 2 ? 0.03 : (i == 3 ? 0.08 : (i == 4 ? 0.10
-      : (i == 5 ? 0.45 : (i == 6 ? 0.70 : (i == 7 ? 0.85 : (i == 8 ? 0.02 : 0.04)))))));
-);
 // Returns the mid-band absorption coefficient of barrier material i (1 concrete ... 8 tiles, else plaster).
 function bkA(i) (
   i == 1 ? 0.05 : (i == 2 ? 0.03 : (i == 3 ? 0.08 : (i == 4 ? 0.10
@@ -2859,13 +2436,12 @@ function fqinit() local(i, j, k, rq, piv, t, x, cb, f, w)
 );
 // one line: length L samples, decay rt (mid), ratios fqR[1..7] (125 Hz ... 8 kHz) -> its 6 filters + gain.
 // Attenuation per pass is held at -35 dB at most (a band that loses more is gone after one pass anyway; the fit stays exact)
-function fqdesign(k, L) local(t, x, e, cb, i, j, it, mxr, f)
+function fqdesign(k, L) local(t, x, e, cb, i, j, mxr)
 (
   // (fqCt / fqGt: the block designed into - the main lines, or the rear network of the surround path)
   t = fqW + 64; x = fqW + 72; e = fqW + 80; cb = fqCt + k * 30;
   i = 0; loop(7, t[i] = max(-35, -60 * L / (max(0.05, rt * fqR[i + 1]) * srate)); i += 1; );
   i = 0; loop(7, x[i] = 0; j = 0; loop(7, x[i] += fqBi[i * 7 + j] * t[j]; j += 1; ); i += 1; );
-  it = 0;
   loop(2,
     fqset(cb, x);
     i = 0; loop(7, e[i] = t[i] - fqrespI(cb, x[0], i); i += 1; );
@@ -2901,92 +2477,9 @@ function rflclr() local(i) ( i = RFB; loop(12, vopt[i] = 0; i += 1; ); vopt[RFB 
 // REFLECTOR AUTOMATION (0.385): the 15 reflector values (vopt[RFB] … vopt[RFB + 14]) are mirrored in sliders 120 … 134,
 // so the host can automate them. The audio thread copies a changed slider into vopt (automation, host); the GUI pushes its
 // own changes (knobs, handles, setups, undo, snapshots) into the sliders at the end of each frame. rfSl = last synced value.
-function a_rfset(i, v) (
-  i == 0 ? slider120 = v;
-  i == 1 ? slider121 = v;
-  i == 2 ? slider122 = v;
-  i == 3 ? slider123 = v;
-  i == 4 ? slider124 = v;
-  i == 5 ? slider125 = v;
-  i == 6 ? slider126 = v;
-  i == 7 ? slider127 = v;
-  i == 8 ? slider128 = v;
-  i == 9 ? slider129 = v;
-  i == 10 ? slider130 = v;
-  i == 11 ? slider131 = v;
-  i == 12 ? slider132 = v;
-  i == 13 ? slider133 = v;
-  i == 14 ? slider134 = v;
-);
-function rfset(i, v) (
-  i == 0 ? slider120 = v;
-  i == 1 ? slider121 = v;
-  i == 2 ? slider122 = v;
-  i == 3 ? slider123 = v;
-  i == 4 ? slider124 = v;
-  i == 5 ? slider125 = v;
-  i == 6 ? slider126 = v;
-  i == 7 ? slider127 = v;
-  i == 8 ? slider128 = v;
-  i == 9 ? slider129 = v;
-  i == 10 ? slider130 = v;
-  i == 11 ? slider131 = v;
-  i == 12 ? slider132 = v;
-  i == 13 ? slider133 = v;
-  i == 14 ? slider134 = v;
-);
+function rfset(i, v) ( slider(120 + i) = v; );
 // automation notification for reflector slider i: e = 0 touch start, 1 touch end, 2 one-shot
-function rfauto(i, e) (
-  e == 0 ? (
-  i == 0 ? slider_automate(slider120, 0);
-  i == 1 ? slider_automate(slider121, 0);
-  i == 2 ? slider_automate(slider122, 0);
-  i == 3 ? slider_automate(slider123, 0);
-  i == 4 ? slider_automate(slider124, 0);
-  i == 5 ? slider_automate(slider125, 0);
-  i == 6 ? slider_automate(slider126, 0);
-  i == 7 ? slider_automate(slider127, 0);
-  i == 8 ? slider_automate(slider128, 0);
-  i == 9 ? slider_automate(slider129, 0);
-  i == 10 ? slider_automate(slider130, 0);
-  i == 11 ? slider_automate(slider131, 0);
-  i == 12 ? slider_automate(slider132, 0);
-  i == 13 ? slider_automate(slider133, 0);
-  i == 14 ? slider_automate(slider134, 0);
-  ) : e == 1 ? (
-  i == 0 ? slider_automate(slider120, 1);
-  i == 1 ? slider_automate(slider121, 1);
-  i == 2 ? slider_automate(slider122, 1);
-  i == 3 ? slider_automate(slider123, 1);
-  i == 4 ? slider_automate(slider124, 1);
-  i == 5 ? slider_automate(slider125, 1);
-  i == 6 ? slider_automate(slider126, 1);
-  i == 7 ? slider_automate(slider127, 1);
-  i == 8 ? slider_automate(slider128, 1);
-  i == 9 ? slider_automate(slider129, 1);
-  i == 10 ? slider_automate(slider130, 1);
-  i == 11 ? slider_automate(slider131, 1);
-  i == 12 ? slider_automate(slider132, 1);
-  i == 13 ? slider_automate(slider133, 1);
-  i == 14 ? slider_automate(slider134, 1);
-  ) : (
-  i == 0 ? slider_automate(slider120);
-  i == 1 ? slider_automate(slider121);
-  i == 2 ? slider_automate(slider122);
-  i == 3 ? slider_automate(slider123);
-  i == 4 ? slider_automate(slider124);
-  i == 5 ? slider_automate(slider125);
-  i == 6 ? slider_automate(slider126);
-  i == 7 ? slider_automate(slider127);
-  i == 8 ? slider_automate(slider128);
-  i == 9 ? slider_automate(slider129);
-  i == 10 ? slider_automate(slider130);
-  i == 11 ? slider_automate(slider131);
-  i == 12 ? slider_automate(slider132);
-  i == 13 ? slider_automate(slider133);
-  i == 14 ? slider_automate(slider134);
-  );
-);
+function rfauto(i, e) ( e == 2 ? slider_automate(slider(120 + i)) : slider_automate(slider(120 + i), e); );
 function rflName(m) (
   m < 0.5 ? "Off" : (m < 1.5 ? "Facade" : (m < 2.5 ? "Glass" : (m < 3.5 ? "Rock" : (m < 4.5 ? "Fence" : "Hedge"))));
 );
@@ -3235,7 +2728,7 @@ function hadrow(dst, r) local(i, b, c) (
   i = 0; loop(8, b = r & i; c = (b & 1) + ((b >> 1) & 1) + ((b >> 2) & 1); dst[i] = c % 2 ? -1 : 1; i += 1; );
 );
 // once per block: the format's rings (sorted by azimuth), the back pair (echoes "Rear"), front / rear, the tail sources
-function vbapset() local(f, k, n, i, j, t, nf, nr)
+function vbapset() local(f, k, i, j, t, nf, nr)
 (
   f = qFmt; qNS = FMN[f]; qNE = qNH = 0;
   k = 0; loop(qNS, FME[f * 16 + k] > 0 ? ( qRH[qNH] = k; qNH += 1; ) : ( qRE[qNE] = k; qNE += 1; ); k += 1; );
@@ -3395,7 +2888,7 @@ function hitF(i) ( i >= 0 ? ceil(i / 2) : floor(-i / 2); );
 // Recomputes all room geometry and acoustics from the sliders: sizes, absorption, RT60 per band, image sources, taps, filters
 // and loudness trims.
 function compute_geo()
-local(hfW, hfE, hfN, hfS, hfFl, fcturn, k, ddx, ddy, g0, gh, lsum, gm, ghm, gkey, base, ds, hfr, lfP, lfQ, rtt, rpx, rpy, rpz,
+local(hfW, hfE, hfN, hfS, hfFl, fcturn, k, ddx, ddy, g0, gh, lsum, gm, gkey, base, ds, hfr, lfP, lfQ, rtt, rpx, rpy, rpz,
     rhit, bfl, bcmp, mg, dirg, fcg, pre, hr, hc, hB, ix, iy, iz, rf, hf, px, py, pz, pV, pS2, pA, qV, qS, qA, rtL, rtQ, rcS,
     rcP, bshare, pcx, pcz, pD, AeP, AeQ, base2, gkey2, plat, dq, clt, clw, cldist, clhf, ecW, clA, clB, srL, srA0, srAng,
     airkey, dmd)
@@ -3785,8 +3278,8 @@ local(hfW, hfE, hfN, hfS, hfFl, fcturn, k, ddx, ddy, g0, gh, lsum, gm, ghm, gkey
     fzNP = fzP[4]; fzCrSR = fzP[16]; fzHiss = fzP[18]; fzGain = fzP[19];
     fzAsym = fzP[14] > 0 ? fzP[20] : 0; fzAsT = thf(fzAsym);
     lastfz = fzkeyv;
-    fzLin = a_fzlin();
-    dvPk = 0.9 / max(0.05, sqrt(a_fzpk()));
+    fzLin = fzlin();
+    dvPk = 0.9 / max(0.05, sqrt(fzpk()));
     // another model or another slope: start from clean filter states (old contents would come out as a click)
     fzord = fzm * 10000 + fzP[1] * 100 + fzP[3];
     fzord != lastfzo ? (
@@ -3928,7 +3421,7 @@ local(hfW, hfE, hfN, hfS, hfFl, fcturn, k, ddx, ddy, g0, gh, lsum, gm, ghm, gkey
   gkey = rt * 1000003 + hfr * 1009 + last_mfp + lfrP * 7919 + fqR[2] * 104729 + fqR[3] * 7907 + fqR[4] * 6053 + fqR[5] * 5821
       + fqR[7] * 4643;
   gkey != last_gkey ? (
-    lsum = 0; k = 0; gsq = 0; ghsq = 0;
+    lsum = 0; k = 0; gsq = 0;
     loop(8,
       fle = flen[k] + lapL[k] + lapL[8 + k];   // what one round takes: the line and its two allpasses
       g0 = 10 ^ (-3 * fle / (rt * srate));
@@ -3941,14 +3434,13 @@ local(hfW, hfE, hfN, hfS, hfFl, fcturn, k, ddx, ddy, g0, gh, lsum, gm, ghm, gkey
       // bass RT60 at 125 Hz (shelf corner 250 Hz compensated)
       fgL[k] = g0 + (10 ^ (-3 * fle / (min(20, rt * lfrP) * srate)) - g0) / 0.8944;
       fqdesign(k, fle);                                                        // per octave (what the lines play)
-      lsum += fle; gsq += g0 * g0; ghsq += gh * gh; k += 1;
+      lsum += fle; gsq += g0 * g0; k += 1;
     );
     // THE TAIL'S LEVEL: a sound in the network is heard once per round and keeps g^2 of its energy; after each round the
     // matrix hands it to all lines alike. So it is heard 1 / (1 - mean(g^2)) times in all - with the mean over the lines'
     // OWN g^2. (Up to 1.3.5 the g of the mean length stood here: the same for lines of similar length, but 3 - 4 dB
     // too loud a tail once the lines differ as much as they do now for a long decay.)
     gm  = sqrt(gsq / 8);
-    ghm = sqrt(ghsq / 8);
     // tail energy normalized to 1 in the low/mid band (highs decay faster on purpose)
     tailn = sqrt((1 - gm * gm) / (gm * gm));
     // Surround: the rear network - the same decay per octave, the highs a little shorter (2 kHz x 0.9, 4 kHz x 0.8,
@@ -4456,354 +3948,11 @@ function txtplate(s, x, yc, al) local(w, h, x0, tr, tg, tb)
   txt(s, x0 + 4, yc, 0);
   );
 );
-// automation notifications in the documented sliderX form (one slider per call)
-function sauto(i) (
-  i == 1 ? slider_automate(slider1, 0);
-  i == 2 ? slider_automate(slider2, 0);
-  i == 3 ? slider_automate(slider3, 0);
-  i == 4 ? slider_automate(slider4, 0);
-  i == 5 ? slider_automate(slider5, 0);
-  i == 6 ? slider_automate(slider6, 0);
-  i == 7 ? slider_automate(slider7, 0);
-  i == 8 ? slider_automate(slider8, 0);
-  i == 9 ? slider_automate(slider9, 0);
-  i == 10 ? slider_automate(slider10, 0);
-  i == 11 ? slider_automate(slider11, 0);
-  i == 12 ? slider_automate(slider12, 0);
-  i == 13 ? slider_automate(slider13, 0);
-  i == 14 ? slider_automate(slider14, 0);
-  i == 15 ? slider_automate(slider15, 0);
-  i == 16 ? slider_automate(slider16, 0);
-  i == 17 ? slider_automate(slider17, 0);
-  i == 18 ? slider_automate(slider18, 0);
-  i == 19 ? slider_automate(slider19, 0);
-  i == 20 ? slider_automate(slider20, 0);
-  i == 21 ? slider_automate(slider21, 0);
-  i == 22 ? slider_automate(slider22, 0);
-  i == 23 ? slider_automate(slider23, 0);
-  i == 24 ? slider_automate(slider24, 0);
-  i == 25 ? slider_automate(slider25, 0);
-  i == 26 ? slider_automate(slider26, 0);
-  i == 27 ? slider_automate(slider27, 0);
-  i == 28 ? slider_automate(slider28, 0);
-  i == 29 ? slider_automate(slider29, 0);
-  i == 30 ? slider_automate(slider30, 0);
-  i == 31 ? slider_automate(slider31, 0);
-  i == 32 ? slider_automate(slider32, 0);
-  i == 33 ? slider_automate(slider33, 0);
-  i == 34 ? slider_automate(slider34, 0);
-  i == 35 ? slider_automate(slider35, 0);
-  i == 36 ? slider_automate(slider36, 0);
-  i == 37 ? slider_automate(slider37, 0);
-  i == 38 ? slider_automate(slider38, 0);
-  i == 39 ? slider_automate(slider39, 0);
-  i == 40 ? slider_automate(slider40, 0);
-  i == 41 ? slider_automate(slider41, 0);
-  i == 42 ? slider_automate(slider42, 0);
-  i == 43 ? slider_automate(slider43, 0);
-  i == 44 ? slider_automate(slider44, 0);
-  i == 45 ? slider_automate(slider45, 0);
-  i == 46 ? slider_automate(slider46, 0);
-  i == 47 ? slider_automate(slider47, 0);
-  i == 48 ? slider_automate(slider48, 0);
-  i == 49 ? slider_automate(slider49, 0);
-  i == 50 ? slider_automate(slider50, 0);
-  i == 51 ? slider_automate(slider51, 0);
-  i == 52 ? slider_automate(slider52, 0);
-  i == 53 ? slider_automate(slider53, 0);
-  i == 54 ? slider_automate(slider54, 0);
-  i == 55 ? slider_automate(slider55, 0);
-  i == 56 ? slider_automate(slider56, 0);
-  i == 57 ? slider_automate(slider57, 0);
-  i == 58 ? slider_automate(slider58, 0);
-  i == 59 ? slider_automate(slider59, 0);
-  i == 60 ? slider_automate(slider60, 0);
-  i == 61 ? slider_automate(slider61, 0);
-  i == 62 ? slider_automate(slider62, 0);
-  i == 63 ? slider_automate(slider63, 0);
-  i == 64 ? slider_automate(slider64, 0);
-  i == 65 ? slider_automate(slider65, 0);
-  i == 66 ? slider_automate(slider66, 0);
-  i == 67 ? slider_automate(slider67, 0);
-  i == 68 ? slider_automate(slider68, 0);
-  i == 69 ? slider_automate(slider69, 0);
-  i == 70 ? slider_automate(slider70, 0);
-  i == 71 ? slider_automate(slider71, 0);
-  i == 72 ? slider_automate(slider72, 0);
-  i == 73 ? slider_automate(slider73, 0);
-  i == 74 ? slider_automate(slider74, 0);
-  i == 75 ? slider_automate(slider75, 0);
-  i == 76 ? slider_automate(slider76, 0);
-  i == 77 ? slider_automate(slider77, 0);
-  i == 78 ? slider_automate(slider78, 0);
-  i == 79 ? slider_automate(slider79, 0);
-  i == 80 ? slider_automate(slider80, 0);
-  i == 81 ? slider_automate(slider81, 0);
-  i == 82 ? slider_automate(slider82, 0);
-  i == 83 ? slider_automate(slider83, 0);
-  i == 84 ? slider_automate(slider84, 0);
-  i == 85 ? slider_automate(slider85, 0);
-  i == 86 ? slider_automate(slider86, 0);
-  i == 87 ? slider_automate(slider87, 0);
-  i == 88 ? slider_automate(slider88, 0);
-  i == 89 ? slider_automate(slider89, 0);
-  i == 90 ? slider_automate(slider90, 0);
-  i == 91 ? slider_automate(slider91, 0);
-  i == 92 ? slider_automate(slider92, 0);
-  i == 93 ? slider_automate(slider93, 0);
-  i == 94 ? slider_automate(slider94, 0);
-  i == 95 ? slider_automate(slider95, 0);
-  i == 96 ? slider_automate(slider96, 0);
-  i == 97 ? slider_automate(slider97, 0);
-  i == 98 ? slider_automate(slider98, 0);
-  i == 99 ? slider_automate(slider99, 0);
-  i == 100 ? slider_automate(slider100, 0);
-  i == 101 ? slider_automate(slider101, 0);
-  i == 102 ? slider_automate(slider102, 0);
-  i == 103 ? slider_automate(slider103, 0);
-  i == 104 ? slider_automate(slider104, 0);
-  i == 105 ? slider_automate(slider105, 0);
-  i == 106 ? slider_automate(slider106, 0);
-  i == 107 ? slider_automate(slider107, 0);
-  i == 108 ? slider_automate(slider108, 0);
-  i == 109 ? slider_automate(slider109, 0);
-  i == 110 ? slider_automate(slider110, 0);
-  i == 111 ? slider_automate(slider111, 0); i == 112 ? slider_automate(slider112, 0); i == 113 ? slider_automate(slider113, 0);
-  i == 114 ? slider_automate(slider114, 0); i == 115 ? slider_automate(slider115, 0); i == 116 ? slider_automate(slider116, 0);
-  i == 117 ? slider_automate(slider117, 0); i == 118 ? slider_automate(slider118, 0); i == 119 ? slider_automate(slider119, 0);
-);
-// Calls slider_automate(sliderN, 1) for slider number i (1-based), ending the automation touch started by sauto(i).
-function sauto_end(i) (
-  i == 1 ? slider_automate(slider1, 1);
-  i == 2 ? slider_automate(slider2, 1);
-  i == 3 ? slider_automate(slider3, 1);
-  i == 4 ? slider_automate(slider4, 1);
-  i == 5 ? slider_automate(slider5, 1);
-  i == 6 ? slider_automate(slider6, 1);
-  i == 7 ? slider_automate(slider7, 1);
-  i == 8 ? slider_automate(slider8, 1);
-  i == 9 ? slider_automate(slider9, 1);
-  i == 10 ? slider_automate(slider10, 1);
-  i == 11 ? slider_automate(slider11, 1);
-  i == 12 ? slider_automate(slider12, 1);
-  i == 13 ? slider_automate(slider13, 1);
-  i == 14 ? slider_automate(slider14, 1);
-  i == 15 ? slider_automate(slider15, 1);
-  i == 16 ? slider_automate(slider16, 1);
-  i == 17 ? slider_automate(slider17, 1);
-  i == 18 ? slider_automate(slider18, 1);
-  i == 19 ? slider_automate(slider19, 1);
-  i == 20 ? slider_automate(slider20, 1);
-  i == 21 ? slider_automate(slider21, 1);
-  i == 22 ? slider_automate(slider22, 1);
-  i == 23 ? slider_automate(slider23, 1);
-  i == 24 ? slider_automate(slider24, 1);
-  i == 25 ? slider_automate(slider25, 1);
-  i == 26 ? slider_automate(slider26, 1);
-  i == 27 ? slider_automate(slider27, 1);
-  i == 28 ? slider_automate(slider28, 1);
-  i == 29 ? slider_automate(slider29, 1);
-  i == 30 ? slider_automate(slider30, 1);
-  i == 31 ? slider_automate(slider31, 1);
-  i == 32 ? slider_automate(slider32, 1);
-  i == 33 ? slider_automate(slider33, 1);
-  i == 34 ? slider_automate(slider34, 1);
-  i == 35 ? slider_automate(slider35, 1);
-  i == 36 ? slider_automate(slider36, 1);
-  i == 37 ? slider_automate(slider37, 1);
-  i == 38 ? slider_automate(slider38, 1);
-  i == 39 ? slider_automate(slider39, 1);
-  i == 40 ? slider_automate(slider40, 1);
-  i == 41 ? slider_automate(slider41, 1);
-  i == 42 ? slider_automate(slider42, 1);
-  i == 43 ? slider_automate(slider43, 1);
-  i == 44 ? slider_automate(slider44, 1);
-  i == 45 ? slider_automate(slider45, 1);
-  i == 46 ? slider_automate(slider46, 1);
-  i == 47 ? slider_automate(slider47, 1);
-  i == 48 ? slider_automate(slider48, 1);
-  i == 49 ? slider_automate(slider49, 1);
-  i == 50 ? slider_automate(slider50, 1);
-  i == 51 ? slider_automate(slider51, 1);
-  i == 52 ? slider_automate(slider52, 1);
-  i == 53 ? slider_automate(slider53, 1);
-  i == 54 ? slider_automate(slider54, 1);
-  i == 55 ? slider_automate(slider55, 1);
-  i == 56 ? slider_automate(slider56, 1);
-  i == 57 ? slider_automate(slider57, 1);
-  i == 58 ? slider_automate(slider58, 1);
-  i == 59 ? slider_automate(slider59, 1);
-  i == 60 ? slider_automate(slider60, 1);
-  i == 61 ? slider_automate(slider61, 1);
-  i == 62 ? slider_automate(slider62, 1);
-  i == 63 ? slider_automate(slider63, 1);
-  i == 64 ? slider_automate(slider64, 1);
-  i == 65 ? slider_automate(slider65, 1);
-  i == 66 ? slider_automate(slider66, 1);
-  i == 67 ? slider_automate(slider67, 1);
-  i == 68 ? slider_automate(slider68, 1);
-  i == 69 ? slider_automate(slider69, 1);
-  i == 70 ? slider_automate(slider70, 1);
-  i == 71 ? slider_automate(slider71, 1);
-  i == 72 ? slider_automate(slider72, 1);
-  i == 73 ? slider_automate(slider73, 1);
-  i == 74 ? slider_automate(slider74, 1);
-  i == 75 ? slider_automate(slider75, 1);
-  i == 76 ? slider_automate(slider76, 1);
-  i == 77 ? slider_automate(slider77, 1);
-  i == 78 ? slider_automate(slider78, 1);
-  i == 79 ? slider_automate(slider79, 1);
-  i == 80 ? slider_automate(slider80, 1);
-  i == 81 ? slider_automate(slider81, 1);
-  i == 82 ? slider_automate(slider82, 1);
-  i == 83 ? slider_automate(slider83, 1);
-  i == 84 ? slider_automate(slider84, 1);
-  i == 85 ? slider_automate(slider85, 1);
-  i == 86 ? slider_automate(slider86, 1);
-  i == 87 ? slider_automate(slider87, 1);
-  i == 88 ? slider_automate(slider88, 1);
-  i == 89 ? slider_automate(slider89, 1);
-  i == 90 ? slider_automate(slider90, 1);
-  i == 91 ? slider_automate(slider91, 1);
-  i == 92 ? slider_automate(slider92, 1);
-  i == 93 ? slider_automate(slider93, 1);
-  i == 94 ? slider_automate(slider94, 1);
-  i == 95 ? slider_automate(slider95, 1);
-  i == 96 ? slider_automate(slider96, 1);
-  i == 97 ? slider_automate(slider97, 1);
-  i == 98 ? slider_automate(slider98, 1);
-  i == 99 ? slider_automate(slider99, 1);
-  i == 100 ? slider_automate(slider100, 1);
-  i == 101 ? slider_automate(slider101, 1);
-  i == 102 ? slider_automate(slider102, 1);
-  i == 103 ? slider_automate(slider103, 1);
-  i == 104 ? slider_automate(slider104, 1);
-  i == 105 ? slider_automate(slider105, 1);
-  i == 106 ? slider_automate(slider106, 1);
-  i == 107 ? slider_automate(slider107, 1);
-  i == 108 ? slider_automate(slider108, 1);
-  i == 109 ? slider_automate(slider109, 1);
-  i == 110 ? slider_automate(slider110, 1);
-  i == 111 ? slider_automate(slider111, 1); i == 112 ? slider_automate(slider112, 1); i == 113 ? slider_automate(slider113, 1);
-  i == 114 ? slider_automate(slider114, 1); i == 115 ? slider_automate(slider115, 1); i == 116 ? slider_automate(slider116, 1);
-  i == 117 ? slider_automate(slider117, 1); i == 118 ? slider_automate(slider118, 1); i == 119 ? slider_automate(slider119, 1);
-);
-// Calls slider_automate(sliderN) with no touch flag for slider number i (1-based), a one-shot automation notification.
-function sauto1(i) (
-  i == 1 ? slider_automate(slider1);
-  i == 2 ? slider_automate(slider2);
-  i == 3 ? slider_automate(slider3);
-  i == 4 ? slider_automate(slider4);
-  i == 5 ? slider_automate(slider5);
-  i == 6 ? slider_automate(slider6);
-  i == 7 ? slider_automate(slider7);
-  i == 8 ? slider_automate(slider8);
-  i == 9 ? slider_automate(slider9);
-  i == 10 ? slider_automate(slider10);
-  i == 11 ? slider_automate(slider11);
-  i == 12 ? slider_automate(slider12);
-  i == 13 ? slider_automate(slider13);
-  i == 14 ? slider_automate(slider14);
-  i == 15 ? slider_automate(slider15);
-  i == 16 ? slider_automate(slider16);
-  i == 17 ? slider_automate(slider17);
-  i == 18 ? slider_automate(slider18);
-  i == 19 ? slider_automate(slider19);
-  i == 20 ? slider_automate(slider20);
-  i == 21 ? slider_automate(slider21);
-  i == 22 ? slider_automate(slider22);
-  i == 23 ? slider_automate(slider23);
-  i == 24 ? slider_automate(slider24);
-  i == 25 ? slider_automate(slider25);
-  i == 26 ? slider_automate(slider26);
-  i == 27 ? slider_automate(slider27);
-  i == 28 ? slider_automate(slider28);
-  i == 29 ? slider_automate(slider29);
-  i == 30 ? slider_automate(slider30);
-  i == 31 ? slider_automate(slider31);
-  i == 32 ? slider_automate(slider32);
-  i == 33 ? slider_automate(slider33);
-  i == 34 ? slider_automate(slider34);
-  i == 35 ? slider_automate(slider35);
-  i == 36 ? slider_automate(slider36);
-  i == 37 ? slider_automate(slider37);
-  i == 38 ? slider_automate(slider38);
-  i == 39 ? slider_automate(slider39);
-  i == 40 ? slider_automate(slider40);
-  i == 41 ? slider_automate(slider41);
-  i == 42 ? slider_automate(slider42);
-  i == 43 ? slider_automate(slider43);
-  i == 44 ? slider_automate(slider44);
-  i == 45 ? slider_automate(slider45);
-  i == 46 ? slider_automate(slider46);
-  i == 47 ? slider_automate(slider47);
-  i == 48 ? slider_automate(slider48);
-  i == 49 ? slider_automate(slider49);
-  i == 50 ? slider_automate(slider50);
-  i == 51 ? slider_automate(slider51);
-  i == 52 ? slider_automate(slider52);
-  i == 53 ? slider_automate(slider53);
-  i == 54 ? slider_automate(slider54);
-  i == 55 ? slider_automate(slider55);
-  i == 56 ? slider_automate(slider56);
-  i == 57 ? slider_automate(slider57);
-  i == 58 ? slider_automate(slider58);
-  i == 59 ? slider_automate(slider59);
-  i == 60 ? slider_automate(slider60);
-  i == 61 ? slider_automate(slider61);
-  i == 62 ? slider_automate(slider62);
-  i == 63 ? slider_automate(slider63);
-  i == 64 ? slider_automate(slider64);
-  i == 65 ? slider_automate(slider65);
-  i == 66 ? slider_automate(slider66);
-  i == 67 ? slider_automate(slider67);
-  i == 68 ? slider_automate(slider68);
-  i == 69 ? slider_automate(slider69);
-  i == 70 ? slider_automate(slider70);
-  i == 71 ? slider_automate(slider71);
-  i == 72 ? slider_automate(slider72);
-  i == 73 ? slider_automate(slider73);
-  i == 74 ? slider_automate(slider74);
-  i == 75 ? slider_automate(slider75);
-  i == 76 ? slider_automate(slider76);
-  i == 77 ? slider_automate(slider77);
-  i == 78 ? slider_automate(slider78);
-  i == 79 ? slider_automate(slider79);
-  i == 80 ? slider_automate(slider80);
-  i == 81 ? slider_automate(slider81);
-  i == 82 ? slider_automate(slider82);
-  i == 83 ? slider_automate(slider83);
-  i == 84 ? slider_automate(slider84);
-  i == 85 ? slider_automate(slider85);
-  i == 86 ? slider_automate(slider86);
-  i == 87 ? slider_automate(slider87);
-  i == 88 ? slider_automate(slider88);
-  i == 89 ? slider_automate(slider89);
-  i == 90 ? slider_automate(slider90);
-  i == 91 ? slider_automate(slider91);
-  i == 92 ? slider_automate(slider92);
-  i == 93 ? slider_automate(slider93);
-  i == 94 ? slider_automate(slider94);
-  i == 95 ? slider_automate(slider95);
-  i == 96 ? slider_automate(slider96);
-  i == 97 ? slider_automate(slider97);
-  i == 98 ? slider_automate(slider98);
-  i == 99 ? slider_automate(slider99);
-  i == 100 ? slider_automate(slider100);
-  i == 101 ? slider_automate(slider101);
-  i == 102 ? slider_automate(slider102);
-  i == 103 ? slider_automate(slider103);
-  i == 104 ? slider_automate(slider104);
-  i == 105 ? slider_automate(slider105);
-  i == 106 ? slider_automate(slider106);
-  i == 107 ? slider_automate(slider107);
-  i == 108 ? slider_automate(slider108);
-  i == 109 ? slider_automate(slider109);
-  i == 110 ? slider_automate(slider110);
-  i == 111 ? slider_automate(slider111); i == 112 ? slider_automate(slider112); i == 113 ? slider_automate(slider113);
-  i == 114 ? slider_automate(slider114); i == 115 ? slider_automate(slider115); i == 116 ? slider_automate(slider116);
-  i == 117 ? slider_automate(slider117); i == 118 ? slider_automate(slider118); i == 119 ? slider_automate(slider119);
-);
+// Automation notifications, one slider per call: sauto(i) begins / continues a touch, sauto_end(i) ends it, sauto1(i) is a
+// one-shot change without a touch.
+function sauto(i) ( slider_automate(slider(i), 0); );
+function sauto_end(i) ( slider_automate(slider(i), 1); );
+function sauto1(i) ( slider_automate(slider(i)); );
 function autom(m) local(i) ( i = 1; loop(31, (m & (2 ^ (i - 1))) ? sauto1(i); i += 1; ); );   // one-shot
 // snapshot the sliders, then notify only those whose value changed
 // A batch of parameter changes from the GUI (preset, snapshot, reset, model): gbusy = 1 while the GUI writes them, so the
@@ -4811,7 +3960,7 @@ function autom(m) local(i) ( i = 1; loop(31, (m & (2 ^ (i - 1))) ? sauto1(i); i 
 // whole batch in its next block
 function snap_take() local(i) ( gbusy = 1; i = 1; loop(NSL, snapv[i] = slider(i); i += 1; ); );
 // Sends slider_automate for every slider 1..NSL whose value differs from the stored snapv[] copy, then clears gbusy.
-function snap_notify() local(i, m, m32)
+function snap_notify() local(i)
 (
   i = 1;
   loop(NSL, abs(slider(i) - snapv[i]) > 0.0000001 ? sauto1(i); i += 1; );
@@ -4961,7 +4110,7 @@ function rlum(c) local(r, g, b) (
   r = (floor(c / 65536) / 255) ^ 2.2; g = ((floor(c / 256) % 256) / 255) ^ 2.2; b = ((c % 256) / 255) ^ 2.2;
   0.2126 * r + 0.7152 * g + 0.0722 * b;
 );
-function oncol(c) ( darkmode ? cSURF : 0xFFFFFF; );   // one rule per mode - light: white text, dark: dark text
+function oncol() ( darkmode ? cSURF : 0xFFFFFF; );   // one rule per mode - light: white text, dark: dark text
 // light: deepen a pastel fill until white reads
 function chfill(c) local(k) (
   k = 0; !darkmode ? ( while ( 1.05 / (rlum(c) + 0.05) < 3.2 && k < 8 ? ( c = mixc(c, 0x101828, 0.08); k += 1; 1; ) : 0; ); );
@@ -4980,7 +4129,7 @@ function segp(x, y, w, h, n, k, s, act, c) local(iw, ix, hit)
         col(cACTO, 1); RRO(ix + 2, y + 2, iw - 4, h - 4, (h - 4) / 2); RRO(ix + 2.5, y + 2.5, iw - 5, h - 5, (h - 4) / 2);
       );
       col(cACTX, 1);
-    ) : ( col(monoOn ? c : chfill(c), 1); RR(ix + 2, y + 2, iw - 4, h - 4, (h - 4) / 2); col(monoOn ? cSURF : oncol(c), 1); );
+    ) : ( col(monoOn ? c : chfill(c), 1); RR(ix + 2, y + 2, iw - 4, h - 4, (h - 4) / 2); col(monoOn ? cSURF : oncol(), 1); );
   ) : col(hit ? cTEXT : cMUTED, 1);
   txtbox(s, ix + iw / 2, y + h / 2, iw - 4, h - 2, 6);
   click && hit;
@@ -5031,7 +4180,7 @@ function chip(x, y, w, h, s, act, c) local(hit)
     c == cTEXT ? (
       col(cACT, 1); RR(x, y, w, h, h / 2);
       cCTLon ? ( col(cACTO, 1); RRO(x, y, w, h, h / 2); RRO(x + 0.5, y + 0.5, w - 1, h - 1, h / 2); ); col(cACTX, 1);
-    ) : ( col(monoOn ? c : chfill(c), 1); RR(x, y, w, h, h / 2); col(monoOn ? cSURF : oncol(c), 1); );
+    ) : ( col(monoOn ? c : chfill(c), 1); RR(x, y, w, h, h / 2); col(monoOn ? cSURF : oncol(), 1); );
   )
       : ( col(hit ? cHAIR : cLINE, 1); RR(x, y, w, h, h / 2); col(hit ? cTEXT : cMUTED, 1); );
   txtbox(s, x + w / 2, y + h / 2, w - 2, h - 2, 6);
@@ -5047,7 +4196,7 @@ function ibtn(x, y, w, h, act, c) local(hit)
     cCTLon ? (
       col(cACT, 1); RR(x, y, w, h, h / 2); col(cACTO, 1); RRO(x, y, w, h, h / 2); RRO(x + 0.5, y + 0.5, w - 1, h - 1, h / 2);
       col(cACTX, 1);
-    ) : ( col(monoOn ? c : chfill(c), 1); RR(x, y, w, h, h / 2); col(monoOn ? cSURF : oncol(c), 1); )
+    ) : ( col(monoOn ? c : chfill(c), 1); RR(x, y, w, h, h / 2); col(monoOn ? cSURF : oncol(), 1); )
   ) : ( col(hit ? cHAIR : cLINE, 1); RR(x, y, w, h, h / 2); col(hit ? cTEXT : cMUTED, 1); );
   click && hit;
 );
@@ -5176,7 +4325,7 @@ function ARCR(x, y, rad, a1, a2, wd) local(r2)
 // polygon edges)
 // a chevron arrow head: tip (x, y), pointing along (dx, dy) (unit), legs len long
 // adds two strokes (draw with SDDRAW)
-function CHEV(x, y, dx, dy, len, wd) (
+function CHEV(x, y, dx, dy, len) (
   SDSEG(x, y, x - dx * len + dy * len * 0.75, y - dy * len - dx * len * 0.75);
   SDSEG(x, y, x - dx * len - dy * len * 0.75, y - dy * len + dx * len * 0.75);
 );
@@ -5394,7 +4543,7 @@ function pgopen(id, cw, ch, bodyh, tt, dyn) local(ih, iw, re)
 );
 // Ends a page body: restores drawing offsets, blits the scrolled body image to the screen, draws scroll bar and close button,
 // stores click rects.
-function pgclose() local(bx, th, by, xx, xy, k)
+function pgclose() local(bx, th, by, xx, xy)
 (
   gox = pgGX; goy = pgGY; my = pgMY; gfx_dest = 1; gfx_a = 1; gfx_mode = 0;
   gfx_blit(2, 1, 0, 0, pgSc * gs, pgCW * gs, pgBH * gs, gox + pgCX * gs, goy + pgBY * gs, pgCW * gs, pgBH * gs);
@@ -5782,7 +4931,7 @@ function dpload(k) local(b, i)
 // the note value (code of slider 72 / 73) nearest to a time in ms at a tempo
 function tpnear(ms, bpm) local(n, b, d, bd) (
   b = 8; bd = 1000000000; n = 0;
-  loop(13, d = abs(log(max(1, g_dnote(n) * 60000 / bpm) / max(1, ms))); d < bd ? ( bd = d; b = n; ); n += 1; ); b;
+  loop(13, d = abs(log(max(1, dnote(n) * 60000 / bpm) / max(1, ms))); d < bd ? ( bd = d; b = n; ); n += 1; ); b;
 );
 // Switches the delay to Tempo mode with note code at bpm (-1 keeps tempo source) for L, R or both per tptg; converts old ms
 // times to nearest notes.
@@ -6402,7 +5551,7 @@ function trpath(f) local(i, a, b, x0, y0, x1, y1, mx0, my0, d, ux, uy, al)
     );
   );
 );
-function prospkA() local(i, k, z, zh, cx, cy, ang, px, py, rr, tw, nh, f, p, d)
+function prospkA() local(i, k, z, zh, cx, cy, ang, px, py, rr, nh, f, p, d)
 (
   f = fmcur(); z = SPKG[2]; rr = SPKG[138];
   PJ(SPKG[136], SPKG[137], z); cx = qx; cy = qy;
@@ -6471,7 +5620,7 @@ function prospkA() local(i, k, z, zh, cx, cy, ang, px, py, rr, tw, nh, f, p, d)
       : "at the listener", min(z, 99));
   p51y = VY + (isfree ? 48 : 28); p51x = VX + 10 + spkchip(p51y);
 );
-function prospk() local(i, j, k, z, cx, cy, ang, px, py, lab, rr, tw, az, a)
+function prospk() local(i, j, k, z, cx, cy, ang, px, py, lab, rr, a)
 (
   gfx_mode = 0; gfx_a = 1;
   // (the audio thread may not have run: playback stopped, or a screenshot host; face: the listener's facing, computed by the
@@ -6587,7 +5736,7 @@ function echorow(ex, y, xr)
 );
 // SOURCE PILL: stereo width and mono mix of the source, in the room view - visible and adjustable from every
 // module and in Basic, 136 x 20 (plus the Handles chip,) in the lower left corner of the plan / 3D view
-function srcpill(x, y) local(on, nf, hit, dpw, oy, ox, rx)
+function srcpill(x, y) local(on, nf, hit, oy, ox)
 (
   on = slider110 >= 0.5;
   col(cSURF, 0.92); RR(x, y, 136, 20, 7); col(cBORD, 1); RRO(x, y, 136, 20, 7);   // compact
@@ -6609,7 +5758,6 @@ function srcpill(x, y) local(on, nf, hit, dpw, oy, ox, rx)
         : "More options for the Stage View: stereo handles, Doppler while dragging, the loudspeaker ring, snap and lock");
   );
   stgOpt ? (
-    rx = VX + VW - 8;
     // the stereo handles (the span of the source in the view) on / off
     ox = x + OFL[0]; oy = y - 24 - OFL[4] * 24;
     chip(ox, oy + 3, 52, 14, "Handles", vopt[51] < 0.5, cSRTT) ? ( vopt[51] = vopt[51] >= 0.5 ? 0 : 1; click = 0; );
@@ -6817,7 +5965,7 @@ function bquad(x0, x1, z0, z1) local(ax, ay, bx2, by2, cx2, cy2)
 );
 // the barrier in the 3D view: translucent gray plane (opacity and hatching = damping), the element with its
 // opening, the door leaf / window sash turned into the source's side, the depth handle on the top edge
-function drawbarrier() local(al, u, st, x1, x2, hx, hy, sg, lx2, ly2, zt, dz, hz, hw, cs, sn, k, ax)
+function drawbarrier() local(al, u, st, x1, x2, hx, hy, sg, lx2, ly2, zt, dz, hw, cs, sn, k, ax)
 (
   al = 0.10 + 0.22 * bdamp / 70;
   col(cBARV, al);
@@ -7528,10 +6676,10 @@ function clampz(v) ( min(max(v, 0.1), roomH - 0.1); );   // heights: absolute me
 // THE LISTENER IS A PERSON: it cannot walk through walls. The room walls stop it, the barrier too - a wall and a window
 // always (it gets as close as its body allows, 16 cm), a door only when it is open far enough (40 %) and the listener
 // walks through the opening. Pressing against a wall: "Ouch!" (wcT). In: target in slider units, out: wcX, wcY.
-function lis_walk(nx, ny) local(ox, oy, tx, ty, wr, wtyp, wyb, wym, wbw, wbx, wb0, wb1, pas, inb, hit)
+function lis_walk(nx, ny) local(oy, tx, ty, wr, wtyp, wyb, wym, wbw, wbx, wb0, wb1, pas, inb, hit)
 (
   wr = 0.16; hit = 0;   // 16 cm - the head is 8 cm, the wall line 4; the Ouch came while there was still a gap
-  ox = slider13 * rs; oy = slider14 * rs; tx = nx * rs; ty = ny * rs;
+  oy = slider14 * rs; tx = nx * rs; ty = ny * rs;
   // room walls (not in the free field: there the edge is only the end of the drawing)
   !isfree ? ( (tx < 0.1 - 0.06 || tx > roomW - 0.1 + 0.06 || ty < 0.1 - 0.06 || ty > roomD - 0.1 + 0.06) ? ( hit = 1; ); );
   tx = min(max(tx, 0.1), roomW - 0.1); ty = min(max(ty, 0.1), roomD - 0.1);
@@ -7732,33 +6880,7 @@ function prstep() local(t, e)
   t >= 1 ? ( prOn = 0; snap_notify(); );
 );
 // The 5.1 sliders (above 119) are not part of setp / sset (their lists end at 119): set here directly and sent to the host
-function set51(i, v) (
-  i == 136 ? ( slider136 = v; slider_automate(slider136); );
-  i == 141 ? ( slider141 = v; slider_automate(slider141); );
-  i == 145 ? ( slider145 = v; slider_automate(slider145); );
-  i == 146 ? ( slider146 = v; slider_automate(slider146); );
-  i == 152 ? ( slider152 = v; slider_automate(slider152); );
-  i == 153 ? ( slider153 = v; slider_automate(slider153); );
-  i == 143 ? ( slider143 = v; slider_automate(slider143); );
-  i == 144 ? ( slider144 = v; slider_automate(slider144); );
-  i == 147 ? ( slider147 = v; slider_automate(slider147); );
-  i == 148 ? ( slider148 = v; slider_automate(slider148); );
-  i == 149 ? ( slider149 = v; slider_automate(slider149); );
-  i == 150 ? ( slider150 = v; slider_automate(slider150); );
-  i == 151 ? ( slider151 = v; slider_automate(slider151); );
-  i == 164 ? ( slider164 = v; slider_automate(slider164); );
-  i == 165 ? ( slider165 = v; slider_automate(slider165); );
-  i == 154 ? ( slider154 = v; slider_automate(slider154); );
-  i == 155 ? ( slider155 = v; slider_automate(slider155); );
-  i == 156 ? ( slider156 = v; slider_automate(slider156); );
-  i == 157 ? ( slider157 = v; slider_automate(slider157); );
-  i == 158 ? ( slider158 = v; slider_automate(slider158); );
-  i == 159 ? ( slider159 = v; slider_automate(slider159); );
-  i == 160 ? ( slider160 = v; slider_automate(slider160); );
-  i == 161 ? ( slider161 = v; slider_automate(slider161); );
-  i == 162 ? ( slider162 = v; slider_automate(slider162); );
-  i == 163 ? ( slider163 = v; slider_automate(slider163); );
-);
+function set51(i, v) ( slider(i) = v; slider_automate(slider(i)); );
 // SURROUND PRESETS (page "5.1" of the preset menu): each one loads a room, a scenario, a delay preset or a motion preset that
 // is already there, switches the output to 5.1 and sets what 5.1 adds - the ring, the Center, the LFE, where the echoes'
 // width plays, and for some the source behind the listener. Groups: 0 Rooms, 1 Scenarios, 2 Delay, 3 Motion.
@@ -7773,6 +6895,9 @@ function set51(i, v) (
 // trPC[j] / trPC[16 + j] = the tone of hop j + 1 inside a lap (one-pole high cut / low cut, see @block), trPS = their states
 TRO = alloc(40); TRK = alloc(40); qTV = alloc(48); memset(qTV, 0, 48); trPC = alloc(32); trPS = alloc(34); memset(trPC, 0, 32);
 memset(trPS, 0, 34); TRO[0] = 0; TRO[1] = 1; trN = 2; trLast = 1; trvP = -1; trvF = -1; xTRV = 0;
+// one sample's delay times and values of the reverb lines (8 front, then 8 rear), for dlyreadn - see THE LINES in @sample
+fdRd = alloc(16); fdRv = alloc(16);
+qSTlo = alloc(QSPK); qSThi = alloc(QSPK);   // the bass steering of the loudspeakers, one sample
 // 1 when the format f has height loudspeakers (patterns 5 - 7 need them)
 function trhas(f) local(k, h) ( h = 0; k = 0; loop(FMN[f], FME[f * 16 + k] > 0 ? h = 1; k += 1; ); h; );
 // appends to TRO (from trN on) the loudspeakers of format f on the ear level (hi = 0) or above (hi = 1), sorted by the
@@ -8041,201 +7166,15 @@ function mtype(i) (
        : ((i == 25 || i == 28 || i == 31 || i == 32 || i == 62 || i == 70 || i == 71 || (i >= 79 && i <= 82)) ? 1
        : ((i == 17 || i == 61) ? 3 : 0));
 );
-// Returns the default value of slider i (GUI-thread copy; a_sdef is the audio-thread copy).
-function sdef(i) (
-  i == 118 ? 1 : i >= 111 ? 0 : (i == 110 ? 0 : (i == 100 ? 0
-      : (i == 101 ? 0 : (i == 102 ? 0 : (i == 103 ? 0.25 : (i == 104 ? 2
-      : (i == 105 ? 0 : (i == 106 ? 0 : (i == 107 ? 0 : (i == 108 ? 0
-      : (i == 109 ? 0.5 : (i == 98 ? 100 : (i == 99 ? 0 : (i == 1 ? 0
-      : (i == 2 ? 5.5 : (i == 3 ? 4.5 : (i == 4 ? 2.6 : (i == 5 ? 0.04
-      : (i == 6 ? 0.04 : (i == 7 ? 0.04 : (i == 8 ? 0.04 : (i == 9 ? 0.33
-      : (i == 10 ? 2.75 : (i == 11 ? 0.25 : (i == 12 ? 1.5 : (i == 13 ? 2.75
-      : (i == 14 ? 2.25 : (i == 15 ? 1.5 : (i == 16 ? 1 : (i == 17 ? 0
-      : (i == 18 ? 100 : (i == 19 ? 1 : (i == 20 ? 0 : (i == 21 ? 0
-      : (i == 22 ? 0 : (i == 23 ? 1 : (i == 24 ? 0 : (i == 25 ? 80
-      : (i == 26 ? 1 : (i == 27 ? 0 : (i == 28 ? 12000 : (i == 29 ? 1
-      : (i == 30 ? 0 : (i == 31 ? 1 : (i == 32 ? 1 : (i == 33 ? 0
-      : (i == 34 ? 0 : (i == 35 ? 0 : (i == 36 ? 0 : (i == 37 ? 0
-      : (i == 38 ? 80 : (i == 39 ? 0 : (i == 40 ? 0 : (i == 41 ? 0
-      : (i == 42 ? 1.25 : (i == 43 ? 0 : (i == 44 ? 25 : (i == 45 ? 2.75
-      : (i == 46 ? 0 : (i == 47 ? 0 : (i == 48 ? 0 : (i == 49 ? 0
-      : (i == 50 ? 0 : (i == 51 ? 0 : (i == 52 ? 0 : (i == 53 ? 0
-      : (i == 54 ? 0 : (i == 55 ? 0 : (i == 56 ? 0 : (i == 57 ? 0
-      : (i == 58 ? 0 : (i == 59 ? 0 : (i == 60 ? 0 : (i == 61 ? 0
-      : (i == 62 ? 100 : (i == 63 ? 1 : (i == 64 ? 0 : (i == 65 ? 0
-      : (i == 66 ? 0 : (i == 67 ? 0 : (i == 68 ? 1 : (i == 69 ? 1
-      : (i == 70 ? 50 : (i == 71 ? 50 : (i == 72 ? 8 : (i == 73 ? 8
-      : (i == 74 ? 0 : (i == 75 ? 30 : (i == 76 ? 30 : (i == 77 ? 0
-      : (i == 78 ? 0 : (i == 79 ? 120 : (i == 80 ? 120 : (i == 81 ? 10000
-      : (i == 82 ? 10000 : (i == 83 ? 0 : (i == 84 ? 0 : (i == 85 ? 1
-      : (i == 86 ? 1 : (i == 87 ? 1 : (i >= 88 && i <= 92 ? 100
-      : (i == 97 ? 100 : 0))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))));
-);
 // (audio-thread copy: EEL keeps parameters in static storage)
-// default of every slider (audio-thread use)
-function a_sdef(i) (
-  i == 118 ? 1 : i >= 111 ? 0 : (i == 110 ? 0 : (i == 100 ? 0
-      : (i == 101 ? 0 : (i == 102 ? 0 : (i == 103 ? 0.25 : (i == 104 ? 2
-      : (i == 105 ? 0 : (i == 106 ? 0 : (i == 107 ? 0 : (i == 108 ? 0
-      : (i == 109 ? 0.5 : (i == 98 ? 100 : (i == 99 ? 0 : (i == 1 ? 0
-      : (i == 2 ? 5.5 : (i == 3 ? 4.5 : (i == 4 ? 2.6 : (i == 5 ? 0.04
-      : (i == 6 ? 0.04 : (i == 7 ? 0.04 : (i == 8 ? 0.04 : (i == 9 ? 0.33
-      : (i == 10 ? 2.75 : (i == 11 ? 0.25 : (i == 12 ? 1.5 : (i == 13 ? 2.75
-      : (i == 14 ? 2.25 : (i == 15 ? 1.5 : (i == 16 ? 1 : (i == 17 ? 0
-      : (i == 18 ? 100 : (i == 19 ? 1 : (i == 20 ? 0 : (i == 21 ? 0
-      : (i == 22 ? 0 : (i == 23 ? 1 : (i == 24 ? 0 : (i == 25 ? 80
-      : (i == 26 ? 1 : (i == 27 ? 0 : (i == 28 ? 12000 : (i == 29 ? 1
-      : (i == 30 ? 0 : (i == 31 ? 1 : (i == 32 ? 1 : (i == 33 ? 0
-      : (i == 34 ? 0 : (i == 35 ? 0 : (i == 36 ? 0 : (i == 37 ? 0
-      : (i == 38 ? 80 : (i == 39 ? 0 : (i == 40 ? 0 : (i == 41 ? 0
-      : (i == 42 ? 1.25 : (i == 43 ? 0 : (i == 44 ? 25 : (i == 45 ? 2.75
-      : (i == 46 ? 0 : (i == 47 ? 0 : (i == 48 ? 0 : (i == 49 ? 0
-      : (i == 50 ? 0 : (i == 51 ? 0 : (i == 52 ? 0 : (i == 53 ? 0
-      : (i == 54 ? 0 : (i == 55 ? 0 : (i == 56 ? 0 : (i == 57 ? 0
-      : (i == 58 ? 0 : (i == 59 ? 0 : (i == 60 ? 0 : (i == 61 ? 0
-      : (i == 62 ? 100 : (i == 63 ? 1 : (i == 64 ? 0 : (i == 65 ? 0
-      : (i == 66 ? 0 : (i == 67 ? 0 : (i == 68 ? 1 : (i == 69 ? 1
-      : (i == 70 ? 50 : (i == 71 ? 50 : (i == 72 ? 8 : (i == 73 ? 8
-      : (i == 74 ? 0 : (i == 75 ? 30 : (i == 76 ? 30 : (i == 77 ? 0
-      : (i == 78 ? 0 : (i == 79 ? 120 : (i == 80 ? 120 : (i == 81 ? 10000
-      : (i == 82 ? 10000 : (i == 83 ? 0 : (i == 84 ? 0 : (i == 85 ? 1
-      : (i == 86 ? 1 : (i == 87 ? 1 : (i >= 88 && i <= 92 ? 100
-      : (i == 97 ? 100 : 0))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))));
-);
-// Returns the minimum value of slider i (GUI-thread copy of a_smin).
-function smin(i) (
-  i >= 111 ? 0 : (i == 110 ? 0 : (i == 100 ? 0 : (i == 101 ? 0
-      : (i == 102 ? 0 : (i == 103 ? 0.02 : (i == 104 ? 0.1 : (i == 105 ? 0
-      : (i == 106 ? 0 : (i == 107 ? 0 : (i == 108 ? 0 : (i == 109 ? 0
-      : (i == 98 ? 0 : (i == 99 ? 0 : (i == 1 ? 0 : (i == 2 ? 0.8
-      : (i == 3 ? 0.8 : (i == 4 ? 0.8 : (i == 5 ? 0.01 : (i == 6 ? 0.01
-      : (i == 7 ? 0.01 : (i == 8 ? 0.01 : (i == 9 ? 0.01 : (i == 10 ? 0
-      : (i == 11 ? 0 : (i == 12 ? 0 : (i == 13 ? 0 : (i == 14 ? 0
-      : (i == 15 ? 0 : (i == 16 ? 0 : (i == 17 ? -180 : (i == 18 ? 0
-      : (i == 19 ? 0 : (i == 20 ? -60 : (i == 21 ? -60 : (i == 22 ? -72
-      : (i == 23 ? 0 : (i == 24 ? 0 : (i == 25 ? 20 : (i == 26 ? 0
-      : (i == 27 ? 0 : (i == 28 ? 1000 : (i == 29 ? 0 : (i == 30 ? 0
-      : (i == 31 ? 0.25 : (i == 32 ? 0.01 : (i == 33 ? -100 : (i == 34 ? 0
-      : (i == 35 ? 0 : (i == 36 ? 0 : (i == 37 ? 0 : (i == 38 ? 0
-      : (i == 39 ? 0 : (i == 40 ? -72 : (i == 41 ? 0 : (i == 42 ? 0
-      : (i == 43 ? 0 : (i == 44 ? 0 : (i == 45 ? 0 : (i == 46 ? 0
-      : (i == 47 ? -10 : (i == 48 ? -10 : (i == 49 ? -10 : (i == 50 ? -24
-      : (i == 51 ? -3 : (i == 52 ? -10 : (i == 53 ? -24 : (i == 54 ? -3
-      : (i == 55 ? -10 : (i == 56 ? -24 : (i == 57 ? -3 : (i == 58 ? 0
-      : (i == 59 ? 0 : (i == 60 ? 0 : (i == 61 ? -180 : (i == 62 ? 25
-      : (i == 63 ? 0 : (i == 64 ? 0 : (i == 65 ? 0 : (i == 66 ? 0
-      : (i == 67 ? 0 : (i == 68 ? 0 : (i == 69 ? 0 : (i == 70 ? 1
-      : (i == 71 ? 1 : (i == 72 ? 0 : (i == 73 ? 0 : (i == 74 ? 0
-      : (i == 75 ? 0 : (i == 76 ? 0 : (i == 77 ? -48 : (i == 78 ? -48
-      : (i == 79 ? 20 : (i == 80 ? 20 : (i == 81 ? 1000 : (i == 82 ? 1000
-      : (i == 83 ? 0 : (i == 84 ? 0 : (i == 85 ? 0 : (i == 97 ? 50
-      : 0)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))));
-);
-// (audio-thread copy: EEL keeps parameters in static storage)
-function a_smin(i) (
-  i >= 111 ? 0 : (i == 110 ? 0 : (i == 100 ? 0 : (i == 101 ? 0
-      : (i == 102 ? 0 : (i == 103 ? 0.02 : (i == 104 ? 0.1 : (i == 105 ? 0
-      : (i == 106 ? 0 : (i == 107 ? 0 : (i == 108 ? 0 : (i == 109 ? 0
-      : (i == 98 ? 0 : (i == 99 ? 0 : (i == 1 ? 0 : (i == 2 ? 0.8
-      : (i == 3 ? 0.8 : (i == 4 ? 0.8 : (i == 5 ? 0.01 : (i == 6 ? 0.01
-      : (i == 7 ? 0.01 : (i == 8 ? 0.01 : (i == 9 ? 0.01 : (i == 10 ? 0
-      : (i == 11 ? 0 : (i == 12 ? 0 : (i == 13 ? 0 : (i == 14 ? 0
-      : (i == 15 ? 0 : (i == 16 ? 0 : (i == 17 ? -180 : (i == 18 ? 0
-      : (i == 19 ? 0 : (i == 20 ? -60 : (i == 21 ? -60 : (i == 22 ? -72
-      : (i == 23 ? 0 : (i == 24 ? 0 : (i == 25 ? 20 : (i == 26 ? 0
-      : (i == 27 ? 0 : (i == 28 ? 1000 : (i == 29 ? 0 : (i == 30 ? 0
-      : (i == 31 ? 0.25 : (i == 32 ? 0.01 : (i == 33 ? -100 : (i == 34 ? 0
-      : (i == 35 ? 0 : (i == 36 ? 0 : (i == 37 ? 0 : (i == 38 ? 0
-      : (i == 39 ? 0 : (i == 40 ? -72 : (i == 41 ? 0 : (i == 42 ? 0
-      : (i == 43 ? 0 : (i == 44 ? 0 : (i == 45 ? 0 : (i == 46 ? 0
-      : (i == 47 ? -10 : (i == 48 ? -10 : (i == 49 ? -10 : (i == 50 ? -24
-      : (i == 51 ? -3 : (i == 52 ? -10 : (i == 53 ? -24 : (i == 54 ? -3
-      : (i == 55 ? -10 : (i == 56 ? -24 : (i == 57 ? -3 : (i == 58 ? 0
-      : (i == 59 ? 0 : (i == 60 ? 0 : (i == 61 ? -180 : (i == 62 ? 25
-      : (i == 63 ? 0 : (i == 64 ? 0 : (i == 65 ? 0 : (i == 66 ? 0
-      : (i == 67 ? 0 : (i == 68 ? 0 : (i == 69 ? 0 : (i == 70 ? 1
-      : (i == 71 ? 1 : (i == 72 ? 0 : (i == 73 ? 0 : (i == 74 ? 0
-      : (i == 75 ? 0 : (i == 76 ? 0 : (i == 77 ? -48 : (i == 78 ? -48
-      : (i == 79 ? 20 : (i == 80 ? 20 : (i == 81 ? 1000 : (i == 82 ? 1000
-      : (i == 83 ? 0 : (i == 84 ? 0 : (i == 85 ? 0 : (i == 97 ? 50
-      : 0)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))));
-);
-// Returns the maximum value of slider i (GUI-thread copy of a_smax).
-function smax(i) (
-  i == 118 ? 16 : (
-    i == 119 ? 3 : (
-      i >= 111 ? (i == 114 || i == 115 ? 3 : (i == 116 ? 1 : 100))
-          : (i == 110 ? 1 : (i == 100 ? 1 : (i == 101 ? 2 : (i == 102 ? 7
-          : (i == 103 ? 10 : (i == 104 ? 20 : (i == 105 ? 360 : (i == 106 ? 1
-          : (i == 107 ? 2 : (i == 108 ? 8 : (i == 109 ? 5 : (i == 98 ? 200
-          : (i == 99 ? 24 : (i == 1 ? 1 : (i == 2 ? 40 : (i == 3 ? 40
-          : (i == 4 ? 15 : (i == 5 ? 1 : (i == 6 ? 1 : (i == 7 ? 1
-          : (i == 8 ? 1 : (i == 9 ? 1 : (i == 10 ? 40 : (i == 11 ? 40
-          : (i == 12 ? 15 : (i == 13 ? 40 : (i == 14 ? 40 : (i == 15 ? 15
-          : (i == 16 ? 2 : (i == 17 ? 180 : (i == 18 ? 100 : (i == 19 ? 1
-          : (i == 20 ? 12 : (i == 21 ? 12 : (i == 22 ? 24 : (i == 23 ? 1
-          : (i == 24 ? 1 : (i == 25 ? 2000 : (i == 26 ? 7 : (i == 27 ? 1
-          : (i == 28 ? 20000 : (i == 29 ? 7 : (i == 30 ? 1 : (i == 31 ? 4
-          : (i == 32 ? 10 : (i == 33 ? 100 : (i == 34 ? 200 : (i == 35 ? 12
-          : (i == 36 ? 1 : (i == 37 ? 100 : (i == 38 ? 100 : (i == 39 ? 1
-          : (i == 40 ? 48 : (i == 41 ? 3 : (i == 42 ? 160 : (i == 43 ? 100
-          : (i == 44 ? 70 : (i == 45 ? 160 : (i == 46 ? 9 : (i == 47 ? 10
-          : (i == 48 ? 10 : (i == 49 ? 10 : (i == 50 ? 24 : (i == 51 ? 3
-          : (i == 52 ? 10 : (i == 53 ? 24 : (i == 54 ? 3 : (i == 55 ? 10
-          : (i == 56 ? 24 : (i == 57 ? 3 : (i == 58 ? 8 : (i == 59 ? 8
-          : (i == 60 ? 1 : (i == 61 ? 180 : (i == 62 ? 400 : (i == 63 ? 1
-          : (i == 64 ? 16 : (i == 65 ? 1 : (i == 66 ? 1 : (i == 67 ? 1
-          : (i == 68 ? 1 : (i == 69 ? 1 : (i == 70 ? 4000 : (i == 71 ? 4000
-          : (i == 72 ? 12 : (i == 73 ? 12 : (i == 74 ? 300 : (i == 75 ? 95
-          : (i == 76 ? 95 : (i == 77 ? 6 : (i == 78 ? 6 : (i == 79 ? 2000
-          : (i == 80 ? 2000 : (i == 81 ? 20000 : (i == 82 ? 20000
-          : (i == 83 ? 100 : (i == 84 ? 100 : (i >= 88 && i <= 92 ? 100
-          : (i == 95 ? 40 : (i == 96 ? 15 : (i == 97 ? 200 : 1)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))));
-    )
-  )
-);
-// (audio-thread copy: EEL keeps parameters in static storage)
-function a_smax(i) (
-  i == 118 ? 16 : (
-    i == 119 ? 3 : (
-      i >= 111 ? (i == 114 || i == 115 ? 3 : (i == 116 ? 1 : 100))
-          : (i == 110 ? 1 : (i == 100 ? 1 : (i == 101 ? 2 : (i == 102 ? 7
-          : (i == 103 ? 10 : (i == 104 ? 20 : (i == 105 ? 360 : (i == 106 ? 1
-          : (i == 107 ? 2 : (i == 108 ? 8 : (i == 109 ? 5 : (i == 98 ? 200
-          : (i == 99 ? 24 : (i == 1 ? 1 : (i == 2 ? 40 : (i == 3 ? 40
-          : (i == 4 ? 15 : (i == 5 ? 1 : (i == 6 ? 1 : (i == 7 ? 1
-          : (i == 8 ? 1 : (i == 9 ? 1 : (i == 10 ? 40 : (i == 11 ? 40
-          : (i == 12 ? 15 : (i == 13 ? 40 : (i == 14 ? 40 : (i == 15 ? 15
-          : (i == 16 ? 2 : (i == 17 ? 180 : (i == 18 ? 100 : (i == 19 ? 1
-          : (i == 20 ? 12 : (i == 21 ? 12 : (i == 22 ? 24 : (i == 23 ? 1
-          : (i == 24 ? 1 : (i == 25 ? 2000 : (i == 26 ? 7 : (i == 27 ? 1
-          : (i == 28 ? 20000 : (i == 29 ? 7 : (i == 30 ? 1 : (i == 31 ? 4
-          : (i == 32 ? 10 : (i == 33 ? 100 : (i == 34 ? 200 : (i == 35 ? 12
-          : (i == 36 ? 1 : (i == 37 ? 100 : (i == 38 ? 100 : (i == 39 ? 1
-          : (i == 40 ? 48 : (i == 41 ? 3 : (i == 42 ? 160 : (i == 43 ? 100
-          : (i == 44 ? 70 : (i == 45 ? 160 : (i == 46 ? 9 : (i == 47 ? 10
-          : (i == 48 ? 10 : (i == 49 ? 10 : (i == 50 ? 24 : (i == 51 ? 3
-          : (i == 52 ? 10 : (i == 53 ? 24 : (i == 54 ? 3 : (i == 55 ? 10
-          : (i == 56 ? 24 : (i == 57 ? 3 : (i == 58 ? 8 : (i == 59 ? 8
-          : (i == 60 ? 1 : (i == 61 ? 180 : (i == 62 ? 400 : (i == 63 ? 1
-          : (i == 64 ? 16 : (i == 65 ? 1 : (i == 66 ? 1 : (i == 67 ? 1
-          : (i == 68 ? 1 : (i == 69 ? 1 : (i == 70 ? 4000 : (i == 71 ? 4000
-          : (i == 72 ? 12 : (i == 73 ? 12 : (i == 74 ? 300 : (i == 75 ? 95
-          : (i == 76 ? 95 : (i == 77 ? 6 : (i == 78 ? 6 : (i == 79 ? 2000
-          : (i == 80 ? 2000 : (i == 81 ? 20000 : (i == 82 ? 20000
-          : (i == 83 ? 100 : (i == 84 ? 100 : (i >= 88 && i <= 92 ? 100
-          : (i == 95 ? 40 : (i == 96 ? 15 : (i == 97 ? 200 : 1)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))));
-    )
-  )
-);
+// Rationale (2026-12-23, code cleanup): default and range of a slider come from its slider line at the top of this file
+// (slider_def / slider_min / slider_max, see src/rt.cpp). Before, they stood a second and a third time in lists here, one for
+// each thread.
+
 // a snapshot value inside the slider's range (a damaged or very old snapshot can never set a parameter to nonsense)
-function sclamp(i, v) ( v == v ? min(smax(i), max(smin(i), v)) : sdef(i); );
-// Audio-thread version of sclamp: clamps v to slider i's range, returning the default if v is NaN.
-function a_sclamp(i, v) ( v == v ? min(a_smax(i), max(a_smin(i), v)) : a_sdef(i); );
+function sclamp(i, v) ( v == v ? min(slider_max(i), max(slider_min(i), v)) : slider_def(i); );
 // Returns the morph default for slider i: 100 for 62, 0 for 86/87, the slider default for i >= 65, else 0.
-function mdef(i) ( i == 62 ? 100 : (i == 86 || i == 87 ? 0 : (i >= 65 ? sdef(i) : 0)); );
-// (audio-thread copy; the value a slider takes when a snapshot predates it, see loadslot)
-function a_mdef(i) ( i == 62 ? 100 : (i == 86 || i == 87 ? 0 : (i >= 65 ? a_sdef(i) : 0)); );
+function mdef(i) ( i == 62 ? 100 : (i == 86 || i == 87 ? 0 : (i >= 65 ? slider_def(i) : 0)); );
 // Saves all slider values into snapshot slot k (format flag 19), with sliders above 64 stored in the extended array, then calls
 // sliderchange(-1).
 function saveslot(k) local(b, i)
@@ -8553,7 +7492,7 @@ qFmt != qFmtW ? ( qFmtW = qFmt; pro_was = -1; );   // (another multichannel form
 pro_on != pro_was ? ( pro_was = pro_on; last_pkey = -1; q5clear(); qBclear(); );
 // while a GUI gesture is held, keep the GUI value in the slider: envelope playback must not win
 // between two GUI frames (REAPER's own sliders get this from the host; a JSFX GUI has to do it)
-bi = 1; loop(NSL, gheld[bi] ? a_sset(bi, gval[bi]); bi += 1; );
+bi = 1; loop(NSL, gheld[bi] ? slider(bi) = gval[bi]; bi += 1; );
 // playback start after a pause in processing (REAPER did not run the FX while stopped): every delay line still holds the
 // audio from before the stop - limiter line, direct sound, reflections - and would play it in front of the new audio
 // (a click). Then everything is cleared. While REAPER keeps the FX running when stopped nothing is stale and nothing is
@@ -8596,11 +7535,11 @@ fpanic ? (
 // decision, see PluginProcessor.cpp).
 // sanity: a parameter that is not a number (e.g. a new slider REAPER hands over from an older project) -> its default;
 // otherwise one NaN would silence the whole output (the runaway guard mutes it every block)
-si = 1; loop(NSL, sv0 = slider(si); !(sv0 == sv0) || abs(sv0) > 1000000 ? a_sset(si, a_sdef(si)); si += 1; );
+si = 1; loop(NSL, sv0 = slider(si); !(sv0 == sv0) || abs(sv0) > 1000000 ? slider(si) = slider_def(si); si += 1; );
 // reflector sliders (see REFLECTOR AUTOMATION): an older project / a NaN = the reflectors as loaded go into the sliders;
 // a slider that changed (automation, host) = into the reflector; while the GUI holds a reflector the GUI value stays
 si = 0; loop(15, sv0 = slider(120 + si);
-  rfLoad != rfLoadA || !(sv0 == sv0) || rfTch[si] ? ( a_rfset(si, vopt[RFB + si]); rfSl[si] = vopt[RFB + si]; ) :
+  rfLoad != rfLoadA || !(sv0 == sv0) || rfTch[si] ? ( rfset(si, vopt[RFB + si]); rfSl[si] = vopt[RFB + si]; ) :
   abs(sv0 - rfSl[si]) > 0.0000001 ? ( vopt[RFB + si] = sv0; rfSl[si] = sv0; );
   si += 1; ); rfLoadA = rfLoad;
 // SOLO (monitoring, GUI only - never saved): 1 = source model alone, 2 = the delay echoes alone, 3 = the room alone. It ends
@@ -8649,14 +7588,14 @@ mrv != mrlast ? (
             || (mi > 96 && mpa[0] < 11.5) || (mi > 97 && mpa[0] < 12.5) || (mi > 99 && mpa[0] < 13.5)
             || (mi > 109 && mpa[0] < 14.5) || (mi > 110 && mpa[0] < 15.5)
             || (mi == 37 && mpa[0] < 16.5 && floor(mpa[35] + 0.5) == 0) || (mi > 114 && mpa[0] < 17.5)
-            || (mi > 116 && mpa[0] < 18.5) || (mi > 117 && mpa[0] < 19.5) ? a_mdef(mi) : (mi < 64 ? mpa[mi] : mpaX[mi]);
+            || (mi > 116 && mpa[0] < 18.5) || (mi > 117 && mpa[0] < 19.5) ? mdef(mi) : (mi < 64 ? mpa[mi] : mpaX[mi]);
         mvb = (mi > 60 && mpb[0] < 1.5) || (mi >= 62 && mpb[0] < 2.5) || (mi == 63 && mpb[0] < 3.5)
             || (mi > 64 && mpb[0] < 4.5) || (mi > 84 && mpb[0] < 5.5) || (mi > 85 && mpb[0] < 6.5) || (mi > 86 && mpb[0] < 7.5)
             || (mi > 87 && mpb[0] < 8.5) || (mi > 92 && mpb[0] < 9.5) || (mi > 94 && mpb[0] < 10.5)
             || (mi > 96 && mpb[0] < 11.5) || (mi > 97 && mpb[0] < 12.5) || (mi > 99 && mpb[0] < 13.5)
             || (mi > 109 && mpb[0] < 14.5) || (mi > 110 && mpb[0] < 15.5)
             || (mi == 37 && mpb[0] < 16.5 && floor(mpb[35] + 0.5) == 0) || (mi > 114 && mpb[0] < 17.5)
-            || (mi > 116 && mpb[0] < 18.5) || (mi > 117 && mpb[0] < 19.5) ? a_mdef(mi) : (mi < 64 ? mpb[mi] : mpbX[mi]);
+            || (mi > 116 && mpb[0] < 18.5) || (mi > 117 && mpb[0] < 19.5) ? mdef(mi) : (mi < 64 ? mpb[mi] : mpbX[mi]);
         mty = mtype(mi);
         mty == 2 ? ( mv = mrf < 0.5 ? mva : mvb; ) : (
         mty == 1 ? ( mv = mva > 0 && mvb > 0 ? mva * (mvb / mva) ^ mrf : mva + (mvb - mva) * mrf; ) : (
@@ -8665,7 +7604,7 @@ mrv != mrlast ? (
           mv < -180 ? mv += 360;
         ) : (
           mv = mva + (mvb - mva) * mrf; ); ); );
-        mv = a_sclamp(mi, mv); abs(slider(mi) - mv) > 0.0000001 ? a_sset(mi, mv);
+        mv = sclamp(mi, mv); abs(slider(mi) - mv) > 0.0000001 ? slider(mi) = mv;
         );
         mi += 1;
       );
@@ -8694,12 +7633,12 @@ mtRate = mtTq > 0 ? max(20, min(300, slider74 > 0.5 ? slider74 : tempo)) / 60 / 
 // switched on: remember the centers (+ the start of a pass-by)
 mtOn && !mtWas ? (
   mtC0x = slider10; mtC0y = slider11; mtC0z = slider12; mtC1x = slider13; mtC1y = slider14; mtC1z = slider15;
-  mtT0 = play_position; mtU = 0;
-  mtPh = 0; mtOne = 0; mtHold = 0; dopRq = 1;   // every pattern starts at its beginning (at Start) the moment it is switched on
+  mtU = 0; mtPh = 0; dopRq = 1;   // every pattern starts at its beginning (at Start) the moment it is switched on
 );
 // TRIGGER (Start / Restart in the module): the pattern begins again from its start, now
-// RESTART: from the start, and on (the one-shot of is kept in the code, off)
-mtTrg != mtTrgS ? ( mtTrgS = mtTrg; mtPh = 0; mtU = 0; mtT0 = play_position; mtOne = 0; mtOneT = 0; mtHold = 0; dopRq = 1; );
+// Rationale (2026-12-23, code cleanup): a pattern always runs on; the one-shot mode (one pass, then stop) was already switched
+// off and could not be reached any more - removed.
+mtTrg != mtTrgS ? ( mtTrgS = mtTrg; mtPh = 0; mtU = 0; dopRq = 1; );
 mtWas = mtOn;
 mtRun = mtOn || mtE > 0.0005;
 mtRun ? (
@@ -8710,9 +7649,7 @@ mtRun ? (
   mtInc = mtRate * samplesblock / srate;
   // a playback start = the beginning of the pattern // set from the play position only at a playback START - a loop or a jump
   // while playing goes on smoothly (a loop shorter than one cycle no longer cuts the path short)
-  (play_state & 1) && !mtPlay ? (
-    mtPh = 0; mtOne = 0; mtHold = 0;
-  ) : ( !mtHold ? ( mtPh += mtInc; mtOne ? ( mtOneT += mtInc; mtOneT >= 1 ? ( mtPh = 0; mtHold = 1; ); ); ); );
+  (play_state & 1) && !mtPlay ? mtPh = 0 : mtPh += mtInc;
   mtPh -= floor(mtPh);
   mtStep = samplesblock / srate / max(0.02, slider109);
   mtE = mtOn ? min(1, mtE + mtStep) : max(0, mtE - mtStep);
@@ -8721,10 +7658,10 @@ mtRun ? (
   // It starts again at every playback start and at every loop (the play position jumps back); free-running while stopped
   (play_state & 1) ? (
     // integrated (Rate changes keep the place)
-    mtJmp ? ( mtT0 = play_position; mtU = 0; ) : ( mtU += mtRate * samplesblock / srate; );
+    mtJmp ? mtU = 0 : mtU += mtRate * samplesblock / srate;
     mtPP = play_position; mtPB = samplesblock / srate; mtPlay = 1;
   ) : ( mtPlay = 0; mtU += mtRate * samplesblock / srate; );
-  mtOn && mtE < 0.999 ? ( mtT0 = play_position; mtU = 0; );   // the pass starts once the glide has brought the ball to A
+  mtOn && mtE < 0.999 ? mtU = 0;   // the pass starts once the glide has brought the ball to A
   mtU = min(1, max(0, mtU));
   mtDx = cos(slider105 * $pi / 180); mtDy = sin(slider105 * $pi / 180);
   mtP = floor(slider102 + 0.5); mtM = floor(slider101 + 0.5); mtC = floor(slider107 + 0.5);
@@ -8828,7 +7765,7 @@ mtRun ? (
 // Surround: RING IN THE ROOM - the listener is held in the middle of the room, facing the screen wall (also against
 // automation and a motion of the listener: the source moves, the mixing position does not)
 qRoom = slider136 >= 0.5 && slider145 >= 0.5;
-qRoom ? ( a_sset(13, slider2 * 0.5); a_sset(14, slider3 * 0.5); a_sset(16, 1); a_sset(17, 0); );
+qRoom ? ( slider13 = slider2 * 0.5; slider14 = slider3 * 0.5; slider16 = 1; slider17 = 0; );
 // audio back after a pause (the GUI computes the geometry itself while REAPER is stopped): compute it here again in the next
 // two blocks - should the GUI have been in the middle of its own calculation, the second pass repairs it
 time_precise() - lastblk > 0.3 ? ( geoagain = 2; );
@@ -9253,7 +8190,7 @@ snap ? (
   k0 = 0; loop(8, cFL[k0] = flen[k0]; k0 += 1; );
   k0 = 0; loop(4, cFL2[k0] = flen2[k0]; k0 += 1; ); cLD2 = xLD2; cLG2 = xLG2; cP2L = xP2L; cP2R = xP2R; cLLP2 = xLLP2;
   cLDf = xLDf; cLPL = xLPL; cLPR = xLPR;
-  cLLP = xLLP; cLM = xLM; cMuD = tMuD; cMuE = tMuE; cMuL = tMuL; cMD = mdN > 0 && !mdOff && !mdPend;
+  cLLP = xLLP; cLM = xLM; cMuD = tMuD; cMuE = tMuE; cMuL = tMuL; cMD = mdN > 0 && !mdPend;
   cDON = xDON; cDTL = xDTL; cDTR = xDTR; cDFL = xDFL; cDFR = xDFR; cDGL = xDGL; cDGR = xDGR; cDTP = xDTP; cDDR = xDDR;
   snap = 0; dfrz = 0; smd = sm; smfd = smf; xfcnt = 1000000000; cXR = 1;
 );
@@ -9551,12 +8488,12 @@ dirL = dirR = erL = erR = 0; sdL = sdR = seL = seR = 0;
 // same tap once more without ear cues onto its loudspeakers (qG5c, only those in its list SPLI). Moved to C++ for speed:
 // the arithmetic is the same operation for operation, the output the same to the bit.
 ahh_taps(wiD);
-dirL = ntDL; dirR = ntDR; erL = ntEL; erR = ntER; sdL = ntSDL; sdR = ntSDR; seL = ntSEL; seR = ntSER; ti = NT;
+dirL = ntDL; dirR = ntDR; erL = ntEL; erR = ntER; sdL = ntSDL; sdR = ntSDR; seL = ntSEL; seR = ntSER;
 // crossfade: the old tap set keeps playing (frozen parameters) and fades out with equal power
 xfade > 0 ? (
   pro_on ? memset(qODR, 0, 2 * QSPK);
   ahh_xtaps(wiD);   // the old tap set: native code, src/native.cpp (as ahh_taps, frozen, without gliding)
-  xodL = ntODL; xodR = ntODR; xoeL = ntOEL; xoeR = ntOER; ti = NT;
+  xodL = ntODL; xodR = ntODR; xoeL = ntOEL; xoeR = ntOER;
   // Rationale (2026-11-30, 1.5.2, bug: a click when a moving source crosses a barrier): smoothstep instead of sqrt(1 - xfade);
   // with it the reverb input level glides and the in-loop allpasses are scaled only on crossfaded lines.
   // equal power (sin / cos) along a smoothstep: no slope at either end. sqrt(1 - xfade) rose with infinite slope - the new
@@ -9579,16 +8516,14 @@ pro_on ? ( qjj = 0; loop(qNS, qNF[qjj] = qDR[qjj] + (qNF[qjj] - qDR[qjj]) * nfA;
 // (4.3 / 6.7 ms left, 4.9 / 7.9 ms right, lossless) spread each reflection over a few milliseconds: the early sound loses
 // its "slap" and the echo density of large rooms rises, the direct sound and the tail stay as they are
 edi >= EDN ? edi = 0;
-edv = erL + 0.5 * edB0[(edi - edL0 + EDN) % EDN]; erL = edB0[(edi - edL0 + EDN) % EDN] - 0.5 * edv; edB0[edi] = edv;
-edv = erL + 0.5 * edB1[(edi - edL1 + EDN) % EDN]; erL = edB1[(edi - edL1 + EDN) % EDN] - 0.5 * edv; edB1[edi] = edv;
-edv = erR + 0.5 * edB2[(edi - edL2 + EDN) % EDN]; erR = edB2[(edi - edL2 + EDN) % EDN] - 0.5 * edv; edB2[edi] = edv;
-edv = erR + 0.5 * edB3[(edi - edL3 + EDN) % EDN]; erR = edB3[(edi - edL3 + EDN) % EDN] - 0.5 * edv; edB3[edi] = edv;
-pro_on ? ( qjj = 0; loop(qNS,   // Surround: two allpasses per loudspeaker (3.7 ... 8.3 ms, all different)
-  qbb = qED + 2 * qjj * EDN; edv = qER[qjj] + 0.5 * qbb[(edi - qEDL[2 * qjj] + EDN) % EDN];
-  qER[qjj] = qbb[(edi - qEDL[2 * qjj] + EDN) % EDN] - 0.5 * edv; qbb[edi] = edv;
-  qbb += EDN; edv = qER[qjj] + 0.5 * qbb[(edi - qEDL[2 * qjj + 1] + EDN) % EDN];
-  qER[qjj] = qbb[(edi - qEDL[2 * qjj + 1] + EDN) % EDN] - 0.5 * edv; qbb[edi] = edv;
-  qjj += 1; ); );
+erL = esmear(esmear(erL, edB0, edL0), edB1, edL1); erR = esmear(esmear(erR, edB2, edL2), edB3, edL3);
+// Surround: two allpasses per loudspeaker (3.7 ... 8.3 ms, all different)
+pro_on ? (
+  qjj = 0; qbb = qED;
+  loop(qNS,
+    qER[qjj] = esmear(esmear(qER[qjj], qbb, qEDL[2 * qjj]), qbb + EDN, qEDL[2 * qjj + 1]); qbb += 2 * EDN; qjj += 1;
+  );
+);
 edi += 1; edi >= EDN ? edi = 0;
 // delay: the left / right difference of the echoes arrives with the direct sound - same distance, same level AND the same
 // filters on the way: air, and a barrier (wall / window / door) in between. Without those filters the echoes behind a
@@ -9656,12 +8591,14 @@ pro_on ? ( qjj = 0; loop(qNS, qDR[qjj] *= cMuD; qER[qjj] *= cMuE; qjj += 1; ); q
 pro_on ? (
   // (the loudspeaker gains of the direct sound - during a crossfade old and new set in their share, see above)
   qjj = 0; loop(qNS, qSTG[qjj] = xfade > 0 ? qG5c[qjj] * xgN + qG5o[qjj] * xgO : qG5c[qjj]; qjj += 1; );
-  stG = 0; stM = 0; qjj = 0;
-  loop(qNS, qST[qjj] = qDR[qjj] + qER[qjj]; stG += qSTG[qjj]; stM += bqrun(qST[qjj], stC, qSTS + qjj * 8, 2); qjj += 1; );
+  // (qSTlo / qSThi: the part of each loudspeaker below and above the split)
+  qjj = 0; loop(qNS, qST[qjj] = qSTlo[qjj] = qSThi[qjj] = qDR[qjj] + qER[qjj]; qjj += 1; );
+  bqbank(qSTlo, qNS, stC, 0, qSTS, 8, 2); bqbank(qSThi, qNS, stC + 10, 0, qSTS + 4, 8, 2);
+  stG = 0; stM = 0; qjj = 0; loop(qNS, stG += qSTG[qjj]; stM += qSTlo[qjj]; qjj += 1; );
   qjj = 0;
   loop(qNS,
     stP = stG > 0.000000001 ? qSTG[qjj] / stG : 1 / qNS;
-    qDR[qjj] += (bqrun(qST[qjj], stC + 10, qSTS + qjj * 8 + 4, 2) + stM * stP - qST[qjj]) * cSTW; qjj += 1;
+    qDR[qjj] += (qSThi[qjj] + stM * stP - qST[qjj]) * cSTW; qjj += 1;
   );
 );
 
@@ -9700,15 +8637,18 @@ apX > 0 ? (
 );
 
 fqmov ? ( fqk = 0; loop(240, fqCc[fqk] += fqCd[fqk]; fqk += 1; ); );   // decay crossfade (see @block)
+// THE LINES, in three steps - every line's delay time, all reads at once, then each line's own processing.
+// Rationale (2026-12-23, performance): dlyreadn and bqbank (src/rt.cpp) work on two lines at a time; no line needs another
+// one's result before the feedback matrix, so the sound is the same to the bit.
+fk = 0; loop(8, cFL[fk] += (flen[fk] - cFL[fk]) * smfd; modstep(fk); fdRd[fk] = cFL[fk] + moddep * mdV2[fk]; fk += 1; );
+dlyreadn(fdRv, 8, fdnbase, LINEMAX, LINEMAX, fwi, fdRd);
 fk = 0;
 loop(8,
-  fbp = fdnbase + fk * LINEMAX;
-  cFL[fk] += (flen[fk] - cFL[fk]) * smfd;
-  modstep(fk); mdOf = moddep * mdV2[fk];
-  ov = dlyread(fbp, LINEMAX, fwi, cFL[fk] + mdOf);
+  ov = fdRv[fk];
   // new room: nothing to read yet - then a 3 ms fade-in (no step)
   xfG && !xfS[fk] ? ov *= min(1, max(0, (xfcnt - (cFL[fk] + 2 * moddep + 4)) * xfRI));
-  xfade > 0 && !xfS[fk] ? ov = ov * xgN + dlyread(fbp, LINEMAX, fwi, oFL[fk] + mdOf) * xgO * cXR;
+  xfade > 0 && !xfS[fk] ? ov = ov * xgN + dlyread(fdnbase + fk * LINEMAX, LINEMAX, fwi, oFL[fk] + moddep * mdV2[fk]) * xgO
+      * cXR;
   // (lapC: lapK on its way - a coefficient that jumps would click)
   lapC[fk] += (lapK[fk] - lapC[fk]) * sm; lapg = lapgD * lapC[fk];
   // the line's two allpasses
@@ -9720,9 +8660,11 @@ loop(8,
   // glides up as well (a jump of more than 2 dB still snaps - the hot-content scaling counts on it) // loop gain glides (5 ms)
   // - a decay change no longer clicks
   fqG[fk] > fqGc[fk] * 1.26 ? fqGc[fk] = fqG[fk] : fqGc[fk] += (fqG[fk] - fqGc[fk]) * smQ;
-  fst[fk] = fqGc[fk] * bqrun(ov, fqCc + fk * 30, fqS + fk * 12, 6);
+  fst[fk] = ov;
   fk += 1;
 );
+bqbank(fst, 8, fqCc, 30, fqS, 12, 6);
+fk = 0; loop(8, fst[fk] = fqGc[fk] * fst[fk]; fk += 1; );
 f0 = fst[0]; f1 = fst[1]; f2 = fst[2]; f3 = fst[3];
 f4 = fst[4]; f5 = fst[5]; f6 = fst[6]; f7 = fst[7];
 
@@ -9815,23 +8757,28 @@ cLG2 > 0.0000001 ? (
 pro_on ? (
   qRB[qRBi] = dv0; qrr = qRB[(qRBi - qRD + QRBN) % QRBN]; qRBi += 1; qRBi >= QRBN ? qRBi = 0;
   fqmovB ? ( fqk = 0; loop(240, fqCcB[fqk] += fqCdB[fqk]; fqk += 1; ); );
+  fk = 0;   // (the same three steps as the front network)
+  loop(8,
+    cFLB[fk] += (flenB[fk] - cFLB[fk]) * smfd; modstep(12 + fk); fdRd[8 + fk] = cFLB[fk] + moddep * mdV2[12 + fk]; fk += 1;
+  );
+  dlyreadn(fdRv + 8, 8, fdnBbase, LINEMAXB, LINEMAXB, fwiB, fdRd + 8);
   fk = 0;
   loop(8,
-    fbp = fdnBbase + fk * LINEMAXB;
-    cFLB[fk] += (flenB[fk] - cFLB[fk]) * smfd;
-    modstep(12 + fk); mdOf = moddep * mdV2[12 + fk];
-    ov = dlyread(fbp, LINEMAXB, fwiB, cFLB[fk] + mdOf);
+    ov = fdRv[8 + fk];
     xfG && !xfSB[fk] ? ov *= min(1, max(0, (xfcnt - (cFLB[fk] + 2 * moddep + 4)) * xfRI));
-    xfade > 0 && !xfSB[fk] ? ov = ov * xgN + dlyread(fbp, LINEMAXB, fwiB, oFLB[fk] + mdOf) * xgO * cXR;
+    xfade > 0 && !xfSB[fk] ? ov = ov * xgN + dlyread(fdnBbase + fk * LINEMAXB, LINEMAXB, fwiB, oFLB[fk] + moddep
+        * mdV2[12 + fk]) * xgO * cXR;
     lapC[8 + fk] += (lapK[8 + fk] - lapC[8 + fk]) * sm; lapg = lapgD * lapC[8 + fk];
     lpp = lapA + (16 + fk) * LAPN; lpq = lapi - lapL[16 + fk]; lpq < 0 ? lpq += LAPN; dv = lpp[lpq]; ww = ov - lapg * dv;
     lpp[lapi] = ww; ov = dv + lapg * ww;
     lpp += 8 * LAPN; lpq = lapi - lapL[24 + fk]; lpq < 0 ? lpq += LAPN; dv = lpp[lpq]; ww = ov + lapg * dv; lpp[lapi] = ww;
     ov = dv - lapg * ww;
     fqGB[fk] > fqGcB[fk] * 1.26 ? fqGcB[fk] = fqGB[fk] : fqGcB[fk] += (fqGB[fk] - fqGcB[fk]) * smQ;
-    fstB[fk] = fqGcB[fk] * bqrun(ov, fqCcB + fk * 30, fqSB + fk * 12, 6);
+    fstB[fk] = ov;
     fk += 1;
   );
+  bqbank(fstB, 8, fqCcB, 30, fqSB, 12, 6);
+  fk = 0; loop(8, fstB[fk] = fqGcB[fk] * fstB[fk]; fk += 1; );
   f0 = fstB[0]; f1 = fstB[1]; f2 = fstB[2]; f3 = fstB[3]; f4 = fstB[4]; f5 = fstB[5]; f6 = fstB[6]; f7 = fstB[7];
   qFmt == 1 ? (
     qLT[3] = (f0 - f1 + f2 - f3 + f4 - f5 + f6 - f7) * cMuL; qLT[4] = (f0 + f1 - f2 - f3 + f4 + f5 - f6 - f7) * cMuL;
@@ -9862,7 +8809,7 @@ pro_on ? (
 fwi += 1; fwi >= LINEMAX ? fwi = 0; fwn += 1; lapi += 1; lapi >= LAPN ? lapi = 0;
 
 // ---- ROOM MODES: the late bass between the lowest mode and fS becomes the sum of the room's modes (see mdcalc) ----
-xMD = mdN > 0 && !mdOff && !mdPend;
+xMD = mdN > 0 && !mdPend;
 cMD += (xMD - cMD) * sm;
 cMD > 0.0001 ? (
   // Linkwitz-Riley splits (low + high = all-pass: inaudible on the diffuse tail): highs of L / R stay, the bass below fc
@@ -9872,20 +8819,8 @@ cMD > 0.0001 ? (
   mlo = 0.70710678 * (bqrun(lateL, mdX, mdXS + 8, 2) + bqrun(lateR, mdX, mdXS + 12, 2));
   mbd = bqrun(mlo, mdX + 40, mdXS + 16, 2); msub = bqrun(mlo, mdX + 10, mdXS + 20, 2);
   mdxd = mbd - mdx2; mdx2 = mdx1; mdx1 = mbd;
-  msum = 0; mp = mdM;
-  // coefficients on their way (decay automation)
-  mdcmov ? (
-    mk = 0;
-    loop(mdN,
-      mdC0[mk] += mdD0[mk]; mdC1[mk] += mdD1[mk]; mp[2] += (mp[5] - mp[2]) * sm;
-      yv = mp[2] * mdxd - mdC0[mk] * mp[3] - mdC1[mk] * mp[4]; mp[4] = mp[3]; mp[3] = yv; msum += yv; mp += 6; mk += 1;
-    );
-  ) : (
-  mdmov ? loop(mdN,
-    mp[2] += (mp[5] - mp[2]) * sm; yv = mp[2] * mdxd - mp[0] * mp[3] - mp[1] * mp[4]; mp[4] = mp[3]; mp[3] = yv; msum += yv;
-    mp += 6;
-  )
-        : loop(mdN, yv = mp[2] * mdxd - mp[0] * mp[3] - mp[1] * mp[4]; mp[4] = mp[3]; mp[3] = yv; msum += yv; mp += 6; ); );
+  // the sum of all modes: native code (src/native.cpp) - also glides their gains and, with an automated decay, coefficients
+  msum = ahh_modes(mdxd);
   lateL += (mhL + msub + msum - lateL) * cMD; lateR += (mhR + msub + msum - lateR) * cMD;
 );
 
@@ -10085,7 +9020,7 @@ pro_on ? (
   qjj = 2; loop(qNS - 2, nanB = nanB || !(abs(qO[qjj]) < 1000000); qjj += 1; ); nanB = nanB || !(abs(qO[15]) < 1000000);
 );
 nanB ? (
-  outL = 0; outR = 0; nanCnt += 1;
+  outL = 0; outR = 0;
   // the full reset of the next block (@block, fpanic) - it also clears the recursive states that are not in the buffers
   // below: the FDN loop filters, the source model's biquads, the oversampler, the room modes (a partial reset left a NaN
   // sitting in one of those, and it came straight back on the next sample - the plugin stayed silent until playback restarted)
@@ -10204,7 +9139,7 @@ function secx(id) ( basic ? vopt[32] + bfill : vopt[id == 14 ? 37 : 20 + id]; );
 function secvis(id) ( !learn && secopen(id) && (!szoom || szoom == id); );
 // DROPDOWN MENU placement: inside the visible part of the window (mnvl … mnvb, current scale); pref 0 = below the box first,
 // 1 = above first; scaled down (mfk < 1) only when it is taller / wider than the visible part. -> mfx, mfy, mfk
-function mfit(bx, by, bw, bh, mw, mh, pref) local(sw, sh)
+function mfit(bx, by, bh, mw, mh, pref) local(sw, sh)
 (
   mfk = max(0.5, min(1, min((mnvr - mnvl) / mw, (mnvb - mnvt) / mh))); sw = mw * mfk; sh = mh * mfk;
   pref ? (
@@ -10267,7 +9202,7 @@ function rzgeo(id) (
 // Alt+click on any arrow
 // (also the one of the 3D view) folds / opens everything.
 // RESET of one module: its parameters back to the defaults - the power button (on / off) stays; one undo step
-function mrr(a, b) local(i) ( i = a; loop(b - a + 1, sset(i, sdef(i)); i += 1; ); );
+function mrr(a, b) local(i) ( i = a; loop(b - a + 1, sset(i, slider_def(i)); i += 1; ); );
 // Resets module id's sliders to defaults via sset/mrr (Filter, Source, Delay, Room, Walls/Reflectors, Free field); takes an
 // undo snapshot first
 function modulereset(id) local(i) (
@@ -10278,12 +9213,13 @@ function modulereset(id) local(i) (
   id == 3 ? ( sset(35, 0); sset(37, 0); mrr(47, 59); sset(89, 100); sset(98, 100); sset(110, 0); mrr(111, 114); );
   // Delay (65)
   id == 10 ? (
-    mrr(66, 84); sset(86, sdef(86)); sset(87, sdef(87)); sset(90, 100); sset(93, 0); sset(94, 0); sset(99, 0); sset(115, 0);
+    mrr(66, 84); sset(86, slider_def(86)); sset(87, slider_def(87)); sset(90, 100); sset(93, 0); sset(94, 0); sset(99, 0);
+    sset(115, 0);
     sset(116, 0);
   );
   // Room (36; the free field / room mode stays as it is)
   id == 1 ? (
-    mrr(2, 4); mrr(10, 15); sset(20, 0); sset(21, 0); mrr(31, 34); sset(38, sdef(38)); sset(61, 0); sset(62, 100);
+    mrr(2, 4); mrr(10, 15); sset(20, 0); sset(21, 0); mrr(31, 34); sset(38, slider_def(38)); sset(61, 0); sset(62, 100);
     sset(91, 100); sset(117, 0); vopt[8] = 1;
   );
   // free field: the two reflectors back to the loaded place
@@ -10310,7 +9246,7 @@ function ic_reset(cx, cy) local(px, py, dx, dy) (   // an open circle with an ar
   // upper-left end and points on along the circle (counter-clockwise) into the gap
   SDB0(); SDARC(cx, cy, 3.9, -0.95, 4.15);
   px = cx + sin(-0.95) * 3.9; py = cy - cos(-0.95) * 3.9; dx = -cos(-0.95); dy = -sin(-0.95);
-  CHEV(px + dx * 1.1, py + dy * 1.1, dx, dy, 2.3, 1); SDDRAW(1);
+  CHEV(px + dx * 1.1, py + dy * 1.1, dx, dy, 2.3); SDDRAW(1);
 );
 // Toggles all sections folded/unfolded in the section-bit mask vopt[12] (Expert) or vopt[13] (Basic): all open if any is
 // closed, else all closed
@@ -10574,7 +9510,7 @@ function ststat(q) local(t, i, e)
 );
 // DECAY BY BAND: reverb time RT60 at frequency f, as the reverb lines play it - averaged over the 8 lines. Per line and pass:
 // gain fg x (one-pole high damping) + (fgL - fg) x (one-pole low shelf), the same filters as in @sample
-// (GUI copies: a JSFX function keeps its locals in one place - the audio thread designs at the same time)
+// One biquad (coefficients cb[0..4]) in dB at frequency f
 function bqdbG(cb, f) local(w, c1, s1, c2, s2, nr, ni, dr, di)
 (
   w = 2 * $pi * f / srate; c1 = cos(w); s1 = sin(w); c2 = cos(2 * w); s2 = sin(2 * w);
@@ -10674,7 +9610,7 @@ function spcr(a, b, t) local(p0, p1, p2, p3) (
 );
 // Draws the live input/output spectrum panel at (x,y,w,h): log grid, interpolated per-pixel curves from spBI/spBO, labels and
 // tooltip
-function spdraw(x, y, w, h) local(b, px, py, lx, ly, f, gx, v, gy, t, n, spx0, spyb, k, bp)
+function spdraw(x, y, w, h) local(b, f, gx, v, gy, n, spx0, spyb, k, bp)
 (
   col(cBG, 1); RR(x, y, w, h, 4);
   col(cHAIR, 1); f = 100; loop(3, gx = x + log(f / 31.5) / log(16000 / 31.5) * w; LN(gx, y + 2, gx, y + h - 2); f *= 10; );
@@ -10752,22 +9688,6 @@ function corrbar(x, yc, w, crv) local(cx0)
     col(crvC, 1); crv >= 0 ? R(cx0, yc - 1.5, w / 2 * crv, 3) : R(cx0 + w / 2 * crv, yc - 1.5, -w / 2 * crv, 3);
     R(x + w * (crv + 1) / 2 - 1.2, yc - 4, 2.4, 8);
   );
-);
-// MINI CORRELATION in the signal-flow strip (every tab and view, Expert): "Corr", the colored bar, the value - how the
-// processing changes the mono compatibility while you work in Source, Room or Delay. Repainted alone on the meter-only frames
-// (its place is kept)
-// its width (the word only on a wide window)
-function mcorrw() ( gfx_setfont(7); (WT >= 1500 ? tws("Corr") + 6 : 0) + 46 + tws("+0.00"); );
-// Draws the compact correlation meter at (x,cy): label, 40 px bar, signed value text; stores its hit area in
-// mcX/mcCY/mcGS/mcGX/mcGY and sets mcOn
-function mcorrdraw(x, cy) local(crv, mlw)
-(
-  gfx_setfont(7); mlw = 0; WT >= 1500 ? ( mlw = tws("Corr") + 6; col(cMUTED, 1); txt("Corr", x, cy, 0); );
-  crv = crvS; corrbar(x + mlw, cy, 40, crv);
-  crv <= 1.5 ? sprintf(#w1, "%+.2f", crv) : strcpy(#w1, "–"); col(crvC, 1); gfx_setfont(7); txt(#w1, x + mlw + 46, cy, 0);
-  mcW = mcorrw();
-  tipbox(x, cy - 9, mcW, 18, "Correlation of the output, left against right (mono compatibility): green = mono compatible, yellow = very wide, red = parts cancel in a mono or TV downmix. The full meter and the goniometer are in Output");
-  mcX = x; mcCY = cy; mcGS = gs; mcGX = gox; mcGY = goy; mcOn = 1;
 );
 // vopt layout per reflector r (base RFB + 6 r): +0 material (0 = off), +1 X, +2 Y, +3 angle, +4 length, +5 height; RFB + 12 + r
 // = level (dB); RFB + 14 = both reflectors off
@@ -11357,7 +10277,7 @@ function gondraw(gx, gy, gr) local(k, l, r2, xx, yy, pk, sc, d)
 // Surround: the 5.1 VECTORSCOPE - a ring with the five loudspeaker directions of the chosen layout; per loudspeaker a
 // radial bar from the ring inward (its level, -60 ... 0 dB), in the middle the energy vector of the five channels (where the
 // sound sits), with a short fading trail; the LFE as a small bar at the right. Levels: the peak meters of the five channels.
-function vsdraw(gx, gy, gr) local(k, az, a, e, et, vsx, vsy, lv, vbl, xx, yy, d, i)
+function vsdraw(gx, gy, gr) local(k, az, a, e, et, vsx, vsy, lv, xx, yy, d, i)
 (
   col(cBG, 1); RR(gx - gr - 4, gy - gr - 4, 2 * gr + 8, 2 * gr + 8, 5);
   col(cHAIR, 1); CI(gx, gy, gr, 0); CI(gx, gy, gr * 0.5, 0);
@@ -11897,9 +10817,9 @@ col(cBORD, 1); LN(sqpx, sqgy(0), sqpx + sqpw, sqgy(0));
 col(cMUTED, 1); gfx_setfont(7);
 txt("100", sqfx(100), sqy + sqh - 6, 1); txt("1k", sqfx(1000), sqy + sqh - 6, 1); txt("10k", sqfx(10000), sqy + sqh - 6, 1);
 txt("0 dB", sqpx + sqpw, sqgy(0) - 5, 2);
-g_fzfill(fzBP, fzsel);                                 // the unedited model (drag = offset from it)
-g_fzdesign(fzt, fzTP, fzsel, 1);                       // the edited model, as it is heard
-eqk = fzsel * 1000 + g_fzkeyf() + srate;
+fzfill(fzBP, fzsel);                                 // the unedited model (drag = offset from it)
+fzdesign(fzt, fzTP, fzsel, 1);                       // the edited model, as it is heard
+eqk = fzsel * 1000 + fzkeyf() + srate;
 eqk != lasteqk ? ( gi = 0; loop(400, fzcur[gi] = fzmagdb(20 * 1000 ^ (gi / 399)); gi += 1; ); lasteqk = eqk; );
 // one value per screen pixel (linear between the 400 points)
 sqn = min(4096, max(2, floor(sqpw * gs))); gi = 0;
@@ -12080,8 +11000,7 @@ k = 33; loop(2, vopt[k] = vopt[k] < 1 ? 0 : min(1400, max(140, floor(vopt[k] + 0
 // Expert: + 24 for the call strip (and the filter next to it) // left: FILTER | SOURCE, DELAY, ROOM + REVERB (+ OUTPUT while
 // the room view is shown)
 shD = sech(10, 196 + (slider136 >= 0.5 ? 22 : 0) + secx(10));   // (surround: + the Surround row)
- shR = sech(1, 182 + secx(1)); shV = 0; shS = sech(3, (basic ? 136 : 160) + secx(3)); shE = 0;
-shK = 0;
+ shR = sech(1, 182 + secx(1)); shS = sech(3, (basic ? 136 : 160) + secx(3));
 // right: room view, WALLS, BARRIER, MOTION (+ OUTPUT when the room view is hidden) (narrow column: Direction / Rate on their
 // own row) // shF / shO had slipped into a comment in - Filter and Output cards in All had no height
 shW = sech(4, 118 + secx(4)); shB = sech(5, 170 + secx(5));
@@ -12092,7 +11011,7 @@ learn ? (
 ) : basic ? (
   hbR = sech(1, 206 + secx(1)); hbS = sech(3, 206 + secx(3)); hbB = sech(5, 180 + secx(5)); hbO = sech(7, 180 + secx(7));
   // two columns of two cards (Source over Barrier, Room over Output): a folded card lets the one under it move up
-  hb1 = max(hbS, hbR); hb2 = max(hbB, hbO); hbM = max(hbS + hbB, hbR + hbO) + 6;
+  hbM = max(hbS + hbB, hbR + hbO) + 6;
   vop = secop[21]; CH = TOPY + max(hbM, HDR + vop * ((vopt[34] > 0 ? vopt[34] : hbM) - HDR)) + 22;
 ) : (
   // room view hidden: a bar with a mini plan, Output goes right
@@ -12146,7 +11065,7 @@ basic && !zoomv && !szoom && vopt[34] <= 0 ? (
   bfill = max(0, floor((avail - hbM) / 2));
   bfill > 0 ? (
     hbR = sech(1, 206 + secx(1)); hbS = sech(3, 206 + secx(3)); hbB = sech(5, 180 + secx(5)); hbO = sech(7, 180 + secx(7));
-    hb1 = max(hbS, hbR); hb2 = max(hbB, hbO); hbM = max(hbS + hbB, hbR + hbO) + 6;
+    hbM = max(hbS + hbB, hbR + hbO) + 6;
   );
 );
 learn ? (
@@ -12179,7 +11098,6 @@ learn ? (
   flW = vopt[39] > 0 ? floor(min(LW - 346, max(190, vopt[39] * LW)) + 0.5) : floor(min(LW - 346, max(190, LW * 0.32)));
   flX = L0; srX = L0 + flW + 6; srW = LW - flW - 6;
   syF = TOPY; syS = TOPY; syD = syS + max(shF, shS) + 6; syR = syD + shD + 6; syV = syR + 90 + secx(1) / 2; syO = syR + shR + 6;
-  syE = 0; syK = 0;
   VX = R0; VY = TOPY; VW = RWc; VH = VFH + vop * ((vopt[33] > 0 ? vopt[33] : avail - rsum) - VFH);
   syW = VY + VH + 6; syB = syW + shW + 6; syM = syB + shB + 6; mtPX0 = R0; mtPW0 = RWc;
   vhid ? ( syO = syM + shM + 6; IOX = R0; IOY = syO; IOW = RWc; IOH = shO; ) : ( IOX = L0; IOY = syO; IOW = LW; IOH = shO; );
@@ -12579,7 +11497,7 @@ basic ? (
 ) : ( srcbx = secvis(3) ? srX + 118 : NOPOS; srcby = syS + 5; srcbw = max(90, min(170, srW - 238)); srcbh = 16; );
 // models | presets
 SMW1 = 196; srcmw = SMW1 + 222; srcih = 16; srcmh = max(srcih * 13 + 18, 4 + NSP * srcih + 3 * 15 + 8);
-mfit(srcbx, srcby, srcbw, srcbh, srcmw, srcmh, 1); srcmx = mfx; srcmy = mfy; srcmk = mfk;
+mfit(srcbx, srcby, srcbh, srcmw, srcmh, 1); srcmx = mfx; srcmy = mfy; srcmk = mfk;
 // tabs: wider slope boxes (the text was cut) // SOURCE slopes
 esx = srX + srW - (tabm ? 236 : 164); eslx1 = basic || !secvis(3) ? NOPOS : esx; eslx2 = eslx1 + (tabm ? 116 : 80);
 esly = syS + 30; eslw = tabm ? 110 : 74; eslh = 15;
@@ -12589,7 +11507,7 @@ clsh = tabm ? 108 : 48; clx = srX + 10; clw = srW - (tabm ? 256 : 184); clyy = s
 lnbx = eslx1 == NOPOS ? NOPOS : clx; lnbw = tabm ? 170 : floor((clw - 10) / 2); lnbh = 15; lnby = tabm ? clyy + 46 : clyy + 1;
 emw = emenu == 4 ? 190 : (emenu == 3 ? 170 : 96); eih = 15; emh = (emenu >= 3 ? 4 : 9) * eih + 8;
 mfit(emenu == 4 ? dtbx : (emenu == 3 ? lnbx : (emenu == 2 ? eslx2 : eslx1)), emenu == 4 ? dtby : (emenu == 3 ? lnby : esly),
-    emenu == 4 ? dtbw : (emenu == 3 ? lnbw : eslw), eslh, emw, emh, 1);
+    eslh, emw, emh, 1);
 emx = mfx; emy = mfy; emk = mfk;
 fe6 = secx(6); fhw = floor(flW / 2); fstk = !basic;
 fstk ? (
@@ -12619,7 +11537,7 @@ function fsltip(k) (
 // Computes placement (fmx1, fmx2, fmy, fmk) and size of the Filter slope dropdown menu via mfit; runs again before the menu
 // opens
 function fmgeo() (
-  fmw = 96; fih = 15; fmh = fih * 8 + 8; mfit(fmenu == 2 ? hcbx : lcbx, fcby, fcbw, fcbh, fmw, fmh, 0); fmx1 = fmx2 = mfx;
+  fmw = 96; fih = 15; fmh = fih * 8 + 8; mfit(fmenu == 2 ? hcbx : lcbx, fcby, fcbh, fmw, fmh, 0); fmx1 = fmx2 = mfx;
   fmy = mfy; fmk = mfk;
 );
 fmgeo();
@@ -12631,7 +11549,7 @@ basic ? ( bdx = NOPOS; bdy = yS2 + 52; bdw = bwB - 20; bdh = 16; bky = NOPOS; bk
         bdx = secvis(5) ? R0 + 10 : NOPOS; bgx = secx(5) * 0.2; bdy = syB + 70 + bgx; bdw = floor((RWc - 26) / 2); bdh = 15;
         bky = bdy; bkbx = bdx + bdw + 6;
       );
-bmw = bdw; bmih = 18; bmh = 3 * bmih + 8; mfit(bdx, bdy, bdw, bdh, bmw, bmh, 0); bmx = mfx; bmy = mfy; bmk = mfk;
+bmw = bdw; bmih = 18; bmh = 3 * bmih + 8; mfit(bdx, bdy, bdh, bmw, bmh, 0); bmx = mfx; bmy = mfy; bmk = mfk;
 basic ? (
   wsx = NOPOS; wdy1 = 0; wdw = 0; wmx2 = secvis(1) ? sxR + 10 : NOPOS; wdy2 = yS1 + 122 + secx(1) * 0.6; wdw2 = bwR - 20;
   wdh = 16;
@@ -12643,7 +11561,7 @@ basic ? (
       );
 function wmgeo() (   // (a function - called again after the click that opens the menu, so the first frame is already in place)
   wmih = 16; wmn = wmenu == 1 ? 6 : 9; wmh = wmn * wmih + 8; wmxx = wmenu == 1 ? wsx : wmx2; wmw = wmenu == 1 ? wdw : wdw2;
-  mfit(wmenu == 1 ? wsx : wmx2, wmenu == 1 ? wdy1 : wdy2, wmw, wmenu == 1 ? 15 : wdh, wmw, wmh, 0); wmxx = mfx; wmy = mfy;
+  mfit(wmenu == 1 ? wsx : wmx2, wmenu == 1 ? wdy1 : wdy2, wmenu == 1 ? 15 : wdh, wmw, wmh, 0); wmxx = mfx; wmy = mfy;
   wmk = mfk;
 );
 wmgeo();
@@ -12653,7 +11571,7 @@ kbw = 120; kbx = zoomv ? VX + VW - 40 - kbw : VX + 190; kby = VY + 5; kbRs = bon
 kmw = (kmenu && kmsrc == 2) ? 150 : bdw; kmih = 16; kmh = 10 * kmih + 8; kmk = 1;
 // keep the open menu attached to its dropdown, also while resizing
 kmenu ? (
-  kmsrc == 2 ? mfit(kbx, kby, kmw, 14, kmw, kmh, 0) : mfit(bkbx, bky, kmw, 15, kmw, kmh, 0); kmx = mfx; kmy = mfy; kmk = mfk;
+  kmsrc == 2 ? mfit(kbx, kby, 14, kmw, kmh, 0) : mfit(bkbx, bky, 15, kmw, kmh, 0); kmx = mfx; kmy = mfy; kmk = mfk;
 );
 // "Models" (Expert), beside Reset model under Drive
 mdlx = basic || !secvis(3) ? NOPOS : esx + 68; mdly = tabm ? syS + 56 : syS + 84;
@@ -13204,9 +12122,9 @@ dpok = 0;   // the delay plate is placed by drawsource()
 gdon = slider65 >= 0.5; gdpp = slider66 >= 0.5; gdtm = slider67 >= 0.5; gdlt = slider68 >= 0.5; gdle = slider69 >= 0.5;
 gdlv = slider86 >= 0.5; gdlf = slider87 >= 0.5; gdmL = slider93 >= 0.5; gdmR = slider94 >= 0.5;
 gbpm = slider74 > 0.5 ? slider74 : (tempo > 1 ? tempo : 120);
-gtL = min(4050, max(1, gdtm ? g_dnote(slider72) * 60000 / gbpm : slider70));
-gtR = gdlt ? gtL : min(4050, max(1, gdtm ? g_dnote(slider73) * 60000 / gbpm : slider71));
-actcol = cTEXT; kcol = cTEXT;
+gtL = min(4050, max(1, gdtm ? dnote(slider72) * 60000 / gbpm : slider70));
+gtR = gdlt ? gtL : min(4050, max(1, gdtm ? dnote(slider73) * 60000 / gbpm : slider71));
+kcol = cTEXT;
 
 // ---- redraw decision: full frame only when something besides the meters can have changed ----
 ukey = 0; i = 1; loop(NSL, ukey += slider(i) * (i * 7919 + 1); i += 1; );
@@ -13329,7 +12247,7 @@ cGLS = monoOn ? cTEXT : (darkmode ? 0x6FB1F0 : 0x185FA5);
 cDLS = monoOn ? cTEXT : (darkmode ? 0xE59BD0 : 0xB9529A);
 // ---- the full frame, split into functions (each compiled on its own: Apple Silicon branch range) ----
 // the path in the room view (plan and 3D): dashed in the motion color, a faint trail behind the moving ball, a sign with Stop
-// GUI copy of amtpt (the threads never share a function): ph 0 … 1 -> gmU, gmV
+// amtpt for the window: ph 0 … 1 -> gmU, gmV (results of its own - the audio thread writes those of amtpt)
 function gmtpt(p, ph) local(q, j0, j1, fr)
 (
   ph -= floor(ph); gmW = 0;
@@ -13410,7 +12328,7 @@ function mthandle(p, cx, cy, cz, r, sg, mid) local(hx, hy, hz, k, km, ux, uy, hi
   );
 );
 // START MARK: a thin tick across the path where the motion begins (Start; a pass-by: A) - moves with the Start knob
-function mtstartmark(p, cx, cy, cz, r, sg, mid, thoff) local(t0, t1, x0, y0, z0, x1, y1, z1, ux, uy, ax, ay, l, a, tx, ty)
+function mtstartmark(p, cx, cy, cz, r, sg, mid, thoff) local(t0, t1, x0, y0, z0, x1, y1, z1, ux, uy, ax, ay, l, tx, ty)
 (
   r > 0.05 ? (
     t0 = 2 * $pi * slider105 / 360 * (slider106 >= 0.5 ? -1 : 1) + thoff; t1 = t0 + 0.05 * (slider106 >= 0.5 ? -1 : 1);
@@ -13431,7 +12349,7 @@ function mtstartmark(p, cx, cy, cz, r, sg, mid, thoff) local(t0, t1, x0, y0, z0,
     PJ(min(max(x1, 0), roomW), min(max(y1, 0), roomD), min(max(z1, 0), roomH)); ux = qx - ax; uy = qy - ay;
     l = sqrt(ux * ux + uy * uy);
     l > 0.0001 ? ( ux /= l; uy /= l; ) : ( ux = 1; uy = 0; );
-    col(cMOTT, 1); a = gfx_a; LNW(ax - uy * 7, ay + ux * 7, ax + uy * 7, ay - ux * 7, 1);
+    col(cMOTT, 1); LNW(ax - uy * 7, ay + ux * 7, ax + uy * 7, ay - ux * 7, 1);
 // the label never sits on the size handle (Both moving in a circle around an Own spot: the handle lay right on the second
 // path's "start")
     tx = ax + uy * 10 + 2; ty = ay - ux * 10;
@@ -13449,7 +12367,7 @@ function mtstartmark(p, cx, cy, cz, r, sg, mid, thoff) local(t0, t1, x0, y0, z0,
 );
 // Draws the Motion path preview of path type slider102 for who (1 source, 2 listener) in the room view, with size handle and
 // start mark
-function mtpath(who) local(cx, cy, cz, r, k, a, x1, y1, x2, y2, p, th0, sg, ux, uy, ax, ay)
+function mtpath(who) local(cx, cy, cz, r, k, a, x1, y1, p, th0, sg, ux, uy, ax, ay)
 (
   p = floor(slider102 + 0.5); r = slider104 * rs * mtE; sg = who == 1 ? 1 : (mtM == 2 ? -1 : 1);
   // (the pattern position: slider units x SIZE)
@@ -13528,7 +12446,7 @@ function mtpath(who) local(cx, cy, cz, r, k, a, x1, y1, x2, y2, p, th0, sg, ux, 
 );
 // GHOST PATH: while Motion is off and its module is in view, the path it WOULD take - from the balls' present places,
 // the pattern, Around, Size and Start (faint, no trail): what you set is what you see before you switch it on
-// GUI copies of amtext / amfit (the full-size fit - the preview shows where the motion will really run)
+// amtext for the window, with results of its own (the full-size fit - the preview shows where the motion will really run)
 function gmtext(p) local(k)
 (
   gmX0 = gmY0 = -1; gmX1 = gmY1 = 1; gmZ0 = gmZ1 = 0;
@@ -13542,8 +12460,6 @@ function gmtext(p) local(k)
     );
     );
 );
-// Returns center c clamped so a shape with offsets lo..hi fits inside width w with margin mg; centered if it cannot fit
-function gmfit(c, lo, hi, w, mg) local(a, b) ( a = mg - lo; b = w - mg - hi; a <= b ? min(max(c, a), b) : (a + b) / 2; );
 // OWN SPOT (data in MTAP; not drawn by ffmark below): a point of the user's own in the room (the center of a Circle / Square
 // when Around = Own spot). Not set yet = the ball's own place (as before). The marker sits on the floor; drag = place it,
 // "Reset" = back to the ball.
@@ -13553,7 +12469,7 @@ function ffmark() local(hit)
 (
   ffHv = 0;
   isfree && !learn ? (
-    PJ(0, 0, 0); ffAx = qx; ffAy = qy; PJ(roomW, roomD, 0); ffHx = qx; ffHy = qy; ffHv = 1;
+    PJ(roomW, roomD, 0); ffHx = qx; ffHy = qy; ffHv = 1;
     hit = sqr(mx - ffHx) + sqr(my - ffHy) < 100;
     col(cSURF, 1); R(ffHx - 4, ffHy - 4, 8, 8); col(cTEXT, hit ? 1 : 0.6); LNBOX(ffHx - 4, ffHy - 4, 8, 8, hit ? 1.6 : 1);
     LNW(ffHx - 1.5, ffHy + 1.5, ffHx + 1.5, ffHy - 1.5, 1);
@@ -13680,7 +12596,7 @@ function vzfit() local(cx, cy, x0, x1, y0, y1, f)
   f = min(5, max(0.1, min((VW - 96) / max(1, x1 - x0), (VH - 100) / max(1, y1 - y0))));
   vzox = VX + VW / 2 - cx - ((x0 + x1) / 2 - cx) * f; vzoy = VY + 46 + (VH - 100) / 2 - cy - ((y0 + y1) / 2 - cy) * f; vzf = f;
 );
-function rflmark() local(r, o, a, ux, uy, hl, rht, c, hit, k, cx, cy, ox, oy, tx, ty, bad, okc, bx1, by1, bx2, by2, lhx, lhy,
+function rflmark() local(r, o, a, ux, uy, hl, rht, c, hit, k, cx, ox, oy, tx, ty, bad, okc, bx1, by1, bx2, by2, lhx, lhy,
     lhit, hhx, hhy, hhit)
 (
   rflHv0 = rflHv1 = 0; rflHov = 0; rflLx0 = rflLy0 = -999;
@@ -13852,11 +12768,11 @@ function mtghost(who) local(p, r, cx, cy, cz, k, a, x1, y1, th0, sg, ux, uy, c, 
               cx += r * ux; cy += r * uy;
               r = min(r, min(abs(ux) > 0.001 ? (roomW - 0.2) / (2 * abs(ux)) : 100000,
                   abs(uy) > 0.001 ? (roomD - 0.2) / (2 * abs(uy)) : 100000));
-              cx = gmfit(cx, -r * abs(ux), r * abs(ux), roomW, 0.1); cy = gmfit(cy, -r * abs(uy), r * abs(uy), roomD, 0.1);
+              cx = amfit(cx, -r * abs(ux), r * abs(ux), roomW, 0.1); cy = amfit(cy, -r * abs(uy), r * abs(uy), roomD, 0.1);
               ) : (
   !(who == 1 && c == 0 && (p0 == 0 || p0 == 5)) ? (
-    gmtext(p0); cx = gmfit(cx, r * gmX0, r * gmX1, roomW, 0.1); cy = gmfit(cy, r * gmY0, r * gmY1, roomD, 0.1);
-    cz = gmfit(cz, r * gmZ0, r * gmZ1, roomH, 0.1);
+    gmtext(p0); cx = amfit(cx, r * gmX0, r * gmX1, roomW, 0.1); cy = amfit(cy, r * gmY0, r * gmY1, roomD, 0.1);
+    cz = amfit(cz, r * gmZ0, r * gmZ1, roomH, 0.1);
   );
   );
   mthandle(p0, cx, cy, cz, r, sg, p0 == 4); mtstartmark(p0, cx, cy, cz, r, sg, p0 == 4, who == 2 && m == 2 ? $pi : 0);
@@ -14538,7 +13454,7 @@ rbtn(SLX + 174, SLY, 5.5, floor(slider41 + 0.5) == 2 ? "W" : "D", lockE, cELK, l
 bon && !isfree && zoomv ? (
   col(cMUTED, 1); gfx_setfont(4); txt("Back part", kbx - 6, kby + 7, 2);
   kmsel = floor(slider46 + 0.5);
-  kmsel > 0 ? sprintf(#w1, "%s  α %.2f", bkname(kmsel), g_bkA(kmsel)) : strcpy(#w1, bkname(0));
+  kmsel > 0 ? sprintf(#w1, "%s  α %.2f", bkname(kmsel), bkA(kmsel)) : strcpy(#w1, bkname(0));
   ddbox(kbx, kby, kbw, 14, #w1, 1, kmenu && kmsrc == 2);
   tipbox(kbx, kby, kbw, 14, "Material of the back part (back wall to barrier): own walls, floor and ceiling – e.g. a tiled bathroom next to a dry room");
 );
@@ -14613,7 +13529,6 @@ rsFh ? (
     0;   // drawn in the strip (fixed place), see the strip
   ) : ( xpon = 0; );
 );
-actcol = cTEXT;
 !isfree ? (
   inbox(dmwx - dmww / 2, dmwy - 7, dmww, 14) ? tipbox(dmwx - dmww / 2, dmwy - 7, dmww, 14,
       "Room width – drag left / right to change it (Shift = fine), double-click = type a value");
@@ -14763,14 +13678,13 @@ time_precise() - lkT < 2.5 ? (
       // Alt+click = 100 %, Ctrl/Cmd+click = 0 % (mono), double-click = 100 % <-> 0 %
       spOk && spHL >= 12 && dSrc >= 10 && !rflHov && !rflhh(0) && !rflhh(1)
           && (sqr(mx - spX1) + sqr(my - spY1) < 64 || sqr(mx - spX2) + sqr(my - spY2) < 64) ? (
-        swDrag = 1; swMode = 1;
-        swClk = 0;
+        swDrag = 1;
         (mouse_cap & 16) && !(mouse_cap & 8) ? (
-          setp(98, 100); swClk = 1;
+          setp(98, 100);
         ) : (mouse_cap & 4) ? (
-          setp(98, 0); swClk = 1;
+          setp(98, 0);
         ) : time_precise() - swDT < 0.35 ? (
-          setp(98, slider98 > 50 ? 0 : 100); swClk = 1; swDT = 0;
+          setp(98, slider98 > 50 ? 0 : 100); swDT = 0;
         ) : ( swDT = time_precise(); );
         // Rationale (2026-11-28, 1.3.4): the stereo handles (and Alt+Shift on the source) are no longer dragged; the clicks on
         // a handle stay.
@@ -14778,7 +13692,7 @@ time_precise() - lkT < 2.5 ? (
         // nothing
         swDrag = 0; click = 0; dSrc = dLs = 999; dBh = dBe = 99; inEl = 0; swSet = 1; );
       swDrag ? (
-        swW0 = slider98; swX0 = mx; swD0 = max(4, abs((mx - spCx) * spUx + (my - spCy) * spUy)); dSrc = dLs = 999;
+        swW0 = slider98; swD0 = max(4, abs((mx - spCx) * spUx + (my - spCy) * spUy)); dSrc = dLs = 999;
         dBh = dBe = 99; inEl = 0;
       );
     // room off = stereo panner - the listener rests (only the source pans) // (room off = 3D panner - the positions count
@@ -14978,7 +13892,7 @@ time_precise() - lkT < 2.5 ? (
   );
 // DRAW A MOTION PATH: armed (Draw) - a drag in the view records the stroke (at the height of the ball that moves)
   click && mtRec && !sidevOn && inbox(VX, VY + 24, VW, VH - 24) ? (
-    drag = 20; swDrag = 0; mtRN = 0; mtRX = -999; mtRY = -999; mtRZ = floor(slider101 + 0.5) == 1 ? lz : sz; mtZm = 0;
+    drag = 20; swDrag = 0; mtRN = 0; mtRZ = floor(slider101 + 0.5) == 1 ? lz : sz; mtZm = 0;
     click = 0;
   );
   drag == 20 ? (
@@ -14993,7 +13907,7 @@ time_precise() - lkT < 2.5 ? (
         ix = mtRB[3 * mtRN - 3]; iy = mtRB[3 * mtRN - 2];
       ) : ( iy = (my + mtRZ * pSZ - pY0) / pKY; ix = (mx - pX0 - iy * pKX) / pS; );
       mtRB[3 * mtRN] = min(max(ix, 0.1), roomW - 0.1); mtRB[3 * mtRN + 1] = min(max(iy, 0.1), roomD - 0.1);
-      mtRB[3 * mtRN + 2] = time_precise(); mtRBz[mtRN] = mtRZ; mtRN += 1; mtRX = mx; mtRY = my;
+      mtRB[3 * mtRN + 2] = time_precise(); mtRBz[mtRN] = mtRZ; mtRN += 1;
     );
     col(cMOTT, 1); mtk = 1;
     loop(mtRN - 1,
@@ -15015,10 +13929,8 @@ time_precise() - lkT < 2.5 ? (
     // the handle: the width follows the mouse's distance from the center - at the center it is 0 % (also when the drawn span is
     // longer than the real one, free field); from 0 % it opens by the scale of the view (a step of 1 % per px); Shift = a
     // quarter
-    swMode ? ( swDd = abs((mx - spCx) * spUx + (my - spCy) * spUy); swK = swW0 > 1 ? swW0 / swD0 : 100 / max(18, 100 * spPx);
-               swNw = (mouse_cap & 8) ? swW0 + (swDd - swD0) * swK * 0.25 : swW0 + (swDd - swD0) * swK; )
-           // (Alt+Shift+drag on the ball: Shift is the gesture, so Ctrl/Cmd is the fine step)
-           : ( swNw = swW0 + (mx - swX0) * ((mouse_cap & 4) ? 0.25 : 1); );
+    swDd = abs((mx - spCx) * spUx + (my - spCy) * spUy); swK = swW0 > 1 ? swW0 / swD0 : 100 / max(18, 100 * spPx);
+    swNw = swW0 + (swDd - swD0) * swK * ((mouse_cap & 8) ? 0.25 : 1);
     !(mouse_cap & 8) && abs(swNw - 100) < 1.5 ? swNw = 100;   // a detent at 100 %
     setp(98, min(200, max(0, swNw)));
   );
@@ -16275,7 +15187,7 @@ slider85 < 0.5 && secopen(3) && (!szoom || szoom == 3) ? ( col(cSURF, 0.55); R(s
 function dnear(t) local(k, b, e, d)
 (
   b = 8; e = 99; k = 0;
-  loop(13, d = abs(log(max(1, g_dnote(k) * 60000 / max(1, gbpm)) / max(1, t))); d < e ? ( e = d; b = k; ); k += 1; );
+  loop(13, d = abs(log(max(1, dnote(k) * 60000 / max(1, gbpm)) / max(1, t))); d < e ? ( e = d; b = k; ); k += 1; );
   b;
 );
 // Delay section body: mode, time unit, links, tempo field, and L/R knobs for time, feedback, level and low/high cut
@@ -16632,7 +15544,7 @@ secopen(10) ? (gfxp6());
 // GROUND PICTURES: the three grounds seen from above as material swatches. Click = choose
 // Draws one clickable ground swatch picture (asphalt, grass or snow) with name and tooltip; click selects the ground
 function gndpanel(x, y, w, h, m, nm, ds)
-local(i, r, r2, bx, by, hv, gsl, n, ix, iy, iw, ih, a, ln)
+local(i, bx, by, hv, gsl, ix, iy, iw, ih)
 (
   hv = inbox(x, y, w, h); gsl = floor(slider119 + 0.5) == m + 1;
   col(gsl ? cFFTT : (hv ? cBORD : cHAIR), 1); RR(x, y, w, h, 6);
@@ -17093,8 +16005,8 @@ function mtpencil(cx, cy) local(ux, uy, nx, ny, hw, tx, ty, bx, by, ex, ey)
   CIF(tx + 1.2 * ux, ty + 1.2 * uy, 0.9, 1);
 );
 // Motion module: pattern tiles, start/restart, presets, around/direction/rate settings and drawn-path slots
-function gfxpM() local(x0, w0, y0, mtq, pat, mvs, ctr, k, cx, cy, tw1, bx, bw, nf, kx, by, ksp, hz, sec, mtNar, dx2, arOff, lin,
-    clip, cx0, cy0, rsz, fitr, fz0, wd, lx, sx, px, py, pw, ph, tw, th, q, tx, ty, kx0, stx, sty, stw, on, k0q, roomy)
+function gfxpM() local(x0, w0, y0, mtq, pat, mvs, ctr, k, cy, bx, bw, nf, kx, by, ksp, hz, sec, arOff, lin,
+    clip, cx0, cy0, rsz, fitr, fz0, wd, lx, sx, px, py, pw, ph, tw, th, q, tx, ty, stx, sty, on, k0q, roomy)
 (
   x0 = mtPX0; w0 = mtPW0; y0 = syM;
   card(x0, y0, w0, shM); sechdr(14, "Motion", x0, y0, cMOTT);
@@ -17130,7 +16042,7 @@ function gfxpM() local(x0, w0, y0, mtq, pat, mvs, ctr, k, cx, cy, tw1, bx, bw, n
     mtq = floor(slider108 + 0.5); pat = floor(slider102 + 0.5); mvs = floor(slider101 + 0.5); ctr = floor(slider107 + 0.5);
 // LAYOUT: the patterns in a panel of their own (a 3 x 3 grid of tiles, left), the settings right of it in rows;
     // a narrow column: the tiles in one row under "Moves", the settings below
-    wd = w0 >= 600; mtNar = !wd;
+    wd = w0 >= 600;
     wd ? (
       px = x0 + 10; py = y0 + 28; tw = 60; th = 40; pw = 3 * tw + 2 * 4 + 12; ph = 18 + 3 * th + 2 * 4 + 6; lx = px + pw + 16;
     )
@@ -17221,7 +16133,7 @@ function gfxpM() local(x0, w0, y0, mtq, pat, mvs, ctr, k, cx, cy, tw1, bx, bw, n
       chip(sx + 226, cy - 7, 44, 14, "Reset", 0, cMOTT) ? MTAP[2] = 0;
       tipbox(sx + 226, cy - 7, 44, 14, "Back to the ball: the center is where the ball stands (as before you placed a spot)");
     );
-    cy = wd ? y0 + 86 : y0 + 124; dx2 = lx - 288;   // Direction and Rate on their own row
+    cy = wd ? y0 + 86 : y0 + 124;   // Direction and Rate on their own row
     gfx_setfont(4); col(cMUTED, 1); txt("Direction", lx, cy, 0);
     segtrack(sx, cy - 8, 96, 16);
     // lines, Up - down, Pass-by and Wave: A -> B or B -> A (CW / CCW only means something on a circle)
@@ -17415,7 +16327,6 @@ function gfxpM() local(x0, w0, y0, mtq, pat, mvs, ctr, k, cx, cy, tw1, bx, bw, n
     kchg ? setp(109, nf * 5);
     kx += ksp; kcol = cTEXT; kscale(1);
     roomy ? ( stx = kx - KR; sty = by; ) : ( stx = wd ? lx : x0 + 12; sty = by + KR + 38; );
-    mtStyG = sty;   // (for the Motion-card test)
     // status: what the pattern does, in words
     // sec = seconds per cycle: tempo-locked (mtq 1 … 8 = 8, 4, 2, 1 bars, 1/2, 1/4, 1/8, 1/16 note) or 1 / Rate
     // the real time signature, as the audio counts it
@@ -17667,7 +16578,7 @@ secopen(5) ? (
       : "Custom damping – choose a material preset or set Damp freely");
   bkon = btg > 0 && !isfree;                                      // back part: only inside a room
   kmsel = floor(slider46 + 0.5);
-  kmsel > 0 ? sprintf(#w1, "Back part: %s  α %.2f", bkname(kmsel), g_bkA(kmsel)) : sprintf(#w1, "Back part: %s", bkname(0));
+  kmsel > 0 ? sprintf(#w1, "Back part: %s  α %.2f", bkname(kmsel), bkA(kmsel)) : sprintf(#w1, "Back part: %s", bkname(0));
   ddbox(bkbx, bky, bdw, 15, #w1, bkon, kmenu && kmsrc == 1);
   bkon ? tipbox(bkbx, bky, bdw, 15, "Material of the back part (back wall to barrier): own walls, floor and ceiling – e.g. a tiled bathroom next to a dry room");
   // the knobs always start under the menus (taller section: they grow, never into the menus)
@@ -17762,7 +16673,7 @@ tabm && secopen(6) ? (
   // the filter curve: 0 dB high in the box, -48 dB at the bottom (Butterworth of the chosen order = 6 dB/oct per order)
   fn1 = floor(slider26 + 0.5) + 1; fn2 = floor(slider29 + 0.5) + 1; fry0 = flsy + flsh * 0.16; frys = flsh * 0.8 / 48;
   // (own names - lx / ly are the listener's position in the audio thread)
-  col(cFLTT, fbypd ? 0.35 : 1); i = 0; flcx = 0; flcy = 0;
+  col(cFLTT, fbypd ? 0.35 : 1); i = 0;
   fcn = min(4096, max(2, floor(flsw * gs)));   // one value per screen pixel
   // one point per pixel on a log axis 31.5 Hz … 16 kHz: Butterworth magnitude squared, 1 / (1 + (fc / f) ^ 2n) for low cut and
   // (f / fc) ^ 2n for high cut, in dB (floor -48)
@@ -18034,33 +16945,6 @@ function dmfoot(ly, ty) local(tw, th, mh, mw)
   gfx_setfont(7); strcpy(#dmw, "dmajorsound.com"); gfx_measurestr(#dmw, tw, th);
   col(cMUTED, 1); txt(#dmw, WT - 20 - mw - mh / 2, ty, 2);
 );
-// THE NAME: the Ahh! wordmark (as the plug-in icon). "Ahh" in the built-in bold font, then an exclamation mark as tall as
-// the letters: the bar from the top of the h, the dot - the sound source - centred on the baseline, two reflections
-// around it, open at the top. Drawn in pixels from the font's own metrics (Arimo Bold: ascent 1854, descent 434,
-// h 1485 units high, ink of "Ahh" from 0.025 to 1.88 em), so the bar lines up with the h at every scale.
-function ahhmark(x, yc, sz, ctx, crf, cdot) local(fh, px, ty, bl, lh, em, ink, cx, rr, dr, bw, gp, top, k, a1, a2, rw)
-(
-  fh = max(6, floor(sz * gT + 0.5)); gfx_setfont(5, "Arial", fh, 'b');
-  col(ctx, 1); txt("Ahh", x, yc, 0);
-  px = floor(gox + x * gs + 0.5); ty = floor(goy + yc * gs - fh / 2 + 0.5);     // where txt put the text box
-  bl = ty + fh * 1854 / 2288; lh = fh * 1485 / 2288; em = fh * 2048 / 2288;
-  ink = px + 1.88 * em;
-  rr = 0.30 * lh; dr = 0.104 * lh; bw = 0.20 * lh; gp = 0.09 * lh;
-  cx = floor(ink + 0.08 * lh + rr) + 0.5; top = floor(bl - lh + 0.5);   // (the bar on whole pixels, its top on the h's top row)
-  bw = max(2, floor(bw + 0.5)); dr = max(1.6, dr);
-  // reflections: two arcs around the dot, open at the top (62 degrees each side), drawn as rings of 1 px arcs
-  a1 = 62 * $pi / 180; a2 = 2 * $pi - a1;
-  col(crf, 0.35); rw = max(1, floor(0.045 * lh + 0.5)); k = 0;
-  loop(rw, gfx_arc(cx, bl, rr - 0.0225 * lh - rw / 2 + 0.5 + k, a1, a2, 1); k += 1; );
-  col(crf, 0.7); rw = max(1, floor(0.055 * lh + 0.5)); k = 0;
-  loop(rw, gfx_arc(cx, bl, 0.62 * rr - rw / 2 + 0.5 + k, a1, a2, 1); k += 1; );
-  // the bar: a rounded line from the top of the h down to the gap above the dot
-  col(ctx, 1);
-  gfx_rect(floor(cx - bw / 2), top + floor(bw / 2), bw, max(1, floor(bl - dr - gp + 0.5) - top - 2 * floor(bw / 2)));
-  gfx_circle(cx - 0.5, top + bw / 2 - 0.5, bw / 2, 1, 1);
-  gfx_circle(cx - 0.5, floor(bl - dr - gp + 0.5) - bw / 2 - 0.5, bw / 2, 1, 1);
-  col(cdot, 1); gfx_circle(cx - 0.5, bl - 0.5, dr, 1, 1);
-);
 // THE LOGO: the plug-in icon itself (resources/Ahh_icon.svg, drawn by the host in vector) at the window scale gT - sharp at
 // every size and screen scale. x, yc: its left edge and vertical middle in gT units. The same in light and dark mode.
 function ahhicon(x, yc, S)
@@ -18308,8 +17192,9 @@ click && inbox(rsx, 9, 34, 16) ? (
   slider61 = 0; slider62 = 100; slider63 = 1; slider64 = 0;
   // delay off with its defaults (50 ms, 30 % feedback, 0 dB, 120 Hz - 10 kHz), source width 100 %, ducking 0, Motion off with
   // its defaults (a running motion is killed), input mono / call line / distance back to defaults
-  i = 65; loop(30, sset(i, sdef(i)); i += 1; ); slider98 = 100; slider99 = 0; i = 100; loop(10, sset(i, sdef(i)); i += 1; );
-  mtKill = 1; i = 110; loop(8, sset(i, sdef(i)); i += 1; );
+  i = 65; loop(30, sset(i, slider_def(i)); i += 1; ); slider98 = 100; slider99 = 0; i = 100;
+  loop(10, sset(i, slider_def(i)); i += 1; );
+  mtKill = 1; i = 110; loop(8, sset(i, slider_def(i)); i += 1; );
   rflclr(); vopt[18] = 0; tpon = 0; xpon = 0;                              // hear: direct, early and late on again
   selw = 0;
   !vlock ? (                                                         // a locked layout stays as it is
@@ -18362,13 +17247,9 @@ soloM > 0 ? (
   );
 stpwT = stpw; tabm ? stpw = 0;   // tabs: the solo sign is in the tab row
 gfx_setfont(6); lkw = tws(vlock ? "GUI locked" : "Lock GUI") + 28;        // GUI lock: right end of the strip
-mcw2 = 0; mcOn = 0;   // (no mini correlation meter in the strip any more - the full meter and the goniometer stay in Output)
-// the mini correlation meter at the end of the chain (Expert) - Tabs: the strip sits in the top bar and the meter takes the
-// place of the word "compare"; with A / B running there is no room
-tabm && abOn ? mcw2 = 0;
-stRm = tabm ? 34 : 18; abw = abOn ? 126 : (mcw2 > 0 ? 46 : (tabm ? 88 : 126)); fitw = learn || tabm || !basic ? 0 : 52;
+stRm = tabm ? 34 : 18; abw = !abOn && tabm ? 88 : 126; fitw = learn || tabm || !basic ? 0 : 52;
 udw = 74 + (basic && xpn > 0 ? 150 : 0); fsX0 = 20;
-fsX1 = WT - stRm - lkw - 10 - fitw - (stpw > 0 ? stpw + 10 : 0) - mcw2 - abw - 10 - udw;
+fsX1 = WT - stRm - lkw - 10 - fitw - (stpw > 0 ? stpw + 10 : 0) - abw - 10 - udw;
 stfix = 0; k = 0;
 loop(stn,
   q = stord[k]; ststat(q); gfx_setfont(4); stnat[k] = tws(#sts) + 1; stal[k] = -1; gfx_setfont(6);
@@ -18376,7 +17257,6 @@ loop(stn,
 );
 stfix += (stn - 1) * 16;
 // All: the chain's texts come first
-mcw2 > 0 && !tabm && fsX1 - fsX0 - stfix < 30 ? ( fsX1 += mcw2 + abw - 126; mcw2 = 0; abw = 126; );
 // the status texts share the free width: short ones keep their width, the long ones split the rest
 strem = fsX1 - fsX0 - stfix; stun = stn;
 loop(stn,
@@ -18435,7 +17315,7 @@ loop(stn,
   tipbox(stpx, fsY + 3, stpw, 18, soloM > 0 ? "Solo: only this module is heard – click to end it (or Esc). Monitor only: not saved, ends when the plugin window closes" : "Hear: only a part of the room sound plays (set in Reverb) – click: all three again. This one is saved with the project");
 );
 // A / B COMPARE: B starts as a copy of what you hear (A); change B, then switch. Loudness match: B is played as loud as A.
-abx = WT - stRm - lkw - 10 - fitw - (stpw > 0 ? stpw + 10 : 0) - mcw2 - abw;
+abx = WT - stRm - lkw - 10 - fitw - (stpw > 0 ? stpw + 10 : 0) - abw;
 // UNDO / REDO / KEYS (left of A / B)
 ux = abx - (basic && xpn > 0 ? 74 : udw) + 2; uy = fsY + 4;
 // BASIC: Expert settings active - a fixed sign in the strip, left of undo (click = the list)
@@ -18453,8 +17333,8 @@ loop(2,
   col(uhit && uok ? cHAIR : cLINE, 1); RR(upx, uy, 19, 16, 5);
   col(uok ? cTEXT : cDIM2, 1);
   // smooth arcs, line heads
-  SDB0(); gk == 0 ? ( SDARC(upx + 10, uy + 9, 4, -1.75, 1.7); CHEV(upx + 5.9, uy + 10.6, -0.2, 0.98, 2.6, 1); )
-                  : ( SDARC(upx + 9, uy + 9, 4, -1.7, 1.75); CHEV(upx + 13.1, uy + 10.6, 0.2, 0.98, 2.6, 1); ); SDDRAW(1.1);
+  SDB0(); gk == 0 ? ( SDARC(upx + 10, uy + 9, 4, -1.75, 1.7); CHEV(upx + 5.9, uy + 10.6, -0.2, 0.98, 2.6); )
+                  : ( SDARC(upx + 9, uy + 9, 4, -1.7, 1.75); CHEV(upx + 13.1, uy + 10.6, 0.2, 0.98, 2.6); ); SDDRAW(1.1);
   click && uhit ? ( uok ? ( gk == 0 ? udo() : uredo(); ); click = 0; );
   gk == 0 ? (
     sprintf(#utip0, "Undo (Ctrl/Cmd+Z) – %d step%s back", unN, unN == 1 ? "" : "s"); tipbox(upx, uy, 19, 16, #utip0);
@@ -18516,7 +17396,6 @@ abOn ? (
 ) : (
   abw >= 88 ? ( col(cMUTED, 1); gfx_setfont(7); txt("compare", abx + 46, fsC, 0); );
 );
-mcw2 > 0 ? mcorrdraw(abx + abw + 6, fsC);   // Corr – the mono compatibility of the output, in every tab and view
 // GUI LOCK: folding, column widths and view options stay as they are (also on Reset) - the sound is not affected
 lkx = WT - stRm - lkw; lkhit = inbox(lkx, fsY + 4, lkw, 16);
 col(vlock ? cRMTT : (lkhit ? cHAIR : cLINE), 1); RR(lkx, fsY + 4, lkw, 16, 8);
@@ -18890,7 +17769,7 @@ mpmenu ? (
 // ---- free field preset menu ----
 (basic || learn || !isfree || (tabm ? tabsel != 15 : !secopen(1))) ? ffpmenu = 0;
 ffpmenu ? (
-  ffmw = 330; ffmh = NFF * 16 + 8 + 26; mfit(ffpx, ffpy, ffpw, 16, ffmw, ffmh, 0); ffmx = mfx; ffmy = mfy; ffmk = mfk;
+  ffmw = 330; ffmh = NFF * 16 + 8 + 26; mfit(ffpx, ffpy, 16, ffmw, ffmh, 0); ffmx = mfx; ffmy = mfy; ffmk = mfk;
   mtx(ffmx, ffmy, ffmk);
   col(cINK, 0.12); RR(ffmx + 1, ffmy + 3, ffmw, ffmh, 8); col(cSURF, 1); RR(ffmx, ffmy, ffmw, ffmh, 8); col(cBORD, 1);
   RRO(ffmx, ffmy, ffmw, ffmh, 8);
@@ -18914,7 +17793,7 @@ ffpmenu ? (
 // ---- reflector setup menu ----
 (basic || learn || !isfree || (tabm ? tabsel != 4 : !secopen(4))) ? rpmenu = 0;
 rpmenu ? (
-  rpmw = 340; rpmh = NRP * 16 + 8 + 26; mfit(rsuX, rsuY, rsuW, 16, rpmw, rpmh, 0); rpmx = mfx; rpmy = mfy; rpmk = mfk;
+  rpmw = 340; rpmh = NRP * 16 + 8 + 26; mfit(rsuX, rsuY, 16, rpmw, rpmh, 0); rpmx = mfx; rpmy = mfy; rpmk = mfk;
   mtx(rpmx, rpmy, rpmk);
   col(cINK, 0.12); RR(rpmx + 1, rpmy + 3, rpmw, rpmh, 8); col(cSURF, 1); RR(rpmx, rpmy, rpmw, rpmh, 8); col(cBORD, 1);
   RRO(rpmx, rpmy, rpmw, rpmh, 8);
@@ -19003,7 +17882,7 @@ kmenu ? (
       col(cTEXT, 1); RR(kmx + 4, iy + 1, kmw - 8, kmih - 2, 5);
     ) : ( mhov ? ( col(cLINE, 1); RR(kmx + 4, iy + 1, kmw - 8, kmih - 2, 5); ); );
     col(msel ? cSURF : cTEXT, 1); gfx_setfont(6); txt(bkname(km), kmx + 12, iy + kmih / 2, 0);
-    km > 0 ? ( sprintf(#w1, "α %.2f", g_bkA(km)); col(msel ? cSURF : cMUTED, 1); txt(#w1, kmx + kmw - 10, iy + kmih / 2, 2); );
+    km > 0 ? ( sprintf(#w1, "α %.2f", bkA(km)); col(msel ? cSURF : cMUTED, 1); txt(#w1, kmx + kmw - 10, iy + kmih / 2, 2); );
     k += 1;
   );
   mtxend();
@@ -19539,7 +18418,7 @@ tpvis ? (
         tpctx == 14 ? tnc(k) == mtcode(floor(slider108 + 0.5)) : tnc(k) == tcur, tpctx == 14 ? cMOTT : cDLTT) ? (
       tpctx == 14 ? tpmot(tnc(k)) : ( tnsel = k; tpapply(tnc(k), -1); );
     );
-    sprintf(#tpt, "%s: %.0f ms at %.1f BPM – click: the delay plays it now", tnname(k), g_dnote(tnc(k)) * 60000 / gbpm, gbpm);
+    sprintf(#tpt, "%s: %.0f ms at %.1f BPM – click: the delay plays it now", tnname(k), dnote(tnc(k)) * 60000 / gbpm, gbpm);
     tipbox(tnx, tpy0 + 147, tnw, 15, #tpt);
     k += 1;
   );
@@ -19679,11 +18558,6 @@ gfxp15();
       ) : (
         col(cBG, 1); R(IOX - 1, IOY - 1, IOW + 2, IOH + 2); drawio(); rzon && rzok(basic ? 22 : 7) ? rcdraw(basic ? 44 : 7);
       );
-    );
-// the mini correlation meter in the strip moves too - also in Tabs, where another module is open (szoom)
-    mcOn && !ovlon && (tabm || (!zoomv && !szoom)) ? (
-      mgsS = gs; mgxS = gox; mgyS = goy; gs = mcGS; gox = mcGX; goy = mcGY; setfonts(); col(tabm ? cBG : cSURF, 1);
-      R(mcX - 2, mcCY - 8, mcW + 4, 16); mcorrdraw(mcX, mcCY); gs = mgsS; gox = mgxS; goy = mgyS; setfonts();
     );
     !ovlon ? mmflush(1);   // the small In / Out meters in the module headers
     lastiokey = iokey; );

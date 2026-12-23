@@ -13,10 +13,12 @@ BUILTIN_ARGC = {
     'abs': 1, 'atan2': 2, 'ceil': 1, 'cos': 1, 'exp': 1, 'floor': 1, 'log': 1, 'log10': 1, 'max': 2, 'min': 2,
     'sin': 1, 'sqr': 1, 'sqrt': 1, 'tan': 1, 'pow': 2, 'sign': 1,
     'fft': 2, 'ifft': 2, 'fft_permute': 2, 'fft_ipermute': 2, 'memset': 3, 'memcpy': 3,
-    'dlyread': 4, 'dlyreadhq': 4, 'bqrun': 4, 'ahh_taps': 1, 'ahh_xtaps': 1,   # ahh_taps: native tap loop (src/native.cpp)
-      # native: high-quality fractional delay read (VST3 / AU / CLAP only, src/rt.cpp)
+    # native, plug-in only: fractional delay reads, biquad cascades (src/rt.cpp) and the tap loops (src/native.cpp)
+    'dlyread': 4, 'dlyreadhq': 4, 'dlyreadn': 7, 'bqrun': 4, 'bqbank': 7, 'ahh_taps': 1, 'ahh_xtaps': 1,
+    'ahh_modes': 1,
     'file_avail': 1, 'file_mem': 3, 'file_var': 2,
     'slider': 1, 'sliderchange': 1, 'time_precise': 0,
+    'slider_def': 1, 'slider_min': 1, 'slider_max': 1,   # what the slider line declares (plug-in only, src/rt.cpp)
     'sprintf': -2, 'strcpy': 2, 'strcat': 2, 'strcmp': 2, 'strlen': 1, 'str_getchar': -2, 'str_setlen': 2,
     'gfx_arc': -5, 'gfx_blit': -3, 'gfx_circle': -3, 'gfx_drawstr': -1, 'gfx_getchar': None, 'gfx_gradrect': -8,
     'gfx_line': -4, 'gfx_measurestr': 3, 'gfx_rect': -4, 'gfx_roundrect': -5, 'gfx_ahhicon': 3, 'gfx_setcursor': -1,
@@ -253,8 +255,6 @@ class Gen:
         if want is not None and (want >= 0 and len(args) != want or want < 0 and len(args) < -want):
             raise SyntaxError('line %d: %s() arg count %d' % (n.line, name, len(args)))
         if name == 'slider': return 'SL(%s)' % self.v(args[0]), 'L'
-        if name == 'slider_automate':
-            pass
         imp = sum(1 for a in args if not pure(a))
         if imp >= 2: self.warn['builtin multi impure args'] += 1
         vals = [self.v(a) for a in args]
@@ -273,7 +273,7 @@ class Gen:
         return '%s(%s)' % (name, ', '.join(vals)), 'V'
 
 def slider_automate_fix(n):
-    """slider_automate(sliderN[, touch]) / sliderchange(sliderN): pass the slider index, not its value."""
+    """slider_automate(sliderN or slider(i)[, touch]) / sliderchange(...): pass the slider index, not its value."""
     if n is None or not isinstance(n, N): return
     if n.t == 'call' and n.a[0] in ('slider_automate', 'sliderchange'):
         a0 = n.a[1]
@@ -281,6 +281,9 @@ def slider_automate_fix(n):
         if m:
             n.a[0] = n.a[0] + '_idx'
             n.a[1] = N('num', float(m.group(1)))
+        elif a0.t == 'call' and a0.a[0] == 'slider':
+            n.a[0] = n.a[0] + '_idx'
+            n.a[1] = a0.a[1]
         else:
             n.a[0] = n.a[0] + '_mask'
     for x in n.a:
@@ -372,6 +375,8 @@ HOST_VISIBLE = {'inch', 'hostfmt', 'vopt', 'updav', 'updgo', 'sysdark', 'fbw', '
                 'lgn', 'lgp', 'lgnew', 'lgsh', 'lgpm', 'lggo',
                 'ntdl', 'ntdr', 'ntel', 'nter', 'ntsdl', 'ntsdr', 'ntsel', 'ntser',
                 'ca', 'cdl', 'cdr', 'cgl', 'cgr', 'chl', 'chr', 'csm', 'ddl', 'ddr', 'fda', 'fdsm', 'fmov', 'grk', 'hdsl', 'hdsr', 'ibuf', 'itdn', 'lpl', 'lpr', 'maxin', 'mtrmp', 'pro_on', 'qdr', 'qer', 'qg5c', 'qg5x', 'qlfm', 'qlp', 'qsdr', 'qser', 'qspk', 'sm', 'smd', 'smm', 'smu', 'spli', 'spln', 'tmov', 'tst', 'xdl', 'xdr', 'xgl', 'xgr', 'xhl', 'xhr',
+                # (ahh_modes, src/native.cpp)
+                'mdm', 'mdn', 'mdmov', 'mdcmov', 'mdc0', 'mdc1', 'mdd0', 'mdd1',
                 # (nt*: results of ahh_taps, src/native.cpp)
                 'nt', 'ntodl', 'ntodr', 'ntoel', 'ntoer', 'oa', 'odl', 'odr', 'ogl', 'ogr', 'ohdsl', 'ohdsr', 'ohl', 'ohr', 'olpl', 'olpr', 'osm', 'qg5o', 'qlpo', 'qodr', 'qoer', 'splo', 'splon', 'xgn', 'xgo'}
 

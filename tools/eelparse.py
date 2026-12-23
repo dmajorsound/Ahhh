@@ -315,7 +315,8 @@ def ctrunc32(x):
     return int(x)
 
 PURE_FUNCS = {'abs', 'atan2', 'ceil', 'cos', 'exp', 'floor', 'log', 'log10', 'max', 'min', 'sin', 'sqr', 'sqrt', 'tan',
-              'sign', 'pow', 'atan', 'asin', 'acos', 'invsqrt', 'strlen', 'str_getchar', 'strcmp', 'time_precise'}
+              'sign', 'pow', 'atan', 'asin', 'acos', 'invsqrt', 'strlen', 'str_getchar', 'strcmp', 'time_precise',
+              'slider', 'slider_def', 'slider_min', 'slider_max'}
 
 def is_trivial(n):  # EEL OPCODE_IS_TRIVIAL: direct value or variable
     return n.t in ('num', 'var', 'sid', 'lit')

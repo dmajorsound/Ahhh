@@ -19,7 +19,6 @@ struct Gen : Runtime {
   double g_absk = 0;
   double g_abst = 0;
   double g_abw = 0;
-  double g_actcol = 0;
   double g_ae = 0;
   double g_af = 0;
   double g_aidle = 0;
@@ -485,7 +484,6 @@ struct Gen : Runtime {
   double g_dsz0 = 0;
   double g_dt1 = 0;
   double g_dtab = 0;
-  double g_dtbw = 0;
   double g_dtbx = 0;
   double g_dtby = 0;
   double g_dtl1 = 0;
@@ -585,6 +583,8 @@ struct Gen : Runtime {
   double g_fdn2base = 0;
   double g_fdnbase = 0;
   double g_fdnbbase = 0;
+  double g_fdrd = 0;
+  double g_fdrv = 0;
   double g_fdsm = 0;
   double g_ffd = 0;
   double g_ffff = 0;
@@ -605,7 +605,6 @@ struct Gen : Runtime {
   double g_ffpmh = 0;
   double g_ffpmx = 0;
   double g_ffpmy = 0;
-  double g_ffpw = 0;
   double g_ffpx = 0;
   double g_ffpy = 0;
   double g_ffrm = 0;
@@ -1125,14 +1124,6 @@ struct Gen : Runtime {
   double g_lz = 0;
   double g_mango = 0;
   double g_maxin = 0;
-  double g_mccy = 0;
-  double g_mcgs = 0;
-  double g_mcgx = 0;
-  double g_mcgy = 0;
-  double g_mcon = 0;
-  double g_mcw = 0;
-  double g_mcw2 = 0;
-  double g_mcx = 0;
   double g_mdbon = 0;
   double g_mdc0 = 0;
   double g_mdc1 = 0;
@@ -1151,7 +1142,6 @@ struct Gen : Runtime {
   double g_mdm = 0;
   double g_mdmov = 0;
   double g_mdn = 0;
-  double g_mdoff = 0;
   double g_mdp = 0;
   double g_mdpa = 0;
   double g_mdpc = 0;
@@ -1247,7 +1237,6 @@ struct Gen : Runtime {
   double g_mthcx = 0;
   double g_mthcy = 0;
   double g_mthd0 = 0;
-  double g_mthold = 0;
   double g_mthpx = 0;
   double g_mthpy = 0;
   double g_mthr0 = 0;
@@ -1262,8 +1251,6 @@ struct Gen : Runtime {
   double g_mtly = 0;
   double g_mtlz = 0;
   double g_mtm = 0;
-  double g_mtone = 0;
-  double g_mtonet = 0;
   double g_mtpb = 0;
   double g_mtpdx = 0;
   double g_mtpdy = 0;
@@ -1314,7 +1301,6 @@ struct Gen : Runtime {
   double g_myzs = 0;
   double g_mzfr = 0;
   double g_mzr = 0;
-  double g_nancnt = 0;
   double g_ncl = 0;
   double g_ndp = 0;
   double g_nf = 0;
@@ -1599,6 +1585,8 @@ struct Gen : Runtime {
   double g_qspk = 0;
   double g_qst = 0;
   double g_qstg = 0;
+  double g_qsthi = 0;
+  double g_qstlo = 0;
   double g_qsts = 0;
   double g_qtailr = 0;
   double g_qtg = 0;
@@ -1728,7 +1716,6 @@ struct Gen : Runtime {
   double g_rsren = 0;
   double g_rst0 = 0;
   double g_rsum = 0;
-  double g_rsuw = 0;
   double g_rsux = 0;
   double g_rsuy = 0;
   double g_rsvw = 0;
@@ -1968,10 +1955,8 @@ struct Gen : Runtime {
   double g_swd0 = 0;
   double g_swdrag = 0;
   double g_swdt = 0;
-  double g_swmode = 0;
   double g_swset = 0;
   double g_sww0 = 0;
-  double g_swx0 = 0;
   double g_sx = 0;
   double g_sxb = 0;
   double g_sxr = 0;
@@ -2364,17 +2349,6 @@ struct Gen : Runtime {
   double L_prospka_px = 0;
   double L_prospka_py = 0;
   double L_vedmap_f = 0;
-  double F_a_bqmag2(double, double);
-  double F_a_fomag2(double, double);
-  double F_a_fzlin();
-  double F_a_fzpk();
-  double F_a_mdef(double);
-  double F_a_rfset(double, double);
-  double F_a_sclamp(double, double);
-  double F_a_sdef(double);
-  double F_a_smax(double);
-  double F_a_smin(double);
-  double F_a_sset(double, double);
   double F_aband(double, double);
   double F_abandf(double, double);
   double F_abandfx(double, double);
@@ -2383,7 +2357,6 @@ struct Gen : Runtime {
   double F_abstore(double);
   double F_actlines();
   double F_ahhicon(double, double, double);
-  double F_ahhmark(double, double, double, double, double, double);
   double F_airdb(double, double, double);
   double F_albadd(double, double, double, double);
   double F_albfree(double, double, double, double);
@@ -2434,14 +2407,14 @@ struct Gen : Runtime {
   double F_bpdrd(double, double);
   double F_bqdbg(double, double);
   double F_bqdbi(double, double);
-  double F_bqmag(double, double);
+  double F_bqmag2(double, double);
   double F_bquad(double, double, double, double);
   double F_btrans(double, double, double);
   double F_bufadd(double, double, double, double);
   double F_bufback(double, double);
   double F_bxing(double, double, double, double);
   double F_card(double, double, double, double);
-  double F_chev(double, double, double, double, double, double);
+  double F_chev(double, double, double, double, double);
   double F_chevd(double, double, double);
   double F_chevr(double, double, double);
   double F_chfill(double);
@@ -2497,6 +2470,7 @@ struct Gen : Runtime {
   double F_elsign();
   double F_eqreset();
   double F_eqview(double);
+  double F_esmear(double, double, double);
   double F_f2ilvl(double);
   double F_f2lin(double, double, double);
   double F_f2log(double, double, double);
@@ -2536,6 +2510,7 @@ struct Gen : Runtime {
   double F_fold(double, double);
   double F_foldall();
   double F_foldsg(double, double);
+  double F_fomag2(double, double);
   double F_forun(double, double, double);
   double F_fqdesign(double, double);
   double F_fqfreq(double);
@@ -2554,25 +2529,15 @@ struct Gen : Runtime {
   double F_fzedit(double);
   double F_fzfill(double, double);
   double F_fzkeyf();
+  double F_fzlin();
+  double F_fzmag2(double);
   double F_fzmagdb(double);
   double F_fznl(double);
   double F_fzos(double);
   double F_fzparams(double, double);
+  double F_fzpk();
   double F_fzrun(double);
   double F_fzside(double);
-  double F_g_bka(double);
-  double F_g_dnote(double);
-  double F_g_fdesign(double, double, double, double, double);
-  double F_g_fomag(double, double);
-  double F_g_fzdesign(double, double, double, double);
-  double F_g_fzedit(double);
-  double F_g_fzfill(double, double);
-  double F_g_fzkeyf();
-  double F_g_fzparams(double, double);
-  double F_g_mbq(double, double, double, double, double, double, double);
-  double F_g_mfo(double, double, double);
-  double F_g_mhp(double, double, double);
-  double F_g_pkdesign(double, double, double, double);
   double F_ganupd();
   double F_geo_if_changed();
   double F_gfxp1();
@@ -2595,7 +2560,6 @@ struct Gen : Runtime {
   double F_gfxpm();
   double F_gfxpt();
   double F_gfxrfl();
-  double F_gmfit(double, double, double, double, double);
   double F_gmono();
   double F_gmtext(double);
   double F_gmtpt(double, double);
@@ -2687,15 +2651,13 @@ struct Gen : Runtime {
   double F_mbarh(double, double, double, double, double);
   double F_mbarv(double, double, double, double, double);
   double F_mbq(double, double, double, double, double, double, double);
-  double F_mcorrdraw(double, double);
-  double F_mcorrw();
   double F_mdapply();
   double F_mdcalc();
   double F_mdef(double);
   double F_mdswap();
   double F_menux(double, double, double);
   double F_menuxhit(double, double, double, double);
-  double F_mfit(double, double, double, double, double, double, double);
+  double F_mfit(double, double, double, double, double, double);
   double F_mfo(double, double, double);
   double F_mhp(double, double, double);
   double F_mixc(double, double, double);
@@ -2742,7 +2704,7 @@ struct Gen : Runtime {
   double F_o5field(double, double, double);
   double F_odlin(double, double);
   double F_odsat(double, double);
-  double F_oncol(double);
+  double F_oncol();
   double F_optflow(double);
   double F_osdn(double);
   double F_oslin(double, double);
@@ -2785,7 +2747,6 @@ struct Gen : Runtime {
   double F_rbtn(double, double, double, double, double, double, double);
   double F_rcdraw(double);
   double F_rcgeo(double);
-  double F_rdh(double, double, double);
   double F_reflpath(double, double, double, double, double);
   double F_rfauto(double, double);
   double F_rfget(double);
@@ -2858,7 +2819,6 @@ struct Gen : Runtime {
   double F_sdb0();
   double F_sddisc(double, double, double);
   double F_sddraw(double);
-  double F_sdef(double);
   double F_sdseg(double, double, double, double);
   double F_sech(double, double);
   double F_sechdr(double, double, double, double, double);
@@ -2884,8 +2844,6 @@ struct Gen : Runtime {
   double F_shname(double);
   double F_shtext(double, double);
   double F_slotmatch(double);
-  double F_smax(double);
-  double F_smin(double);
   double F_sn_add(double);
   double F_sn_back();
   double F_sn_commit(double, double);
@@ -3022,6 +2980,7 @@ struct Gen : Runtime {
   double F_xpname(double);
   double ahh_taps(double wid);   // native tap loop (src/native.cpp)
   double ahh_xtaps(double wid);  // native crossfade tap loop (src/native.cpp)
+  double ahh_modes(double x);    // room modes (src/native.cpp)
   void S_init() override;
   void S_block() override;
   void S_sample() override;

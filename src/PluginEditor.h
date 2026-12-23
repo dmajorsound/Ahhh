@@ -5,6 +5,34 @@
 #include "PluginProcessor.h"
 #include "JuceGfx.h"
 
+// Diagnostics: how long drawing and painting take, collected for one line per second in ~/Desktop/ahh-debug.txt - only if
+// that file exists (create it to find out what makes a host slow).
+struct FrameDiag {
+    // a time that comes up again and again: how often, all together, the longest one (ms)
+    struct Times {
+        int count = 0;
+        double sum = 0, longest = 0;
+        void add(double ms) {
+            count++;
+            sum += ms;
+            longest = juce::jmax(longest, ms);
+        }
+        double average() const { return count ? sum / count : 0.0; }
+    };
+    juce::File file;
+    Times draw, gap, paint;   // @gfx, from one frame to the next, putting the image on screen
+    int events = 0;           // mouse events
+    double lastFrame = 0, since = 0;
+
+    void open();
+    bool on() const { return file != juce::File(); }
+    void frame(double start, double end) {
+        draw.add(end - start);
+        if (lastFrame > 0) gap.add(start - lastFrame);
+        lastFrame = start;
+    }
+};
+
 class AhhEditor : public juce::AudioProcessorEditor, private juce::Timer {
 public:
     explicit AhhEditor(AhhProcessor&);
@@ -35,22 +63,28 @@ public:
     void focusLost(FocusChangeType) override { gfx.focused = false; }
 
 private:
-    void timerCallback() override;   // one frame: see the .cpp
+    void timerCallback() override;   // one frame, in the steps below: see the .cpp
+    bool frameIsDue();
+    void sendSystemLook();   // the computer's light / dark setting -> script
+    void drawFrame(int w, int h);
+    void runScriptRequests();
+    void repaintChanges(double scale);
     void mouse(const juce::MouseEvent& e, bool up = false);
     double scale() const;   // device pixels per point the script draws at (1 unless it asked for HiDPI)
 
     AhhProcessor& proc;
     ahh::JuceGfx gfx;   // the script's drawing surface and its gfx_* functions
     // the update note in the footer: state of the check (1 = a newer release exists), its page and tag, and the phase
-    // last told to the script (-1 = none yet; see timerCallback)
+    // last told to the script (-1 = none yet; see sendUpdateNote)
     int updState = 0;
     std::string updUrl, updTag;
     int updPhase = -1;
+    void sendUpdateNote();
     void updateClick();
     void updateMenu();
     std::unique_ptr<juce::FileChooser> folderChooser;   // "Download to ..." (kept alive while its dialog is open)
 
-    // live resize: frames wait until the size stands still (see timerCallback)
+    // live resize: frames wait until the size stands still (see frameIsDue)
     int lastW = 0, lastH = 0;
     double sizeChangeMs = -1.0e9;
     bool freshEditor = true;   // the first frame of this window: the script must draw everything
@@ -69,12 +103,14 @@ private:
     bool logUnseen = false;                       // a severe problem not seen yet (see logToScript)
     double logBlinkFromMs = -1.0e12;              // its dot blinks from then on ...
     static constexpr double kBlinkMs = 10000.0;   // ... for 10 s
+    void sendLogNote();
     void logToScript();
     void logAction(int go);   // what the log panel asked for (lggo)
     void logSaveAs();
     std::unique_ptr<juce::FileChooser> logChooser;
 
-    // the automation note last handed to the script (see timerCallback)
+    // the automation note last handed to the script
+    void sendAutomationNote();
     int autoN = -1;
     std::string autoNames;
 
@@ -85,11 +121,7 @@ private:
     int liveCap = 0;                  // modifier + button state right now
     int latchedButtons = 0;           // presses since the last @gfx frame (a quick click between two frames is not lost)
     int lastCursor = -1;              // the cursor shape last set (the script asks for one every frame)
-    // diagnostics: per-second timing lines appended to ~/Desktop/ahh-debug.txt if that file exists
-    juce::File diagFile;
-    double diagT0 = 0, lastTick = 0;
-    int dFrames = 0, dPaints = 0, dEvents = 0;
-    double dGfx = 0, dGfxMax = 0, dGap = 0, dGapMax = 0, dPaint = 0, dPaintMax = 0;
-    void diagTick();   // writes one line per second
+    FrameDiag diag;
+    void writeDiag(double now);   // one line per second
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AhhEditor)
 };

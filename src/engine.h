@@ -1,7 +1,9 @@
 // The engine: runs the generated code (gen/, made from the plug-in script by tools/transpile.py) the way REAPER runs a
 // JSFX - @init once (and again when the sample rate or block size changes), @slider after a parameter change, @block
 // and @sample for the audio, @serialize for the state, @gfx for the window. PluginProcessor owns one Engine and calls
-// it from the audio thread; the editor calls runGfx from the message thread. Both hold the processor's engine lock.
+// it from the audio thread; the editor calls runGfx from the message thread. Audio, state and @init hold the processor's
+// engine lock; @gfx runs without it, at the same time as the audio (as in REAPER), so a slow window never stops the sound.
+// What both sides may call or write: see tools/check_threads.py and "gbusy" in the script.
 #pragma once
 #include "gen.h"
 #include "meta.h"

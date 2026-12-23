@@ -85,6 +85,7 @@ def main(src, outdir):
         h.append('  double F_%s(%s);\n' % (cident(name), ', '.join('double' for _ in funcs[name].params)))
     h.append('  double ahh_taps(double wid);   // native tap loop (src/native.cpp)\n')
     h.append('  double ahh_xtaps(double wid);  // native crossfade tap loop (src/native.cpp)\n')
+    h.append('  double ahh_modes(double x);    // room modes (src/native.cpp)\n')
     for sec in scode: h.append('  void S_%s() override;\n' % sec)
     h.append('  void initStrings() override;\n')
     h.append('};\n}\n')

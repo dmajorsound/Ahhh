@@ -158,7 +158,6 @@ void AhhProcessor::initForEditor() {
 
 // the host announces sample rate and block size, before playback and whenever they change
 void AhhProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
-    int lat = 0;
     {
         const juce::ScopedLock sl(engineLock);
         engine.setSampleRate(sampleRate);
@@ -169,12 +168,8 @@ void AhhProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
         engine.ensureInit();
         prepared = true;
         applyHeldState();
-        lat = engine.latency();
     }
-    if (lat != lastLatency) {
-        lastLatency = lat;
-        setLatencySamples(lat);
-    }
+    reportLatency();
 }
 
 // host / automation -> script: only real host changes are pushed (a value the script wrote itself is not sent back,
@@ -223,8 +218,7 @@ void AhhProcessor::notifyAutomate(int idx, int mode) {
         p->beginChangeGesture();
         touching[(size_t)idx] = 1;
     }
-    lastPushed[idx] = p->convertFrom0to1(p->convertTo0to1(v));
-    p->setValueNotifyingHost(p->convertTo0to1(v));
+    showInHost(idx, v);
     if (mode == 1 && touching[(size_t)idx]) {
         p->endChangeGesture();
         touching[(size_t)idx] = 0;
@@ -254,11 +248,16 @@ void AhhProcessor::notifyChanged(int idx) {
         if (idx >= 0 && n != idx) continue;
         auto* p = paramBySlider[(size_t)n];
         const float v = (float)engine.getSlider(n);
-        if (p->convertFrom0to1(p->getValue()) != v) {
-            lastPushed[n] = p->convertFrom0to1(p->convertTo0to1(v));
-            p->setValueNotifyingHost(p->convertTo0to1(v));
-        }
+        if (p->convertFrom0to1(p->getValue()) != v) { showInHost(n, v); }
     }
+}
+
+// sets the host's value of a slider - and remembers it, so it does not come back as an edit of the host
+void AhhProcessor::showInHost(int idx, float v) {
+    auto* p = paramBySlider[(size_t)idx];
+    const float normalized = p->convertTo0to1(v);
+    lastPushed[idx] = p->convertFrom0to1(normalized);
+    p->setValueNotifyingHost(normalized);
 }
 
 // 30 times a second on the message thread: what the script raised on the audio thread since the last call.
@@ -313,71 +312,85 @@ void AhhProcessor::logTick() {
     }
 }
 
+// what the host tells about its transport (the defaults of TimeInfo where it says nothing)
+static ahh::TimeInfo readTransport(juce::AudioPlayHead* playHead) {
+    ahh::TimeInfo ti;
+    if (!playHead) return ti;
+    const auto pos = playHead->getPosition();
+    if (!pos) return ti;
+    if (auto bpm = pos->getBpm()) ti.tempo = *bpm;
+    if (auto t = pos->getTimeInSeconds()) ti.position = *t;
+    if (auto b = pos->getPpqPosition()) ti.beat = *b;
+    if (auto sig = pos->getTimeSignature()) {
+        ti.tsNum = sig->numerator;
+        ti.tsDenom = sig->denominator;
+    }
+    ti.playState = pos->getIsRecording() ? 5 : (pos->getIsPlaying() ? 1 : 0);
+    return ti;
+}
+
+// Mutes a block with invalid samples; true when it did. x * 0 is 0 for every number and NaN for NaN and infinity, so one sum
+// finds them all.
+// Rationale (2026-12-14, PR #3, Bernd's decision): mute the block instead of passing the invalid samples on. A NaN is no
+// sound but a calculation error - passed on, it can break every reverb or limiter after Ahh until the project is loaded
+// again. In normal work nothing changes.
+template <class Real> static bool muteIfInvalid(Real* const* outs, int channels, int samples) {
+    Real z = 0;
+    for (int c = 0; c < channels; c++)
+        for (int i = 0; i < samples; i++) z += outs[c][i] * (Real)0;
+    if (z == z) return false;
+    for (int c = 0; c < channels; c++) std::fill(outs[c], outs[c] + samples, (Real)0);
+    return true;
+}
+
 // One audio block: parameters in, transport in, audio through the engine, latency out.
 template <class Real> void AhhProcessor::process(juce::AudioBuffer<Real>& buffer) {
     // no ScopedNoDenormals: the script handles denormals itself (assignments flush them, as in EEL2), and FTZ/DAZ
     // would change the arithmetic against the JSFX
     const juce::ScopedLock sl(engineLock);
-    const juce::int64 tick0 = juce::Time::getHighResolutionTicks();
+    const juce::int64 startTicks = juce::Time::getHighResolutionTicks();
     hasRun = true;
     syncParamsToEngine();
-    ahh::TimeInfo ti;
-    if (auto* ph = getPlayHead()) {
-        if (auto pos = ph->getPosition()) {
-            if (auto bpm = pos->getBpm()) ti.tempo = *bpm;
-            if (auto t = pos->getTimeInSeconds()) ti.position = *t;
-            if (auto b = pos->getPpqPosition()) ti.beat = *b;
-            if (auto sig = pos->getTimeSignature()) {
-                ti.tsNum = sig->numerator;
-                ti.tsDenom = sig->denominator;
-            }
-            ti.playState = pos->getIsRecording() ? 5 : (pos->getIsPlaying() ? 1 : 0);
-        }
-    }
-    const int nIn = getTotalNumInputChannels(), nOut = getTotalNumOutputChannels(), n = buffer.getNumSamples();
+    const int nIn = getTotalNumInputChannels(), n = buffer.getNumSamples();
     // the script's channels in its order (see channelMap). Mono input: the one channel to both script inputs; a narrower
     // input than the output: the script's extra inputs stay silent (the engine fills them with zeros)
     const Real* ins[16];
     Real* outs[16];
-    int mi[16], mo[16];
-    const auto inSet = getChannelLayoutOfBus(true, 0), outSet = getChannelLayoutOfBus(false, 0);
-    const int nmi = channelMap(inSet, mi), nmo = channelMap(outSet, mo);
-    const int ni = nIn <= 1 ? 2 : juce::jmin(16, nmi), no = juce::jmin(16, nmo);
-    for (int c = 0; c < ni; c++) ins[c] = buffer.getReadPointer(nIn <= 1 ? 0 : mi[c]);
-    for (int c = 0; c < no; c++) outs[c] = buffer.getWritePointer(mo[c]);
+    int inMap[16], outMap[16];
+    const auto outSet = getChannelLayoutOfBus(false, 0);
+    const int nInMap = channelMap(getChannelLayoutOfBus(true, 0), inMap), nOutMap = channelMap(outSet, outMap);
+    const int ni = nIn <= 1 ? 2 : juce::jmin(16, nInMap), no = juce::jmin(16, nOutMap);
+    for (int c = 0; c < ni; c++) ins[c] = buffer.getReadPointer(nIn <= 1 ? 0 : inMap[c]);
+    for (int c = 0; c < no; c++) outs[c] = buffer.getWritePointer(outMap[c]);
     engine.inputChannels = nIn;   // (for the input meters: 1 mono, 2 stereo, 6 5.1)
     engine.hostFormat = juce::jmax(0, formatOf(outSet));
-    engine.processT<Real>(ins, outs, ni, no, n, ti);
-    // FOR THE LOG (only counted here, see logTick): invalid samples at the output - x * 0 is 0 for every number and
-    // NaN for NaN and infinity, so one sum finds them all
-    {
-        Real z = 0;
-        for (int c = 0; c < no; c++)
-            for (int i = 0; i < n; i++) z += outs[c][i] * (Real)0;
-        // Rationale (2026-12-14, PR #3, Bernd's decision): mute the block instead of passing the invalid samples on.
-        // such a block is muted (Bernd's decision): a NaN is no sound but a calculation error - passed on, it can
-        // break every reverb or limiter after Ahh until the project is loaded again. In normal work nothing changes.
-        if (z != z) {
-            for (int c = 0; c < no; c++) std::fill(outs[c], outs[c] + n, (Real)0);
-            badBlocks.fetch_add(1, std::memory_order_relaxed);
-        }
-    }
-    // ... and the time the block took against its own length (not while the host renders offline)
-    if (!isNonRealtime() && sampleRateNow > 0.0 && n > 0) {
-        const double used = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - tick0);
-        const float pct = (float)(used * sampleRateNow / n * 100.0);
+    engine.processT<Real>(ins, outs, ni, no, n, readTransport(getPlayHead()));
+    if (muteIfInvalid(outs, no, n)) badBlocks.fetch_add(1, std::memory_order_relaxed);
+    noteBlockTime(startTicks, n);
+    reportLatency();
+}
+
+// FOR THE LOG (only counted here, see logTick): the time the block took against its own length - not while the host renders
+// offline
+void AhhProcessor::noteBlockTime(juce::int64 startTicks, int samples) {
+    if (!isNonRealtime() && sampleRateNow > 0.0 && samples > 0) {
+        const double used = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - startTicks);
+        const float pct = (float)(used * sampleRateNow / samples * 100.0);
         if (pct > 100.0f) {
             overBlocks.fetch_add(1, std::memory_order_relaxed);
             if (pct > overWorst.load(std::memory_order_relaxed)) overWorst.store(pct, std::memory_order_relaxed);
         }
     }
-    blockSamples.store(n, std::memory_order_relaxed);
+    blockSamples.store(samples, std::memory_order_relaxed);
     lastBlockMs.store(juce::Time::getMillisecondCounterHiRes(), std::memory_order_relaxed);
+}
+
+// tells the host when the script's latency has changed
+void AhhProcessor::reportLatency() {
     const int lat = engine.latency();
-    if (lat != lastLatency) {
-        lastLatency = lat;
-        setLatencySamples(lat);
-    }
+    if (lat == lastLatency) return;
+    lastLatency = lat;
+    setLatencySamples(lat);
 }
 
 void AhhProcessor::processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer&) { process(b); }
@@ -469,10 +482,7 @@ void AhhProcessor::setStateInformation(const void* data, int size) {
     }
     // the host's own parameter values follow (it shows and automates them)
     for (auto& [n, v] : sl) {
-        if (n < 1 || n > 256 || !paramBySlider[(size_t)n]) continue;
-        auto* p = paramBySlider[(size_t)n];
-        lastPushed[n] = p->convertFrom0to1(p->convertTo0to1((float)v));
-        p->setValueNotifyingHost(p->convertTo0to1((float)v));
+        if (n >= 1 && n <= 256 && paramBySlider[(size_t)n]) showInHost(n, (float)v);
     }
 }
 

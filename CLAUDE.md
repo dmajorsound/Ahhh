@@ -28,7 +28,9 @@ the plugin, the code and the commits in American English.
 - `jsfx/Ahh.jsfx` – THE SOURCE of the DSP and the whole window (EEL2 script language). Edit only this file.
 - `gen/` – C++ generated from it by `tools/transpile.py`. Never edit by hand; commit it together with the jsfx.
 - `src/` – JUCE plugin shell: `PluginProcessor`, `PluginEditor`, `engine`, `rt` (runtime), `JuceGfx` (drawing),
-  `native.cpp` (hand-ported hot loops `ahh_taps` / `ahh_xtaps`, bit-identical to the script).
+  `EditorNotes` (the footer notes: update, automation, log), `native.cpp` (hot loops by hand: `ahh_taps` / `ahh_xtaps` the
+  reflections, `ahh_modes` the room modes), `delay` (fractional delay reads), `simd.h` (two doubles at once). The fast
+  versions give the same numbers as the plain ones, to the bit - keep it that way.
 - `tools/` – transpiler (`eelgen.py`, `eelparse.py`, `eellex.py`, `transpile.py`) and checks.
 - `test/` – reference cases (`cases/` stereo, `cases51/` 5.1), test host (`host/`), test tools (`bench/`, see below).
 - `src/ErrorLog.cpp` – the log behind the red note in the footer (crashes, invalid output, unreadable states; export
@@ -45,6 +47,7 @@ the plugin, the code and the commits in American English.
    `python3 tools/format_script.py jsfx/Ahh.jsfx` puts over-long lines right (it only moves comments and line breaks).
 2. `python3 tools/transpile.py jsfx/Ahh.jsfx gen`
 3. `python3 tools/check_order.py` · `python3 tools/check_vopt.py jsfx/Ahh.jsfx` · `python3 tools/check_fonts.py`
+   · `python3 tools/check_threads.py`
 4. Build the plugin (`cmake --build build`) or the test tools (below), look at the result, run the layout test.
 
 EEL traps that have bitten before:
@@ -52,6 +55,8 @@ EEL traps that have bitten before:
 - `==` and `!=` compare with a 1e-5 tolerance; use `===` / `!==` for exact.
 - A `//` comment in the middle of a line swallows the rest of it. Count parentheses in long ternary chains.
 - A function must be defined above its first use (`check_order.py`).
+- One function may serve the audio thread and the window (no `g_` / `a_` copies any more), as long as every local is
+  assigned before it is read (`check_threads.py`).
 - Every variable `src/native.cpp` uses must be in `HOST_VISIBLE` in `tools/eelgen.py`.
 - View options `vopt[n]` are saved with the project; keep old meanings, add bits instead of new slots when possible.
 
@@ -60,7 +65,8 @@ EEL traps that have bitten before:
 - Sound: `python3 test/golden.py <ahhtools>` renders every reference case (`cases/` stereo, `cases51/` 5.1,
   `casesatmos/` 7.1 and Atmos) and compares it with the frozen sound in `test/golden/`; it must say "unchanged" unless
   the change is meant to change the sound (then say where and by how much, and freeze it again with `--update` after
-  Bernd's OK). `test/runcases.sh` checks that the generated C++ plays exactly like the script (stereo and 5.1).
+  Bernd's OK). `test/runcases.sh` compared the generated C++ with the script in ysfx (stereo and 5.1); it cannot load the script any
+  more, because the script calls native functions (`ahh_taps`, `dlyreadhq`, ...) that only the plug-in has.
 - Layout: draw the views with `ahhtools shot` and `AHH_TEST_TEXTLOG`, then `python3 tools/check_layout.py logs/*.txt` (no
   overlaps, no cut texts). `tools/check_scales.sh <ahhtools>` does 18 views at 100/125/150/200 % (`DARK=1` for the dark
   look; `KNOWN=test/layout_known.txt` fails only on findings not looked at and accepted before). Also look at the

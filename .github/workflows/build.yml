@@ -34,6 +34,8 @@ jobs:
         run: python3 tools/check_order.py jsfx/Ahh.jsfx
       - name: A preset keeps the view (view options and sound settings stay apart)
         run: python3 tools/check_vopt.py jsfx/Ahh.jsfx
+      - name: Functions shared by the audio thread and the window keep nothing between calls
+        run: python3 tools/check_threads.py jsfx/Ahh.jsfx
       - name: Every character is in the built-in font
         run: |
           python3 -m pip install --quiet fonttools

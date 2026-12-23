@@ -59,7 +59,7 @@ set_target_properties(AhhData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # the sources: the JUCE shell (src/), the generated script (gen/) and the FFT the script's fft() calls use (WDL)
 file(GLOB AHH_GEN ${CMAKE_CURRENT_SOURCE_DIR}/gen/*.cpp)
 target_sources(Ahh PRIVATE
-  src/PluginProcessor.cpp src/PluginEditor.cpp src/JuceGfx.cpp src/UpdateCheck.cpp src/ErrorLog.cpp src/rt.cpp src/native.cpp src/engine.cpp
+  src/PluginProcessor.cpp src/PluginEditor.cpp src/EditorNotes.cpp src/JuceGfx.cpp src/UpdateCheck.cpp src/ErrorLog.cpp src/rt.cpp src/native.cpp src/engine.cpp
   third_party/wdl/fft.c ${AHH_GEN})
 target_include_directories(Ahh PRIVATE src gen third_party/wdl)
 

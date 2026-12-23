@@ -63,12 +63,15 @@ public:
 
 private:
     template <class Real> void process(juce::AudioBuffer<Real>& buffer);   // one block, float or double
-    void syncParamsToEngine();                                             // host parameter values -> script sliders
+    void noteBlockTime(juce::int64 startTicks, int samples);
+    void reportLatency();
+    void syncParamsToEngine();   // host parameter values -> script sliders
     // the script moved a slider (mode: 0 touch begins, 1 touch ends, else a plain value)
     void scriptAutomate(int idx, int mode);
     void scriptChanged(int idx);              // the script changed a slider without automation (idx < 0: all of them)
     void notifyAutomate(int idx, int mode);   // message thread only
     void notifyChanged(int idx);              // message thread only
+    void showInHost(int idx, float v);        // message thread only
     void timerCallback() override;            // delivers notifications the script raised on the audio thread
 
     std::vector<juce::RangedAudioParameter*> paramBySlider;   // index = JSFX slider number

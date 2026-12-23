@@ -4,6 +4,7 @@ Ahh! is a room / space plugin for film sound and animation students (VST3, AU, C
 dmajorsound (Bernd Dormayer). Formats: stereo, 5.1, 7.1 and Dolby Atmos formats up to 9.1.6 (a Dolby Atmos bed ends at
 7.1.2; larger formats = bed + objects). Bernd mixes in Nuendo on an Intel Mac. Chat with Bernd in German; everything in
 the plugin, the code and the commits in American English.
+AAX (Pro Tools) is built too but not PACE-signed yet: only in plain test builds, never in a release (`AAX` in `build.yml`).
 
 ## Names
 

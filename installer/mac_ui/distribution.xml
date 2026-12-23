@@ -11,6 +11,7 @@
         <line choice="vst3"/>
         <line choice="au"/>
         <line choice="clap"/>
+        <line choice="aax"/><!--AAX-->
     </choices-outline>
     <choice id="vst3" title="VST3" description="Ahh as VST3 plug-in, for Nuendo, REAPER and most other DAWs. Goes to /Library/Audio/Plug-Ins/VST3." start_selected="true">
         <pkg-ref id="com.dmajorsound.ahh.vst3"/>
@@ -21,7 +22,12 @@
     <choice id="clap" title="CLAP" description="Ahh as CLAP plug-in, for REAPER, Bitwig Studio and other DAWs that support CLAP. Goes to /Library/Audio/Plug-Ins/CLAP." start_selected="true">
         <pkg-ref id="com.dmajorsound.ahh.clap"/>
     </choice>
+    <!-- AAX: the build keeps or drops the lines marked AAX and fills in AAXNOTE / AAXSEL (see build.yml, env AAX) -->
+    <choice id="aax" title="AAX" description="Ahh as AAX plug-in, for Pro Tools. Goes to /Library/Application Support/Avid/Audio/Plug-Ins.AAXNOTE" start_selected="AAXSEL"><!--AAX-->
+        <pkg-ref id="com.dmajorsound.ahh.aax"/><!--AAX-->
+    </choice><!--AAX-->
     <pkg-ref id="com.dmajorsound.ahh.vst3" version="VERSION" onConclusion="none">ahh-vst3.pkg</pkg-ref>
     <pkg-ref id="com.dmajorsound.ahh.au" version="VERSION" onConclusion="none">ahh-au.pkg</pkg-ref>
     <pkg-ref id="com.dmajorsound.ahh.clap" version="VERSION" onConclusion="none">ahh-clap.pkg</pkg-ref>
+    <pkg-ref id="com.dmajorsound.ahh.aax" version="VERSION" onConclusion="none">ahh-aax.pkg</pkg-ref><!--AAX-->
 </installer-gui-script>

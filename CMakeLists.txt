@@ -1,9 +1,9 @@
-# Ahh! - the plug-in itself: VST3 and CLAP on macOS and Windows, on macOS also an Audio Unit.
+# Ahh! - the plug-in itself: VST3, CLAP and AAX on macOS and Windows, on macOS also an Audio Unit.
 # The sound and the window come from the script jsfx/Ahh.jsfx; tools/transpile.py turns it into the C++ in gen/,
 # and src/ is the JUCE shell around it. See CLAUDE.md for the layout of the repository.
 #
 # Build:  cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-#         cmake --build build --config Release --target Ahh_VST3        (also: Ahh_AU, Ahh_CLAP)
+#         cmake --build build --config Release --target Ahh_VST3        (also: Ahh_AU, Ahh_CLAP, Ahh_AAX)
 # Result: build/Ahh_artefacts/Release/VST3/Ahh.vst3
 cmake_minimum_required(VERSION 3.22)
 
@@ -23,6 +23,13 @@ add_subdirectory(${JUCE_DIR} juce EXCLUDE_FROM_ALL)
 set(AHH_FORMATS VST3)
 if(APPLE)
   list(APPEND AHH_FORMATS AU)
+endif()
+# Rationale (2026-12-18, request: Bernd has the Avid and PACE developer tools now): an AAX version for Pro Tools. JUCE 9
+# brings the AAX SDK along (Avid licence or GPLv3), so nothing else has to be downloaded. Built for macOS and Windows only:
+# Pro Tools runs on nothing else, and the Linux test machine has no AAX. The build is unsigned - it loads only in
+# Pro Tools Developer until it is signed with PACE's wraptool (that needs Bernd's iLok, so it cannot happen on GitHub).
+if(APPLE OR WIN32)
+  list(APPEND AHH_FORMATS AAX)
 endif()
 
 juce_add_plugin(Ahh
@@ -47,6 +54,13 @@ juce_add_plugin(Ahh
   EDITOR_WANTS_KEYBOARD_FOCUS TRUE
   VST3_CATEGORIES Fx Reverb Spatial
   AU_MAIN_TYPE kAudioUnitType_Effect
+  # AAX (Pro Tools). The AAX ids come from the codes above (Dmjs / AhhS) and from BUNDLE_ID, like the other formats -
+  # they are hidden ids too and must stay once sessions with the AAX exist.
+  AAX_CATEGORY Reverb
+  # Rationale (2026-12-18, request): Ahh works on the whole track (the room is one space for all speakers), so the
+  # "multi-mono" layout - one separate Ahh per channel - would be wrong; Pro Tools offers only the real
+  # multichannel version.
+  DISABLE_AAX_MULTI_MONO TRUE
   COPY_PLUGIN_AFTER_BUILD FALSE)
 
 # The plug-in's own font (Mulish Regular and SemiBold, SIL Open Font License, resources/fonts/OFL-Mulish.txt; with two

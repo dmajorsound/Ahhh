@@ -19,6 +19,8 @@ public:
     bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     void processBlock(juce::AudioBuffer<double>&, juce::MidiBuffer&) override;
+    void processBlockBypassed(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlockBypassed(juce::AudioBuffer<double>&, juce::MidiBuffer&) override;
     bool supportsDoublePrecisionProcessing() const override { return true; }
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -63,6 +65,12 @@ public:
 
 private:
     template <class Real> void process(juce::AudioBuffer<Real>& buffer);   // one block, float or double
+    template <class Real> void processBypassed(juce::AudioBuffer<Real>& buffer);
+    template <class Real> void keepForBypass(const juce::AudioBuffer<Real>& buffer);
+    // the newest input samples per channel, room for the longest block + the latency (a power of 2), see processBypassed
+    std::vector<std::vector<double>> bypassRing;
+    int bypassMask = 0;   // ring length - 1
+    int bypassPos = 0;
     void noteBlockTime(juce::int64 startTicks, int samples);
     void reportLatency();
     void syncParamsToEngine();   // host parameter values -> script sliders

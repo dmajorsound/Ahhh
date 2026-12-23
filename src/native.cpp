@@ -97,6 +97,26 @@ struct TapSpeakers {
     }
 };
 
+// TRUE PEAK: the wave between two samples, read at 1/4, 1/2 and 3/4 with a windowed sinc of 16 samples (Blackman). The place is
+// between the 8th and the 9th newest sample.
+constexpr int kPeakTaps = 16;
+struct PeakFilter {
+    double c[3][kPeakTaps];
+    PeakFilter() {
+        const double pi = 3.14159265358979323846;
+        for (int f = 0; f < 3; f++) {
+            double sum = 0;
+            for (int i = 0; i < kPeakTaps; i++) {
+                const double x = i - (kPeakTaps / 2 - 1) - (f + 1) * 0.25, w = x / (kPeakTaps / 2);
+                c[f][i] = std::sin(pi * x) / (pi * x) * (0.42 + 0.5 * std::cos(pi * w) + 0.08 * std::cos(2 * pi * w));
+                sum += c[f][i];
+            }
+            for (double& v : c[f]) v /= sum;
+        }
+    }
+};
+const PeakFilter peakFilter;
+
 }   // namespace
 
 // ahh_taps(wiD): the per-sample tap loop of @sample (jsfx/Ahh.jsfx, "TAPS" before the crossfade): every reflection
@@ -273,6 +293,35 @@ double Gen::ahh_modes(double x) {
         sum += y;
     }
     return sum;
+}
+
+// ahh_tpeak(n): the highest level of the output channels qO[0 ... n - 1], this sample's and the wave's between the samples (see
+// PeakFilter) - the limiter's detector. Memory at TPR: 32 per channel (16 samples, written twice so that a stretch of 16 is
+// always in one piece), the write position, and for how many samples the slow part still has to run.
+// Rationale (2026-12-23, performance): the wave between the samples can be at most about 2.5 times as high as the samples around
+// it. Below 0.35 it cannot reach the limiter's ceiling, so the interpolation only runs around louder samples.
+double Gen::ahh_tpeak(double n) {
+    double *ring = at(mem.p, g_tpr), *out = at(mem.p, g_qo);
+    double &writePos = ring[16 * 32], &hot = ring[16 * 32 + 1];
+    const int channels = std::min(rt_i32(n), 16), w = rt_i32(writePos) & (kPeakTaps - 1), oldest = (w + 1) & (kPeakTaps - 1);
+    double peak = 0.0;
+    for (int c = 0; c < channels; c++) {
+        ring[32 * c + w] = ring[32 * c + w + kPeakTaps] = out[c];
+        peak = std::max(peak, std::fabs(out[c]));
+    }
+    writePos = oldest;
+    if (peak > 0.35) hot = kPeakTaps;
+    if (hot <= 0) return peak;
+    hot -= 1;
+    for (int c = 0; c < channels; c++) {
+        const double* x = ring + 32 * c + oldest;   // oldest sample first
+        for (const auto& coef : peakFilter.c) {
+            Pair sum = Pair::both(0.0);
+            for (int i = 0; i < kPeakTaps; i += 2) sum = sum + Pair::load(coef + i) * Pair::load(x + i);
+            peak = std::max(peak, std::fabs(sum.first() + sum.second()));
+        }
+    }
+    return peak;
 }
 
 }   // namespace ahh

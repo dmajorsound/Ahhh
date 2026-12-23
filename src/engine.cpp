@@ -80,6 +80,7 @@ void Engine::processT(const Real* const* in, Real* const* out, int nIn, int nOut
     static const char* testInputs = std::getenv("AHH_TEST_INCH");
     g.g_hostfmt = testFormat ? std::atof(testFormat) : (double)hostFormat;
     g.g_inch = testInputs ? std::atof(testInputs) : (double)inputChannels;
+    g.g_offl = offline ? 1.0 : 0.0;
     if (mustSlider) {
         g.S_slider();
         mustSlider = false;

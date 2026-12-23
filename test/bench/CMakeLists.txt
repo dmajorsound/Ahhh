@@ -20,9 +20,10 @@ juce_add_binary_data(BenchData NAMESPACE AhhData HEADER_NAME AhhData.h
 function(ahh_tool name main)
   juce_add_console_app(${name} PRODUCT_NAME "${name}")
   target_sources(${name} PRIVATE ${main} ${R}/src/JuceGfx.cpp ${R}/src/rt.cpp ${R}/src/delay.cpp ${R}/src/engine.cpp ${R}/src/native.cpp
+    ${R}/src/RoomLibrary.cpp ${R}/src/RoomMenu.cpp ${R}/src/ErrorLog.cpp
     ${R}/third_party/wdl/fft.c ${GEN})
   target_include_directories(${name} PRIVATE ${R}/src ${R}/gen ${R}/third_party/wdl)
-  target_compile_definitions(${name} PRIVATE WDL_FFT_REALSIZE=8 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+  target_compile_definitions(${name} PRIVATE WDL_FFT_REALSIZE=8 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_VersionString="0.0.0"
     JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0 JUCE_USE_XINPUT=0 JUCE_USE_XRENDER=0)
   target_compile_options(${name} PRIVATE -ffp-contract=off)   # (bit-exact with the references)
   target_link_libraries(${name} PRIVATE BenchData juce::juce_gui_basics juce::juce_recommended_config_flags)

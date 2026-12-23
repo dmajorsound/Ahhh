@@ -167,6 +167,10 @@ void AhhProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
         // (no restart request out of the first block), and the first block carries no start-up work
         engine.ensureInit();
         prepared = true;
+        const int ringLength = juce::nextPowerOfTwo(samplesPerBlock + engine.latency() + 1);
+        bypassRing.assign((size_t)juce::jmin(16, getTotalNumInputChannels()), std::vector<double>((size_t)ringLength, 0.0));
+        bypassMask = ringLength - 1;
+        bypassPos = 0;
         applyHeldState();
     }
     reportLatency();
@@ -351,6 +355,7 @@ template <class Real> void AhhProcessor::process(juce::AudioBuffer<Real>& buffer
     const juce::int64 startTicks = juce::Time::getHighResolutionTicks();
     hasRun = true;
     syncParamsToEngine();
+    keepForBypass(buffer);
     const int nIn = getTotalNumInputChannels(), n = buffer.getNumSamples();
     // the script's channels in its order (see channelMap). Mono input: the one channel to both script inputs; a narrower
     // input than the output: the script's extra inputs stay silent (the engine fills them with zeros)
@@ -364,6 +369,7 @@ template <class Real> void AhhProcessor::process(juce::AudioBuffer<Real>& buffer
     for (int c = 0; c < no; c++) outs[c] = buffer.getWritePointer(outMap[c]);
     engine.inputChannels = nIn;   // (for the input meters: 1 mono, 2 stereo, 6 5.1)
     engine.hostFormat = juce::jmax(0, formatOf(outSet));
+    engine.offline = isNonRealtime();
     engine.processT<Real>(ins, outs, ni, no, n, readTransport(getPlayHead()));
     if (muteIfInvalid(outs, no, n)) badBlocks.fetch_add(1, std::memory_order_relaxed);
     noteBlockTime(startTicks, n);
@@ -392,6 +398,41 @@ void AhhProcessor::reportLatency() {
     lastLatency = lat;
     setLatencySamples(lat);
 }
+
+// BYPASS of the host: the input, as late as the processed sound. A mono input goes to L and R, as in the script.
+// Rationale (2026-12-23, bug found in the review, Bernd: fix at once): JUCE's own bypass passes the input on without delay. The
+// host still compensates the latency of the limiter, so a bypassed Ahh came 1.5 ms early against the other tracks. The delay
+// lines also run while Ahh plays (keepForBypass), so switching leaves no gap.
+template <class Real> void AhhProcessor::processBypassed(juce::AudioBuffer<Real>& buffer) {
+    const juce::ScopedLock sl(engineLock);
+    keepForBypass(buffer);
+    const int n = buffer.getNumSamples(), delay = juce::jlimit(0, juce::jmax(0, bypassMask + 1 - n), engine.latency());
+    const int nIn = getTotalNumInputChannels();
+    int inMap[16], outMap[16];
+    const int nInMap = nIn <= 1 ? 2 : channelMap(getChannelLayoutOfBus(true, 0), inMap);
+    const int nOutMap = channelMap(getChannelLayoutOfBus(false, 0), outMap);
+    if (nIn <= 1) inMap[0] = inMap[1] = 0;
+    buffer.clear();
+    for (int c = 0; c < juce::jmin(nInMap, nOutMap); c++) {
+        if (inMap[c] >= (int)bypassRing.size()) continue;
+        const auto& ring = bypassRing[(size_t)inMap[c]];
+        Real* out = buffer.getWritePointer(outMap[c]);
+        for (int i = 0; i < n; i++) out[i] = (Real)ring[(size_t)((bypassPos - n - delay + i) & bypassMask)];
+    }
+}
+
+// writes the input block into the bypass delay lines
+template <class Real> void AhhProcessor::keepForBypass(const juce::AudioBuffer<Real>& buffer) {
+    const int n = buffer.getNumSamples(), nIn = juce::jmin((int)bypassRing.size(), getTotalNumInputChannels());
+    for (int c = 0; c < nIn; c++) {
+        const Real* in = buffer.getReadPointer(c);
+        for (int i = 0; i < n; i++) bypassRing[(size_t)c][(size_t)((bypassPos + i) & bypassMask)] = in[i];
+    }
+    bypassPos = (bypassPos + n) & bypassMask;
+}
+
+void AhhProcessor::processBlockBypassed(juce::AudioBuffer<float>& b, juce::MidiBuffer&) { processBypassed(b); }
+void AhhProcessor::processBlockBypassed(juce::AudioBuffer<double>& b, juce::MidiBuffer&) { processBypassed(b); }
 
 void AhhProcessor::processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer&) { process(b); }
 void AhhProcessor::processBlock(juce::AudioBuffer<double>& b, juce::MidiBuffer&) { process(b); }

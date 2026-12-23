@@ -15,7 +15,7 @@ BUILTIN_ARGC = {
     'fft': 2, 'ifft': 2, 'fft_permute': 2, 'fft_ipermute': 2, 'memset': 3, 'memcpy': 3,
     # native, plug-in only: fractional delay reads, biquad cascades (src/rt.cpp) and the tap loops (src/native.cpp)
     'dlyread': 4, 'dlyreadhq': 4, 'dlyreadn': 7, 'bqrun': 4, 'bqbank': 7, 'ahh_taps': 1, 'ahh_xtaps': 1,
-    'ahh_modes': 1,
+    'ahh_modes': 1, 'ahh_tpeak': 1, 'ahh_rooms': 1,
     'file_avail': 1, 'file_mem': 3, 'file_var': 2,
     'slider': 1, 'sliderchange': 1, 'time_precise': 0,
     'slider_def': 1, 'slider_min': 1, 'slider_max': 1,   # what the slider line declares (plug-in only, src/rt.cpp)
@@ -375,6 +375,10 @@ HOST_VISIBLE = {'inch', 'hostfmt', 'vopt', 'updav', 'updgo', 'sysdark', 'fbw', '
                 'lgn', 'lgp', 'lgnew', 'lgsh', 'lgpm', 'lggo',
                 'ntdl', 'ntdr', 'ntel', 'nter', 'ntsdl', 'ntsdr', 'ntsel', 'ntser',
                 'ca', 'cdl', 'cdr', 'cgl', 'cgr', 'chl', 'chr', 'csm', 'ddl', 'ddr', 'fda', 'fdsm', 'fmov', 'grk', 'hdsl', 'hdsr', 'ibuf', 'itdn', 'lpl', 'lpr', 'maxin', 'mtrmp', 'pro_on', 'qdr', 'qer', 'qg5c', 'qg5x', 'qlfm', 'qlp', 'qsdr', 'qser', 'qspk', 'sm', 'smd', 'smm', 'smu', 'spli', 'spln', 'tmov', 'tst', 'xdl', 'xdr', 'xgl', 'xgr', 'xhl', 'xhr',
+                # (offline export, src/engine.cpp; ahh_tpeak, src/native.cpp)
+                'offl', 'tpr', 'qo',
+                # (My rooms: ahh_rooms, src/RoomMenu.cpp)
+                'urb', 'uro', 'urm', 'url', 'urnew', 'urver',
                 # (ahh_modes, src/native.cpp)
                 'mdm', 'mdn', 'mdmov', 'mdcmov', 'mdc0', 'mdc1', 'mdd0', 'mdd1',
                 # (nt*: results of ahh_taps, src/native.cpp)

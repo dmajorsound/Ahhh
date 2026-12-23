@@ -10,6 +10,9 @@
 #include "JuceGfx.h"
 using namespace juce;
 int shot_main(int argc, char** argv) {
+    // My rooms: an empty library of its own (never the one of the person at this computer), unless the caller names a folder
+    const File roomsFolder = File::getSpecialLocation(File::tempDirectory).getNonexistentChildFile("ahhtools_rooms", "");
+    setenv("AHH_ROOMS_DIR", roomsFolder.getFullPathName().toRawUTF8(), 0);
     if (argc < 6) return 1;
     ScopedJuceInitialiser_GUI gui;
     const int W = atoi(argv[2]), H = atoi(argv[3]);

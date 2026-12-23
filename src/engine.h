@@ -65,6 +65,8 @@ public:
     int hostFormat = 0;   // the track's format as the script numbers it (1 5.1 ... 8 9.1.6; 0 stereo / unknown)
     // channels of the track's input bus (1 mono, 2 stereo, 6 5.1; 0 = unknown): the script's input meters
     int inputChannels = 0;
+    // the host renders offline (an export): the script leaves out what is only for listening in, solo and Hear
+    bool offline = false;
 
     // notifications from the script (slider_automate / sliderchange) -> plugin
     std::function<void(int, int)> onAutomate;

@@ -219,6 +219,7 @@ struct Gen : Runtime {
   double g_cbg = 0;
   double g_cbng = 0;
   double g_cbord = 0;
+  double g_cbym = 0;
   double g_cbyp = 0;
   double g_ccrv = 0;
   double g_cctl = 0;
@@ -1061,6 +1062,7 @@ struct Gen : Runtime {
   double g_lkt = 0;
   double g_lkw = 0;
   double g_lkwho = 0;
+  double g_lma = 0;
   double g_lmb = 0;
   double g_lmceil = 0;
   double g_lmd = 0;
@@ -1081,6 +1083,7 @@ struct Gen : Runtime {
   double g_lmrel = 0;
   double g_lmsum = 0;
   double g_lmt = 0;
+  double g_lmtp = 0;
   double g_lmw = 0;
   double g_lnbh = 0;
   double g_lnbw = 0;
@@ -1118,6 +1121,7 @@ struct Gen : Runtime {
   double g_lrntp = 0;
   double g_lrnw = 0;
   double g_lrw = 0;
+  double g_lsm = 0;
   double g_lw = 0;
   double g_lx = 0;
   double g_ly = 0;
@@ -1373,6 +1377,8 @@ struct Gen : Runtime {
   double g_odon = 0;
   double g_odr = 0;
   double g_ods = 0;
+  double g_offl = 0;
+  double g_offlw = 0;
   double g_ofl = 0;
   double g_ofl2 = 0;
   double g_oflb = 0;
@@ -1598,6 +1604,8 @@ struct Gen : Runtime {
   double g_qvd = 0;
   double g_qvr = 0;
   double g_qx = 0;
+  double g_qxi = 0;
+  double g_qxp = 0;
   double g_qy = 0;
   double g_r0 = 0;
   double g_rbyp = 0;
@@ -1860,6 +1868,7 @@ struct Gen : Runtime {
   double g_snqx = 0;
   double g_snqy = 0;
   double g_snt0 = 0;
+  double g_soa = 0;
   double g_solom = 0;
   double g_solot = 0;
   double g_spb = 0;
@@ -2057,6 +2066,7 @@ struct Gen : Runtime {
   double g_tpk = 0;
   double g_tpmv = 0;
   double g_tpon = 0;
+  double g_tpr = 0;
   double g_tpsh = 0;
   double g_tpsok = 0;
   double g_tpsw = 0;
@@ -2109,10 +2119,14 @@ struct Gen : Runtime {
   double g_urhy = 0;
   double g_url = 0;
   double g_urm = 0;
+  double g_urnew = 0;
+  double g_urnf = 0;
   double g_urnv = 0;
+  double g_uro = 0;
   double g_urp = 0;
   double g_urr = 0;
   double g_ursep = 0;
+  double g_urver = 0;
   double g_urx = 0;
   double g_ury = 0;
   double g_usl = 0;
@@ -2229,6 +2243,7 @@ struct Gen : Runtime {
   double g_xabg = 0;
   double g_xbna = 0;
   double g_xbng = 0;
+  double g_xbym = 0;
   double g_xbyp = 0;
   double g_xbype = 0;
   double g_xddr = 0;
@@ -2946,6 +2961,7 @@ struct Gen : Runtime {
   double F_urover(double);
   double F_urparam(double);
   double F_ursave();
+  double F_urshare();
   double F_v71set();
   double F_vbap5(double, double, double, double);
   double F_vbapn(double, double, double, double, double);
@@ -2981,6 +2997,8 @@ struct Gen : Runtime {
   double ahh_taps(double wid);   // native tap loop (src/native.cpp)
   double ahh_xtaps(double wid);  // native crossfade tap loop (src/native.cpp)
   double ahh_modes(double x);    // room modes (src/native.cpp)
+  double ahh_tpeak(double n);    // true peak of the output (src/native.cpp)
+  double ahh_rooms(double edited);  // My rooms on this computer (src/RoomMenu.cpp)
   void S_init() override;
   void S_block() override;
   void S_sample() override;

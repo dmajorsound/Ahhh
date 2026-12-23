@@ -7,6 +7,8 @@
 //     0.002 s  an impulse (0.9 left, 0.5 right)
 //     0.5 s    a 100 ms noise burst (a fixed pseudo-random sequence, different on L and R)
 //     1.25 s   a 1 s log sweep 40 Hz ... 16 kHz (R slightly detuned, so L and R are not the same)
+//   A line "-1 mask" puts the signal on other channels of a surround input: bit 0 L, 1 R, 2 C, 3 LFE, 4 Ls ... (the even bits
+//   from 4 on = left: the L signal, C and LFE too; the others the R signal). The engine then knows that the input is surround.
 //   test/golden.py turns the output into a fingerprint and compares it with test/golden/.
 #include "engine.h"
 #include <cmath>
@@ -23,11 +25,15 @@ int render_main(int argc, char** argv) {
     }
     // the case: slider number and value per line
     std::vector<std::pair<int, double>> sl;
-    int fmt = 0;
+    int fmt = 0, inputMask = 0;
     if (FILE* pf = std::fopen(argv[1], "r")) {
         int n;
         double v;
         while (std::fscanf(pf, "%d %lf", &n, &v) == 2) {
+            if (n == -1) {
+                inputMask = (int)v;
+                continue;
+            }
             sl.push_back({ n, v });
             if (n == 136) fmt = (int)v;
         }
@@ -70,6 +76,7 @@ int render_main(int argc, char** argv) {
     e.setSampleRate(SR);
     e.setBlockSize(BS);
     for (auto& s : sl) e.setSlider(s.first, s.second);
+    if (inputMask) e.inputChannels = nc;
     // input pins: L and R carry the signal, the rest of the track's channels are silent
     std::vector<std::vector<double>> ib((size_t)nc, std::vector<double>(BS, 0.0)), ob((size_t)nc, std::vector<double>(BS));
     std::vector<const double*> in((size_t)nc);
@@ -83,8 +90,9 @@ int render_main(int argc, char** argv) {
     for (int pos = 0; pos < N; pos += BS) {
         const int nf = N - pos < BS ? N - pos : BS;
         for (int i = 0; i < nf; i++) {
-            ib[0][(size_t)i] = L[(size_t)(pos + i)];
-            ib[1][(size_t)i] = R[(size_t)(pos + i)];
+            for (int c = 0; c < nc; c++)
+                if ((inputMask ? inputMask : 3) >> c & 1)
+                    ib[(size_t)c][(size_t)i] = (c == 1 || (c > 4 && c % 2) ? R : L)[(size_t)(pos + i)];
         }
         ti.position = (double)pos / SR;
         ti.beat = ti.position * 2;

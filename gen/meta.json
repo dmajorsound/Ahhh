@@ -1650,7 +1650,7 @@
   },
   {
    "idx": 141,
-   "default": 1.0,
+   "default": 0.0,
    "lo": 0.0,
    "hi": 1.0,
    "step": 1.0,
@@ -1930,6 +1930,19 @@
     "Spiral up",
     "Up and down",
     "Random"
+   ]
+  },
+  {
+   "idx": 166,
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "step": 1.0,
+   "label": "Direct sound",
+   "hidden": true,
+   "enums": [
+    "On",
+    "Off (send)"
    ]
   }
  ],

@@ -230,6 +230,11 @@ struct Runtime {
     double file_var(double h, double& v);
     double file_mem(double h, double off, double len);
 
+    // what the script's slider line declares for slider n (0 for a number without a slider)
+    double slider_def(double n);
+    double slider_min(double n);
+    double slider_max(double n);
+
     // sliders / host: the script reports that it changed a slider (by number, or several at once as a bit mask)
     double slider_automate_idx(std::initializer_list<double> a);
     double slider_automate_mask(std::initializer_list<double> a);

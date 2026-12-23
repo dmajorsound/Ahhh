@@ -1,5 +1,6 @@
 // The runtime's library functions: see rt.h. Each one behaves as the function of the same name in REAPER's JSFX.
 #include "rt.h"
+#include "meta.h"
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -382,6 +383,29 @@ double Runtime::file_mem(double h, double offv, double lenv) {
 }
 
 // ---------------- sliders ----------------
+// The declared default and range of slider n. kSliders follows the order of the script, not the numbers, so it is searched:
+// this only runs when values are reset or checked, never per sample.
+// Rationale (2026-12-23, code cleanup): the script kept the same numbers a second and a third time in its own lists; now the
+// slider lines are the only place.
+static const SliderInfo* sliderInfo(double n) {
+    const int idx = rt_i32(n + 0.00001);
+    for (int i = 0; i < kNumSliders; i++)
+        if (kSliders[i].idx == idx) return &kSliders[i];
+    return nullptr;
+}
+double Runtime::slider_def(double n) {
+    const SliderInfo* s = sliderInfo(n);
+    return s ? s->def : 0.0;
+}
+double Runtime::slider_min(double n) {
+    const SliderInfo* s = sliderInfo(n);
+    return s ? s->lo : 0.0;
+}
+double Runtime::slider_max(double n) {
+    const SliderInfo* s = sliderInfo(n);
+    return s ? s->hi : 0.0;
+}
+
 // slider_automate(slider[, done]): the script moved a slider - the host records it. Without the second argument a
 // single change; with it the start (0) or the end (1) of a drag, so the host can bracket the gesture.
 double Runtime::slider_automate_idx(std::initializer_list<double> a) {

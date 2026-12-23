@@ -45,6 +45,7 @@ the plugin, the code and the commits in American English.
    `python3 tools/format_script.py jsfx/Ahh.jsfx` puts over-long lines right (it only moves comments and line breaks).
 2. `python3 tools/transpile.py jsfx/Ahh.jsfx gen`
 3. `python3 tools/check_order.py` · `python3 tools/check_vopt.py jsfx/Ahh.jsfx` · `python3 tools/check_fonts.py`
+   · `python3 tools/check_threads.py`
 4. Build the plugin (`cmake --build build`) or the test tools (below), look at the result, run the layout test.
 
 EEL traps that have bitten before:
@@ -52,6 +53,8 @@ EEL traps that have bitten before:
 - `==` and `!=` compare with a 1e-5 tolerance; use `===` / `!==` for exact.
 - A `//` comment in the middle of a line swallows the rest of it. Count parentheses in long ternary chains.
 - A function must be defined above its first use (`check_order.py`).
+- One function may serve the audio thread and the window (no `g_` / `a_` copies any more), as long as every local is
+  assigned before it is read (`check_threads.py`).
 - Every variable `src/native.cpp` uses must be in `HOST_VISIBLE` in `tools/eelgen.py`.
 - View options `vopt[n]` are saved with the project; keep old meanings, add bits instead of new slots when possible.
 

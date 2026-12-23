@@ -583,6 +583,8 @@ struct Gen : Runtime {
   double g_fdn2base = 0;
   double g_fdnbase = 0;
   double g_fdnbbase = 0;
+  double g_fdrd = 0;
+  double g_fdrv = 0;
   double g_fdsm = 0;
   double g_ffd = 0;
   double g_ffff = 0;
@@ -1583,6 +1585,8 @@ struct Gen : Runtime {
   double g_qspk = 0;
   double g_qst = 0;
   double g_qstg = 0;
+  double g_qsthi = 0;
+  double g_qstlo = 0;
   double g_qsts = 0;
   double g_qtailr = 0;
   double g_qtg = 0;
@@ -2466,6 +2470,7 @@ struct Gen : Runtime {
   double F_elsign();
   double F_eqreset();
   double F_eqview(double);
+  double F_esmear(double, double, double);
   double F_f2ilvl(double);
   double F_f2lin(double, double, double);
   double F_f2log(double, double, double);
@@ -2975,6 +2980,7 @@ struct Gen : Runtime {
   double F_xpname(double);
   double ahh_taps(double wid);   // native tap loop (src/native.cpp)
   double ahh_xtaps(double wid);  // native crossfade tap loop (src/native.cpp)
+  double ahh_modes(double x);    // room modes (src/native.cpp)
   void S_init() override;
   void S_block() override;
   void S_sample() override;

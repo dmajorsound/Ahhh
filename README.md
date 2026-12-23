@@ -33,7 +33,7 @@ fast-math the arithmetic no longer matches the script.
 | --- | --- |
 | `jsfx/Ahh.jsfx` | The source of the sound and the window. Edit only this file. |
 | `gen/` | C++ generated from the script. Never edit by hand; commit it together with the script. |
-| `src/` | The JUCE shell: `PluginProcessor` (host parameters, audio, state), `PluginEditor` (the window, 30 frames a second), `engine` (runs the script's sections), `rt` (runtime: memory, strings, FFT, state), `JuceGfx` (the script's drawing commands on JUCE), `native.cpp` (two hand-written hot loops, bit-identical to the script), `UpdateCheck` (the update note in the footer). |
+| `src/` | The JUCE shell: `PluginProcessor` (host parameters, audio, state), `PluginEditor` (the window, 30 frames a second), `engine` (runs the script's sections), `rt` (runtime: memory, strings, FFT, state), `JuceGfx` (the script's drawing commands on JUCE), `native.cpp` and `delay` (hand-written hot loops - taps, room modes, delay reads - bit-identical to the script), `UpdateCheck` (the update note in the footer). |
 | `tools/` | The translator (`transpile.py`, `eellex.py`, `eelparse.py`, `eelgen.py`) and the checks run on every build. |
 | `test/` | Reference cases (`cases/` stereo, `cases51/` 5.1) and the test tools (`bench/`, `host/`). |
 | `installer/` | macOS package and disk image, Windows installer (Inno Setup), release notes. |

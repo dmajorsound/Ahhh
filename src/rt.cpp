@@ -36,7 +36,8 @@ Mem::Mem() { p = (double*)std::calloc((size_t)MEMSIZE, sizeof(double)); }
 Mem::~Mem() { std::free(p); }
 
 Runtime::Runtime() {
-    memLimit = mem.ok() ? (double)MEMSIZE : 0.0;
+    memSlots = mem.ok() ? (uint64_t)MEMSIZE : 0;
+    memLimit = (double)memSlots;
     if (!g_fftInit) {
         WDL_fft_init();
         g_fftInit = true;
@@ -44,96 +45,35 @@ Runtime::Runtime() {
 }
 
 // ---------------- memory (nseel-ram.c semantics) ----------------
-// ---- fractional delay read ----
-namespace {
-constexpr int kPhases = 256;
-template <int TAPS> struct SincTable {
-    double c[kPhases + 1][TAPS];
-    explicit SincTable(double beta) {
-        auto i0 = [](double x) {
-            double s = 1.0, t = 1.0;
-            for (int k = 1; k < 60; k++) {
-                t *= (x / (2.0 * k)) * (x / (2.0 * k));
-                s += t;
-            }
-            return s;
-        };
-        const double norm = i0(beta);
-        for (int p = 0; p <= kPhases; p++) {
-            const double t = (double)p / kPhases;
-            double sum = 0.0;
-            for (int k = 0; k < TAPS; k++) {
-                const double x = (k - (TAPS / 2 - 1)) - t;   // distance of tap k from the read point
-                const double sn = std::fabs(x) < 1e-12 ? 1.0
-                                                       : std::sin(3.14159265358979323846 * x) / (3.14159265358979323846 * x);
-                const double r = x / (TAPS / 2.0), wv = r * r < 1.0 ? i0(beta * std::sqrt(1.0 - r * r)) / norm : 0.0;
-                c[p][k] = sn * wv;
-                sum += c[p][k];
-            }
-            for (int k = 0; k < TAPS; k++) c[p][k] /= sum;   // DC exactly 1 at every fraction
-        }
+// The delay reads themselves are in delay.cpp; here the script's numbers become a buffer (false: not a usable one).
+bool Runtime::delayLine(DelayLine& l, double buf, double len, double w) {
+    const int64_t base = (int64_t)(buf + 0.00001), n = (int64_t)(len + 0.00001);
+    if (!mem.ok() || base < 0 || n < 32 || base + n > (int64_t)MEMSIZE) return false;
+    l = { mem.p + base, n, w };
+    return true;
+}
+double Runtime::dlyread(double buf, double len, double w, double d) {
+    DelayLine l;
+    return delayLine(l, buf, len, w) ? delayRead(l, d, false) : 0.0;
+}
+double Runtime::dlyreadhq(double buf, double len, double w, double d) {
+    DelayLine l;
+    return delayLine(l, buf, len, w) ? delayRead(l, d, true) : 0.0;
+}
+// dlyreadn(out, count, buf, step, len, w, d): count lines of the same length, line i at buf + i * step, read d[i] samples
+// before w into out[i]
+double Runtime::dlyreadn(double outv, double countv, double buf, double step, double len, double w, double dv) {
+    const int64_t out = (int64_t)(outv + 0.00001), d = (int64_t)(dv + 0.00001);
+    const int count = rt_i32(countv);
+    if (!mem.ok() || count < 1 || out < 0 || d < 0 || out + count > MEMSIZE || d + count > MEMSIZE) return 0.0;
+    DelayReader reader;
+    for (int i = 0; i < count; i++) {
+        DelayLine l;
+        if (delayLine(l, buf + i * step, len, w)) reader.read(l, mem.p[d + i], false, mem.p + out + i);
+        else mem.p[out + i] = 0.0;
     }
-};
-const SincTable<8>& sinc8() {
-    static const SincTable<8> t(5.0);
-    return t;
-}
-const SincTable<16>& sinc16() {
-    static const SincTable<16> t(7.0);
-    return t;
-}
-
-inline double hermite(const double* b, int64_t n, int64_t i0, double t) {
-    int64_t im = i0 - 1;
-    if (im < 0) im += n;
-    int64_t i1 = i0 + 1;
-    if (i1 >= n) i1 -= n;
-    int64_t i2 = i1 + 1;
-    if (i2 >= n) i2 -= n;
-    const double xm = b[im], x0 = b[i0], x1 = b[i1], x2 = b[i2];
-    return x0 + t * (0.5 * (x1 - xm) + t * ((xm - 2.5 * x0 + 2 * x1 - 0.5 * x2) + t * (0.5 * (x2 - xm) + 1.5 * (x0 - x1))));
-}
-template <int TAPS> inline double sincRead(const SincTable<TAPS>& tb, const double* b, int64_t n, int64_t i0, double t) {
-    const double ph = t * kPhases;
-    const int p = (int)ph;
-    const double f = ph - p;
-    const double* c0 = tb.c[p];
-    const double* c1 = tb.c[p < kPhases ? p + 1 : p];
-    const int back = TAPS / 2 - 1;
-    double acc = 0.0;
-    if (i0 >= back && i0 + TAPS / 2 < n) {
-        const double* x = b + i0 - back;
-        for (int k = 0; k < TAPS; k++) acc += (c0[k] + (c1[k] - c0[k]) * f) * x[k];
-    } else {
-        for (int k = 0; k < TAPS; k++) {
-            int64_t i = i0 - back + k;
-            if (i < 0) i += n;
-            else if (i >= n) i -= n;
-            acc += (c0[k] + (c1[k] - c0[k]) * f) * b[i];
-        }
-    }
-    return acc;
-}
-}   // namespace
-
-// Rationale (2026-11-26): 1.0.6 brought the 8-point windowed sinc (flat within 0.4 dB to 16 kHz at 48 kHz; Hermite lost up to
-// 3.3 dB there, depending on the position), 1.1.0 the 16-point reads for direct sound, first reflections and the delay module.
-// hq = 0: 8 taps (reflections, reverb lines); hq = 1: 16 taps (direct sound, first reflections, the delay module):
-// flat within 0.05 dB to 18 kHz at 48 kHz for every fraction. A sinc needs samples after the read point: delays shorter
-// than its half length fall back (16 -> 8 -> 4-point Hermite).
-double Runtime::dlyreadq(double bufv, double lenv, double w, double d, int hq) {
-    const int64_t base = (int64_t)(bufv + 0.00001), n = (int64_t)(lenv + 0.00001);
-    if (!mem.ok() || base < 0 || n < 32 || base + n > (int64_t)MEMSIZE || !std::isfinite(w) || !std::isfinite(d)) return 0.0;
-    const double* b = mem.p + base;
-    double rp = w - d;
-    if (rp < 0) rp += (double)n;
-    if (!(rp >= 0 && rp < 2.0 * (double)n)) return 0.0;
-    int64_t i0 = (int64_t)rp;
-    const double t = rp - (double)i0;
-    if (i0 >= n) i0 -= n;
-    if (hq && d >= 9.0) return sincRead(sinc16(), b, n, i0, t);
-    if (d >= 5.0) return sincRead(sinc8(), b, n, i0, t);
-    return hermite(b, n, i0, t);
+    reader.finish();
+    return 0.0;
 }
 
 // bqrun(x, cb, st, n): x through n cascaded biquads (5 coefficients each at cb, 2 states each at st, transposed direct
@@ -154,6 +94,41 @@ double Runtime::bqrun(double x, double cbv, double stv, double nv) {
         x = y;
     }
     return x;
+}
+
+// bqbank(x, count, cb, cstep, st, sstep, n): count signals x[0] ... in place, each through its own n cascaded biquads - signal i
+// uses the coefficients at cb + i * cstep (cstep 0: all the same) and the states at st + i * sstep. The same as count
+// calls of bqrun, two signals at a time.
+// Rationale (2026-12-23, performance): the loop filters of the reverb (8 lines x 6 biquads, twice in surround) and the bass
+// steering (every loudspeaker) are the filters that run on every sample.
+double Runtime::bqbank(double xv, double countv, double cbv, double cstepv, double stv, double sstepv, double nv) {
+    const int64_t xo = (int64_t)(xv + 0.00001), cb = (int64_t)(cbv + 0.00001), st = (int64_t)(stv + 0.00001);
+    const int64_t cstep = (int64_t)(cstepv + 0.00001), sstep = (int64_t)(sstepv + 0.00001);
+    const int count = rt_i32(countv), n = rt_i32(nv);
+    if (n < 1 || n > 64 || count < 1 || count > 64) return 0.0;
+    if (!mem.ok() || xo < 0 || cb < 0 || st < 0 || cstep < 0 || sstep < 0 || xo + count > MEMSIZE ||
+        cb + count * cstep + 5 * (int64_t)n > MEMSIZE || st + count * sstep + 2 * (int64_t)n > MEMSIZE)
+        return 0.0;
+    double* xs = mem.p + xo;
+    int i = 0;
+    for (; i + 1 < count; i += 2) {
+        const double *c = mem.p + cb + i * cstep, *d = c + cstep;
+        double *z = mem.p + st + i * sstep, *y = z + sstep;
+        Pair x = Pair::load(xs + i);
+        for (int k = 0; k < n; k++, c += 5, d += 5, z += 2, y += 2) {
+            const Pair c01 = Pair::load(c), d01 = Pair::load(d), c23 = Pair::load(c + 2), d23 = Pair::load(d + 2);
+            const Pair zz = Pair::load(z), yy = Pair::load(y);
+            const Pair out = Pair::firsts(c01, d01) * x + Pair::firsts(zz, yy);
+            const Pair z0 = Pair::flushed(Pair::seconds(c01, d01) * x - Pair::seconds(c23, d23) * out + Pair::seconds(zz, yy));
+            const Pair z1 = Pair::flushed(Pair::firsts(c23, d23) * x - Pair::of(c[4], d[4]) * out);
+            Pair::firsts(z0, z1).store(z);
+            Pair::seconds(z0, z1).store(y);
+            x = out;
+        }
+        Pair::flushed(x).store(xs + i);
+    }
+    if (i < count) ASG(xs[i], bqrun(xs[i], cbv + (double)(i * cstep), stv + (double)(i * sstep), nv));
+    return 0.0;
 }
 
 // memset(dest, value, length): clipped to the memory, never an error

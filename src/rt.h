@@ -9,6 +9,7 @@
 //  * plain '=' of a computed value flushes denormals, tiny values and inf/NaN to 0 (x64 nseel_asm_assign)
 //  * min(a,b) = a > b ? b : a ; max(a,b) = a < b ? b : a ; sqrt(x) = sqrt(|x|)
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -17,6 +18,7 @@
 #include <unordered_map>
 #include <initializer_list>
 #include <limits>
+#include "delay.h"
 
 namespace ahh {
 
@@ -81,7 +83,12 @@ inline int32_t rt_i32(double x) {
 // the integer operators: the script's numbers are doubles, these work on their whole parts
 inline double rt_mod(double a, double b) {
     const uint64_t ib = (uint64_t)rt_i64(std::fabs(b)), ia = (uint64_t)rt_i64(std::fabs(a));
-    return ib ? (double)(ia % ib) : 0.0;
+    // Rationale (2026-12-23, performance): a 64-bit division takes 40 to 90 clock cycles on Intel processors before 2019 (the
+    // Intel Macs), and the rings of @sample take several per loudspeaker and sample. Most need none: the value is already
+    // inside, or the ring's length is a power of two.
+    if (ia < ib) return (double)ia;
+    if ((ib & (ib - 1)) == 0) return ib ? (double)(ia & (ib - 1)) : 0.0;
+    return (double)(ia % ib);
 }
 inline double rt_and(double a, double b) { return (double)(rt_i64(a) & rt_i64(b)); }
 inline double rt_or(double a, double b) { return (double)(rt_i64(a) | rt_i64(b)); }
@@ -151,7 +158,8 @@ struct Runtime {
 
     Mem mem;
     double fakeTime = -1.0;   // tests: the value time_precise() returns (< 0: the real clock)
-    double memLimit = 0.0;    // MEMSIZE, or 0 when the memory could not be reserved (every access then hits memfail)
+    uint64_t memSlots = 0;    // MEMSIZE, or 0 when the memory could not be reserved (every access then hits memfail)
+    double memLimit = 0.0;    // the same number as a double
     double memfail = 0.0;
     double sl[257] = {};   // slider1 ... slider256 (index = slider number)
     double spl[64] = {};   // spl0 ... spl63: the audio channels of the current sample
@@ -168,8 +176,15 @@ struct Runtime {
     // memory access buf[i] and slider(n): an index outside the range lands in one harmless spare slot
     inline double& M(double a) {
         const double x = a + 0.00001;
+#if defined(AHH_SSE2)
+        // one check instead of two: this instruction answers with the lowest integer for NaN and anything out of its range,
+        // and a negative number is a huge one without its sign (this line runs a few hundred times per sample)
+        const uint64_t i = (uint64_t)_mm_cvttsd_si64(_mm_set_sd(x));
+        return i < memSlots ? mem.p[i] : memfail;
+#else
         if (!(x > -1.0 && x < memLimit)) return memfail;
-        return mem[(size_t)(int64_t)x];
+        return mem.p[(int64_t)x];
+#endif
     }
     inline double& SL(double n) {
         const int i = rt_i32(n + 0.00001);
@@ -190,14 +205,14 @@ struct Runtime {
     double memset(double dest, double v, double len);
     double memcpy(double dest, double src, double len);
     double fft(double start, double len);
-    // dlyread(buf, len, w, d): the value d samples before write position w of the circular buffer buf (len slots),
-    // for any fractional d. 8-point windowed sinc (Kaiser): flat within 0.4 dB up to 16 kHz at 48 kHz for every
-    // fraction (the 4-point Hermite lost up to 3.3 dB there - and the loss changed with the position, so moving sources
-    // went dull and slightly unsteady). Delays under 5 samples (the sinc would need samples not written yet) keep Hermite.
-    double dlyreadq(double buf, double len, double w, double d, int hq);
-    double dlyread(double buf, double len, double w, double d) { return dlyreadq(buf, len, w, d, 0); }
-    double dlyreadhq(double buf, double len, double w, double d) { return dlyreadq(buf, len, w, d, 1); }
+    // dlyread(buf, len, w, d): the value d samples before write position w of the circular buffer buf (len slots), for any
+    // fractional d; dlyreadhq: the same with the long sinc; dlyreadn: several lines at once (see delay.h, rt.cpp)
+    bool delayLine(DelayLine& l, double buf, double len, double w);
+    double dlyread(double buf, double len, double w, double d);
+    double dlyreadhq(double buf, double len, double w, double d);
+    double dlyreadn(double out, double count, double buf, double step, double len, double w, double d);
     double bqrun(double x, double cb, double st, double n);
+    double bqbank(double x, double count, double cb, double cstep, double st, double sstep, double n);
     double ifft(double start, double len);
     double fft_permute(double start, double len);
     double fft_ipermute(double start, double len);

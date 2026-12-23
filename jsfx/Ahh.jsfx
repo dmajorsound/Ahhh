@@ -1498,6 +1498,11 @@ function fdesignbl(cb, fb, ishp, f, nord) local(k, q, w0, cw, al, a0, tk)
   );
 );
 // bqrun(x, cb, st, n) - x through n cascaded biquads - is native (src/rt.cpp).
+// One step of an allpass that smears a reflection over a few milliseconds (EARLY SCATTERING in @sample): buf = its ring of EDN
+// values, written at edi, d = its delay in samples
+function esmear(x, buf, d) local(old, new) (
+  old = buf[(edi - d + EDN) % EDN]; new = x + 0.5 * old; buf[edi] = new; old - 0.5 * new;
+);
 // Runs x through one first-order section (coefficients c[0..2], state z[0..1]) and returns the output.
 function forun(x, c, z) local(y) ( y = c[0] * x + c[1] * z[0] - c[2] * z[1]; z[0] = x; z[1] = y; y; );
 // Writes high-shelf biquad coefficients into cb[0..4] for corner f (Hz) and gain gdb (dB) at the current sample rate.
@@ -6890,6 +6895,9 @@ function set51(i, v) ( slider(i) = v; slider_automate(slider(i)); );
 // trPC[j] / trPC[16 + j] = the tone of hop j + 1 inside a lap (one-pole high cut / low cut, see @block), trPS = their states
 TRO = alloc(40); TRK = alloc(40); qTV = alloc(48); memset(qTV, 0, 48); trPC = alloc(32); trPS = alloc(34); memset(trPC, 0, 32);
 memset(trPS, 0, 34); TRO[0] = 0; TRO[1] = 1; trN = 2; trLast = 1; trvP = -1; trvF = -1; xTRV = 0;
+// one sample's delay times and values of the reverb lines (8 front, then 8 rear), for dlyreadn - see THE LINES in @sample
+fdRd = alloc(16); fdRv = alloc(16);
+qSTlo = alloc(QSPK); qSThi = alloc(QSPK);   // the bass steering of the loudspeakers, one sample
 // 1 when the format f has height loudspeakers (patterns 5 - 7 need them)
 function trhas(f) local(k, h) ( h = 0; k = 0; loop(FMN[f], FME[f * 16 + k] > 0 ? h = 1; k += 1; ); h; );
 // appends to TRO (from trN on) the loudspeakers of format f on the ear level (hi = 0) or above (hi = 1), sorted by the
@@ -8508,16 +8516,14 @@ pro_on ? ( qjj = 0; loop(qNS, qNF[qjj] = qDR[qjj] + (qNF[qjj] - qDR[qjj]) * nfA;
 // (4.3 / 6.7 ms left, 4.9 / 7.9 ms right, lossless) spread each reflection over a few milliseconds: the early sound loses
 // its "slap" and the echo density of large rooms rises, the direct sound and the tail stay as they are
 edi >= EDN ? edi = 0;
-edv = erL + 0.5 * edB0[(edi - edL0 + EDN) % EDN]; erL = edB0[(edi - edL0 + EDN) % EDN] - 0.5 * edv; edB0[edi] = edv;
-edv = erL + 0.5 * edB1[(edi - edL1 + EDN) % EDN]; erL = edB1[(edi - edL1 + EDN) % EDN] - 0.5 * edv; edB1[edi] = edv;
-edv = erR + 0.5 * edB2[(edi - edL2 + EDN) % EDN]; erR = edB2[(edi - edL2 + EDN) % EDN] - 0.5 * edv; edB2[edi] = edv;
-edv = erR + 0.5 * edB3[(edi - edL3 + EDN) % EDN]; erR = edB3[(edi - edL3 + EDN) % EDN] - 0.5 * edv; edB3[edi] = edv;
-pro_on ? ( qjj = 0; loop(qNS,   // Surround: two allpasses per loudspeaker (3.7 ... 8.3 ms, all different)
-  qbb = qED + 2 * qjj * EDN; edv = qER[qjj] + 0.5 * qbb[(edi - qEDL[2 * qjj] + EDN) % EDN];
-  qER[qjj] = qbb[(edi - qEDL[2 * qjj] + EDN) % EDN] - 0.5 * edv; qbb[edi] = edv;
-  qbb += EDN; edv = qER[qjj] + 0.5 * qbb[(edi - qEDL[2 * qjj + 1] + EDN) % EDN];
-  qER[qjj] = qbb[(edi - qEDL[2 * qjj + 1] + EDN) % EDN] - 0.5 * edv; qbb[edi] = edv;
-  qjj += 1; ); );
+erL = esmear(esmear(erL, edB0, edL0), edB1, edL1); erR = esmear(esmear(erR, edB2, edL2), edB3, edL3);
+// Surround: two allpasses per loudspeaker (3.7 ... 8.3 ms, all different)
+pro_on ? (
+  qjj = 0; qbb = qED;
+  loop(qNS,
+    qER[qjj] = esmear(esmear(qER[qjj], qbb, qEDL[2 * qjj]), qbb + EDN, qEDL[2 * qjj + 1]); qbb += 2 * EDN; qjj += 1;
+  );
+);
 edi += 1; edi >= EDN ? edi = 0;
 // delay: the left / right difference of the echoes arrives with the direct sound - same distance, same level AND the same
 // filters on the way: air, and a barrier (wall / window / door) in between. Without those filters the echoes behind a
@@ -8585,12 +8591,14 @@ pro_on ? ( qjj = 0; loop(qNS, qDR[qjj] *= cMuD; qER[qjj] *= cMuE; qjj += 1; ); q
 pro_on ? (
   // (the loudspeaker gains of the direct sound - during a crossfade old and new set in their share, see above)
   qjj = 0; loop(qNS, qSTG[qjj] = xfade > 0 ? qG5c[qjj] * xgN + qG5o[qjj] * xgO : qG5c[qjj]; qjj += 1; );
-  stG = 0; stM = 0; qjj = 0;
-  loop(qNS, qST[qjj] = qDR[qjj] + qER[qjj]; stG += qSTG[qjj]; stM += bqrun(qST[qjj], stC, qSTS + qjj * 8, 2); qjj += 1; );
+  // (qSTlo / qSThi: the part of each loudspeaker below and above the split)
+  qjj = 0; loop(qNS, qST[qjj] = qSTlo[qjj] = qSThi[qjj] = qDR[qjj] + qER[qjj]; qjj += 1; );
+  bqbank(qSTlo, qNS, stC, 0, qSTS, 8, 2); bqbank(qSThi, qNS, stC + 10, 0, qSTS + 4, 8, 2);
+  stG = 0; stM = 0; qjj = 0; loop(qNS, stG += qSTG[qjj]; stM += qSTlo[qjj]; qjj += 1; );
   qjj = 0;
   loop(qNS,
     stP = stG > 0.000000001 ? qSTG[qjj] / stG : 1 / qNS;
-    qDR[qjj] += (bqrun(qST[qjj], stC + 10, qSTS + qjj * 8 + 4, 2) + stM * stP - qST[qjj]) * cSTW; qjj += 1;
+    qDR[qjj] += (qSThi[qjj] + stM * stP - qST[qjj]) * cSTW; qjj += 1;
   );
 );
 
@@ -8629,15 +8637,18 @@ apX > 0 ? (
 );
 
 fqmov ? ( fqk = 0; loop(240, fqCc[fqk] += fqCd[fqk]; fqk += 1; ); );   // decay crossfade (see @block)
+// THE LINES, in three steps - every line's delay time, all reads at once, then each line's own processing.
+// Rationale (2026-12-23, performance): dlyreadn and bqbank (src/rt.cpp) work on two lines at a time; no line needs another
+// one's result before the feedback matrix, so the sound is the same to the bit.
+fk = 0; loop(8, cFL[fk] += (flen[fk] - cFL[fk]) * smfd; modstep(fk); fdRd[fk] = cFL[fk] + moddep * mdV2[fk]; fk += 1; );
+dlyreadn(fdRv, 8, fdnbase, LINEMAX, LINEMAX, fwi, fdRd);
 fk = 0;
 loop(8,
-  fbp = fdnbase + fk * LINEMAX;
-  cFL[fk] += (flen[fk] - cFL[fk]) * smfd;
-  modstep(fk); mdOf = moddep * mdV2[fk];
-  ov = dlyread(fbp, LINEMAX, fwi, cFL[fk] + mdOf);
+  ov = fdRv[fk];
   // new room: nothing to read yet - then a 3 ms fade-in (no step)
   xfG && !xfS[fk] ? ov *= min(1, max(0, (xfcnt - (cFL[fk] + 2 * moddep + 4)) * xfRI));
-  xfade > 0 && !xfS[fk] ? ov = ov * xgN + dlyread(fbp, LINEMAX, fwi, oFL[fk] + mdOf) * xgO * cXR;
+  xfade > 0 && !xfS[fk] ? ov = ov * xgN + dlyread(fdnbase + fk * LINEMAX, LINEMAX, fwi, oFL[fk] + moddep * mdV2[fk]) * xgO
+      * cXR;
   // (lapC: lapK on its way - a coefficient that jumps would click)
   lapC[fk] += (lapK[fk] - lapC[fk]) * sm; lapg = lapgD * lapC[fk];
   // the line's two allpasses
@@ -8649,9 +8660,11 @@ loop(8,
   // glides up as well (a jump of more than 2 dB still snaps - the hot-content scaling counts on it) // loop gain glides (5 ms)
   // - a decay change no longer clicks
   fqG[fk] > fqGc[fk] * 1.26 ? fqGc[fk] = fqG[fk] : fqGc[fk] += (fqG[fk] - fqGc[fk]) * smQ;
-  fst[fk] = fqGc[fk] * bqrun(ov, fqCc + fk * 30, fqS + fk * 12, 6);
+  fst[fk] = ov;
   fk += 1;
 );
+bqbank(fst, 8, fqCc, 30, fqS, 12, 6);
+fk = 0; loop(8, fst[fk] = fqGc[fk] * fst[fk]; fk += 1; );
 f0 = fst[0]; f1 = fst[1]; f2 = fst[2]; f3 = fst[3];
 f4 = fst[4]; f5 = fst[5]; f6 = fst[6]; f7 = fst[7];
 
@@ -8744,23 +8757,28 @@ cLG2 > 0.0000001 ? (
 pro_on ? (
   qRB[qRBi] = dv0; qrr = qRB[(qRBi - qRD + QRBN) % QRBN]; qRBi += 1; qRBi >= QRBN ? qRBi = 0;
   fqmovB ? ( fqk = 0; loop(240, fqCcB[fqk] += fqCdB[fqk]; fqk += 1; ); );
+  fk = 0;   // (the same three steps as the front network)
+  loop(8,
+    cFLB[fk] += (flenB[fk] - cFLB[fk]) * smfd; modstep(12 + fk); fdRd[8 + fk] = cFLB[fk] + moddep * mdV2[12 + fk]; fk += 1;
+  );
+  dlyreadn(fdRv + 8, 8, fdnBbase, LINEMAXB, LINEMAXB, fwiB, fdRd + 8);
   fk = 0;
   loop(8,
-    fbp = fdnBbase + fk * LINEMAXB;
-    cFLB[fk] += (flenB[fk] - cFLB[fk]) * smfd;
-    modstep(12 + fk); mdOf = moddep * mdV2[12 + fk];
-    ov = dlyread(fbp, LINEMAXB, fwiB, cFLB[fk] + mdOf);
+    ov = fdRv[8 + fk];
     xfG && !xfSB[fk] ? ov *= min(1, max(0, (xfcnt - (cFLB[fk] + 2 * moddep + 4)) * xfRI));
-    xfade > 0 && !xfSB[fk] ? ov = ov * xgN + dlyread(fbp, LINEMAXB, fwiB, oFLB[fk] + mdOf) * xgO * cXR;
+    xfade > 0 && !xfSB[fk] ? ov = ov * xgN + dlyread(fdnBbase + fk * LINEMAXB, LINEMAXB, fwiB, oFLB[fk] + moddep
+        * mdV2[12 + fk]) * xgO * cXR;
     lapC[8 + fk] += (lapK[8 + fk] - lapC[8 + fk]) * sm; lapg = lapgD * lapC[8 + fk];
     lpp = lapA + (16 + fk) * LAPN; lpq = lapi - lapL[16 + fk]; lpq < 0 ? lpq += LAPN; dv = lpp[lpq]; ww = ov - lapg * dv;
     lpp[lapi] = ww; ov = dv + lapg * ww;
     lpp += 8 * LAPN; lpq = lapi - lapL[24 + fk]; lpq < 0 ? lpq += LAPN; dv = lpp[lpq]; ww = ov + lapg * dv; lpp[lapi] = ww;
     ov = dv - lapg * ww;
     fqGB[fk] > fqGcB[fk] * 1.26 ? fqGcB[fk] = fqGB[fk] : fqGcB[fk] += (fqGB[fk] - fqGcB[fk]) * smQ;
-    fstB[fk] = fqGcB[fk] * bqrun(ov, fqCcB + fk * 30, fqSB + fk * 12, 6);
+    fstB[fk] = ov;
     fk += 1;
   );
+  bqbank(fstB, 8, fqCcB, 30, fqSB, 12, 6);
+  fk = 0; loop(8, fstB[fk] = fqGcB[fk] * fstB[fk]; fk += 1; );
   f0 = fstB[0]; f1 = fstB[1]; f2 = fstB[2]; f3 = fstB[3]; f4 = fstB[4]; f5 = fstB[5]; f6 = fstB[6]; f7 = fstB[7];
   qFmt == 1 ? (
     qLT[3] = (f0 - f1 + f2 - f3 + f4 - f5 + f6 - f7) * cMuL; qLT[4] = (f0 + f1 - f2 - f3 + f4 + f5 - f6 - f7) * cMuL;
@@ -8801,20 +8819,8 @@ cMD > 0.0001 ? (
   mlo = 0.70710678 * (bqrun(lateL, mdX, mdXS + 8, 2) + bqrun(lateR, mdX, mdXS + 12, 2));
   mbd = bqrun(mlo, mdX + 40, mdXS + 16, 2); msub = bqrun(mlo, mdX + 10, mdXS + 20, 2);
   mdxd = mbd - mdx2; mdx2 = mdx1; mdx1 = mbd;
-  msum = 0; mp = mdM;
-  // coefficients on their way (decay automation)
-  mdcmov ? (
-    mk = 0;
-    loop(mdN,
-      mdC0[mk] += mdD0[mk]; mdC1[mk] += mdD1[mk]; mp[2] += (mp[5] - mp[2]) * sm;
-      yv = mp[2] * mdxd - mdC0[mk] * mp[3] - mdC1[mk] * mp[4]; mp[4] = mp[3]; mp[3] = yv; msum += yv; mp += 6; mk += 1;
-    );
-  ) : (
-  mdmov ? loop(mdN,
-    mp[2] += (mp[5] - mp[2]) * sm; yv = mp[2] * mdxd - mp[0] * mp[3] - mp[1] * mp[4]; mp[4] = mp[3]; mp[3] = yv; msum += yv;
-    mp += 6;
-  )
-        : loop(mdN, yv = mp[2] * mdxd - mp[0] * mp[3] - mp[1] * mp[4]; mp[4] = mp[3]; mp[3] = yv; msum += yv; mp += 6; ); );
+  // the sum of all modes: native code (src/native.cpp) - also glides their gains and, with an automated decay, coefficients
+  msum = ahh_modes(mdxd);
   lateL += (mhL + msub + msum - lateL) * cMD; lateR += (mhR + msub + msum - lateR) * cMD;
 );
 

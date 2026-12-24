@@ -535,6 +535,12 @@ void AhhProcessor::setStateInformation(const void* data, int size) {
         const int n = is.readInt();
         sl.push_back({ n, is.readDouble() });
     }
+    // Rationale (2026-12-24, request: channels of a surround input): new instances on a surround track start with Channels and
+    // echoes from the input's channel. A state from before these switches existed sounds as it did: One source, old echoes.
+    if (!cut && std::none_of(sl.begin(), sl.end(), [](const auto& s) { return s.first == 168; })) {
+        sl.push_back({ 168, 0.0 });
+        sl.push_back({ 170, 0.0 });
+    }
     int nf = 0;
     if (is.getNumBytesRemaining() >= 4) nf = is.readInt();
     else cut = true;

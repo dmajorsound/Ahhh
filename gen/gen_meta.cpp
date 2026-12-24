@@ -170,8 +170,11 @@ const SliderInfo kSliders[] = {
   {165, 0.0, 0.0, 8.0, 1.0, "Surround delay: travelling echoes (every repeat on the next loudspeaker)", true, "Off|Circle|Circle back|Front to back|Corners|Circle above|Spiral up|Up and down|Random"},
   {166, 0.0, 0.0, 1.0, 1.0, "Direct sound", true, "On|Off (send)"},
   {167, 0.0, 0.0, 4.0, 1.0, "Linked room", true, "Off|A|B|C|D"},
+  {168, 1.0, 0.0, 1.0, 1.0, "Surround input", true, "One source|Channels"},
+  {169, 60.0, 0.0, 100.0, 0.1, "Tail spread of the input channels (%)", true, nullptr},
+  {170, 1.0, 0.0, 1.0, 1.0, "Surround delay: echoes from the input's channel", true, "Off|On"},
 };
-const int kNumSliders = 167;
+const int kNumSliders = 170;
 const int kNumInPins = 16;
 const int kNumOutPins = 16;
 }

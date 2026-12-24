@@ -16,6 +16,7 @@ BUILTIN_ARGC = {
     # native, plug-in only: fractional delay reads, biquad cascades (src/rt.cpp) and the tap loops (src/native.cpp)
     'dlyread': 4, 'dlyreadhq': 4, 'dlyreadn': 7, 'bqrun': 4, 'bqbank': 7, 'ahh_taps': 1, 'ahh_xtaps': 1,
     'ahh_modes': 1, 'ahh_tpeak': 1, 'ahh_rooms': 1,
+    'ahh_chblock': 1, 'ahh_chin': 1, 'ahh_chroom': 1, 'ahh_chclear': 1,
     'file_avail': 1, 'file_mem': 3, 'file_var': 2,
     'slider': 1, 'sliderchange': 1, 'time_precise': 0,
     'slider_def': 1, 'slider_min': 1, 'slider_max': 1,   # what the slider line declares (plug-in only, src/rt.cpp)
@@ -383,6 +384,13 @@ HOST_VISIBLE = {'inch', 'hostfmt', 'vopt', 'updav', 'updgo', 'sysdark', 'fbw', '
                 'keywant',
                 # (My rooms: ahh_rooms, src/RoomMenu.cpp)
                 'urb', 'uro', 'urm', 'url', 'urnew', 'urver',
+                # (Channels: src/ChannelRoomScript.cpp; dbuf and cnk also src/native.cpp)
+                'dbuf', 'cnk', 'cnx', 'cnsd', 'cnd', 'cne', 'cnu', 'cno', 'cnl', 'cna', 'cnm', 'cng', 'cnw', 'cnmx', 'cnlf', 'cnlo',
+                'cnen', 'cnes', 'cnex', 'cnei', 'cner', 'xtrv', 'dlpp', 'qns', 'mtrun', 'dopa', 'xld', 'xlg', 'qtailr', 'qrd', 'qtw',
+                'flen', 'flenb', 'fqc', 'fqcb', 'fqg', 'fqgb', 'lapl', 'lapk', 'xth', 'xsh', 'xden', 'aplen', 'xllp', 'xlm', 'xbng',
+                'xbna', 'dircb', 'dirbg', 'dirc', 'dirshg', 'moddep', 'dlc', 'xdty', 'dtya', 'dtyh', 'xddv', 'dvpk', 'fzb', 'fzhpb',
+                'fzhpo', 'fznp', 'fzlpb', 'fzlpo', 'cdon', 'dlhold', 'cdin', 'cddr', 'cdtl', 'cdtr', 'dml', 'dmr', 'cdfl', 'cdfr',
+                'cdgl', 'cdgr', 'cdmx', 'cdml', 'cdmr', 'cduk', 'xduk',
                 # (ahh_modes, src/native.cpp)
                 'mdm', 'mdn', 'mdmov', 'mdcmov', 'mdc0', 'mdc1', 'mdd0', 'mdd1',
                 # (nt*: results of ahh_taps, src/native.cpp)

@@ -9,6 +9,8 @@
 //     1.25 s   a 1 s log sweep 40 Hz ... 16 kHz (R slightly detuned, so L and R are not the same)
 //   A line "-1 mask" puts the signal on other channels of a surround input: bit 0 L, 1 R, 2 C, 3 LFE, 4 Ls ... (the even bits
 //   from 4 on = left: the L signal, C and LFE too; the others the R signal). The engine then knows that the input is surround.
+//   A line "-2 seconds" starts a change while it plays: the sliders after it are set at that time (from the next block on).
+//   A line "-3 hertz" plays a steady sine on both sides instead - a click or a zipper noise stands out against it.
 //   test/golden.py turns the output into a fingerprint and compares it with test/golden/.
 #include "engine.h"
 #include <cmath>
@@ -25,6 +27,13 @@ int render_main(int argc, char** argv) {
     }
     // the case: slider number and value per line
     std::vector<std::pair<int, double>> sl;
+    struct Change {   // a slider set while it plays
+        double time;
+        int slider;
+        double value;
+    };
+    std::vector<Change> changes;
+    double changeTime = -1.0, sine = 0.0;
     int fmt = 0, inputMask = 0;
     if (FILE* pf = std::fopen(argv[1], "r")) {
         int n;
@@ -32,6 +41,14 @@ int render_main(int argc, char** argv) {
         while (std::fscanf(pf, "%d %lf", &n, &v) == 2) {
             if (n == -1) {
                 inputMask = (int)v;
+                continue;
+            }
+            if (n == -2 || n == -3) {
+                (n == -2 ? changeTime : sine) = v;
+                continue;
+            }
+            if (changeTime >= 0) {
+                changes.push_back({ changeTime, n, v });
                 continue;
             }
             sl.push_back({ n, v });
@@ -71,6 +88,8 @@ int render_main(int argc, char** argv) {
         L[(size_t)(SR + SR / 4 + i)] += 0.4 * std::sin(ph);
         R[(size_t)(SR + SR / 4 + i)] += 0.3 * std::sin(ph * 1.01);
     }
+    if (sine > 0)
+        for (int i = 0; i < N; i++) L[(size_t)i] = R[(size_t)i] = 0.3 * std::sin(2 * M_PI * sine * i / SR);
 
     ahh::Engine e;
     e.setSampleRate(SR);
@@ -95,6 +114,8 @@ int render_main(int argc, char** argv) {
                     ib[(size_t)c][(size_t)i] = (c == 1 || (c > 4 && c % 2) ? R : L)[(size_t)(pos + i)];
         }
         ti.position = (double)pos / SR;
+        for (const Change& c : changes)
+            if (c.time * SR > pos - BS && c.time * SR <= pos) e.setSlider(c.slider, c.value);
         ti.beat = ti.position * 2;
         e.process(in.data(), out.data(), nc, nc, nf, ti);
         for (int i = 0; i < nf; i++)

@@ -50,4 +50,10 @@ private:
 // a single read
 double delayRead(const DelayLine& line, double delay, bool hq);
 
+// n (at most 32) samples in a row, the first one read delay samples before line.w; over the block the delay moves on to delayEnd.
+// Both delays at least n + 4 samples, and less than half a sample apart: the value in between is a blend of the two reads.
+// Rationale (2026-12-24, performance): the reverb of Channels has up to 120 lines. With one set of coefficients per block
+// the reads cost about a third of single ones.
+void delayReadBlock(const DelayLine& line, double delay, double delayEnd, double* out, int n);
+
 }   // namespace ahh

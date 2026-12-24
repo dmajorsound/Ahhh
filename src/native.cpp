@@ -50,12 +50,16 @@ inline double shadow(double x, double& state, double coef) {
 
 // Reads every audible tap from the input delay and filters it. The first nItd taps have their own time and head shadow at
 // each ear, the others sound the same at both. forSpeakers: also each tap once more without the ear cues.
-void hearTaps(const TapSet& s, const DelayLine& input, int n, int nItd, bool hqItd, bool forSpeakers, TapSound& out) {
+// own: the taps that belong to the one source alone (Channels: every input channel has its own of these); they hear
+// inputs[1], all others inputs[0].
+void hearTaps(const TapSet& s, const DelayLine* inputs, const double* own, int n, int nItd, bool hqItd, bool forSpeakers,
+              TapSound& out) {
     DelayReader reader;
     for (int t = 0; t < n; t++) {
         out.on[t] = (s.gainL[t] + s.gainR[t]) > 1e-07;
         if (!out.on[t]) continue;
         const bool itd = t < nItd;
+        const DelayLine& input = inputs[B(own[t]) ? 1 : 0];
         reader.read(input, s.delayL[t], itd && hqItd, &out.l[t]);
         if (itd) reader.read(input, s.delayR[t], hqItd, &out.r[t]);
         if (forSpeakers) reader.read(input, (s.delayL[t] + s.delayR[t]) * 0.5, false, &out.speaker[t]);
@@ -181,9 +185,9 @@ double Gen::ahh_taps(double wid) {
     const TapSet taps = { cdl, cdr, cgl,           cgr,           ca,          csm, at(m, g_lpl), at(m, g_lpr),
                           chl, chr, at(m, g_hdsl), at(m, g_hdsr), at(m, g_qlp) };
     TapSound s;
-    DelayLine input;
-    if (!delayLine(input, g_ibuf, g_maxin, wid)) return 0.0;
-    hearTaps(taps, input, n, nItd, true, pro, s);
+    DelayLine inputs[2];
+    if (!delayLine(inputs[0], g_ibuf, g_maxin, wid) || !delayLine(inputs[1], g_dbuf, g_maxin, wid)) return 0.0;
+    hearTaps(taps, inputs, at(m, g_cnk), n, nItd, true, pro, s);
 
     // the sums: [0] taps that are crossfaded with the old set, [1] the ones that are not (tSt)
     double dirl[2] = {}, dirr[2] = {}, erl[2] = {}, err[2] = {};
@@ -227,9 +231,9 @@ double Gen::ahh_xtaps(double wid) {
                           at(m, g_osm),   at(m, g_olpl),  at(m, g_olpr), at(m, g_ohl), at(m, g_ohr),
                           at(m, g_ohdsl), at(m, g_ohdsr), at(m, g_qlpo) };
     TapSound s;
-    DelayLine input;
-    if (!delayLine(input, g_ibuf, g_maxin, wid)) return 0.0;
-    hearTaps(taps, input, n, nItd, false, pro, s);
+    DelayLine inputs[2];
+    if (!delayLine(inputs[0], g_ibuf, g_maxin, wid) || !delayLine(inputs[1], g_dbuf, g_maxin, wid)) return 0.0;
+    hearTaps(taps, inputs, at(m, g_cnk), n, nItd, false, pro, s);
 
     double dirl = 0, dirr = 0, erl = 0, err = 0;
     double *directBus = at(m, g_qodr), *earlyBus = at(m, g_qoer);

@@ -45,6 +45,8 @@ void Engine::init() {
     g.v_srate = srate;
     g.v_pdc_delay = g.v_pdc_bot_ch = g.v_pdc_top_ch = g.v_pdc_midi = 0;
     g.S_init();
+    // (the memory of Channels here, not in the middle of the sound)
+    if (hostFormat > 0) g.channelRoom.prepare(srate, channels::kMax - 1);
     mustInit = false;
     mustSlider = true;
     gfxMustInit = true;

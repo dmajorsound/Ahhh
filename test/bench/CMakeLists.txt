@@ -20,6 +20,7 @@ juce_add_binary_data(BenchData NAMESPACE AhhData HEADER_NAME AhhData.h
 function(ahh_tool name main)
   juce_add_console_app(${name} PRODUCT_NAME "${name}")
   target_sources(${name} PRIVATE ${main} ${R}/src/JuceGfx.cpp ${R}/src/rt.cpp ${R}/src/delay.cpp ${R}/src/engine.cpp ${R}/src/native.cpp
+    ${R}/src/ChannelRoom.cpp ${R}/src/ChannelRoomScript.cpp
     ${R}/src/RoomLibrary.cpp ${R}/src/RoomMenu.cpp ${R}/src/RoomLinkView.cpp ${R}/src/ErrorLog.cpp
     ${R}/third_party/wdl/fft.c ${GEN})
   target_include_directories(${name} PRIVATE ${R}/src ${R}/gen ${R}/third_party/wdl)

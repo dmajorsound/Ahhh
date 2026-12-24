@@ -137,6 +137,20 @@ int shot_main(int argc, char** argv) {
             idle(2);
             frame(lx, ly, 1);
             idle(3);
+        } else if (a[0] == "drag" && a.size() >= 5) {
+            // "drag x y x2 y2 keys hold": pressed at x / y, moved to x2 / y2 in 10 steps, released (hold = 1: still pressed in
+            // the picture); keys: 4 = Ctrl/Cmd, 8 = Shift, 16 = Alt
+            const double x0 = a[1].getDoubleValue(), y0 = a[2].getDoubleValue();
+            const int cap = 1 + a[5].getIntValue();
+            lx = x0;
+            ly = y0;
+            idle(2);
+            for (int i = 0; i <= 10; i++) {
+                lx = x0 + (a[3].getDoubleValue() - x0) * i / 10.0;
+                ly = y0 + (a[4].getDoubleValue() - y0) * i / 10.0;
+                frame(lx, ly, cap);
+            }
+            if (a[6].getIntValue() == 0) idle(3);
         } else if (a[0] == "move") {
             lx = a[1].getDoubleValue();
             ly = a[2].getDoubleValue();

@@ -84,7 +84,7 @@ EEL traps that have bitten before:
 Build: `cmake -S test/bench -B test/bench/build -DCMAKE_BUILD_TYPE=Release && cmake --build test/bench/build -j8`
 (JUCE in `../juce`: `git clone --depth 1 https://github.com/juce-framework/JUCE.git ../juce`; first build ~15 min;
 more than -j4 can run out of memory). Binary: `test/bench/build/ahhtools_artefacts/Release/ahhtools`.
-- `ahhtools shot out.png W H dark "click x y;move x y;wheel x y notches;idle n;set slider value"` – screenshot; x/y in
+- `ahhtools shot out.png W H dark "click x y;move x y;drag x y x2 y2 keys hold;wheel x y notches;idle n;set slider value"` – screenshot; x/y in
   the 760-wide design space. Env: `AHH_TEST_SLIDERS="136:8"`, `AHH_TEST_HOSTFMT=8` (9.1.6 track), `AHH_TEST_NOBROWSER=1`, `AHH_TEST_TEXTLOG`.
 - `ahhtools perf fmt seconds [sliders.txt]` – load in % of one core (mean, p99, max).
 - `ahhtools hot fmt out.f64 amp [slider value]...` then `tools/twotone.py out.f64 channels` – distortion with a hot input

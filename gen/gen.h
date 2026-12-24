@@ -2012,6 +2012,8 @@ struct Gen : Runtime {
   double g_szoom = 0;
   double g_szpa0 = 0;
   double g_szpa1 = 0;
+  double g_szpcx = 0;
+  double g_szpcy = 0;
   double g_szpdrg = 0;
   double g_szpm0 = 0;
   double g_szpon = 0;

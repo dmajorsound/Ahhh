@@ -5264,7 +5264,7 @@ function PJ(x, y, z) ( qx = pX0 + x * pXs + y * pKX; qy = pY0 + y * pKY - z * pS
 // height, 0 the shape label). Its place is kept in screen pixels: the page can have another scale than the view
 function szpopen(m, x, y)
 (
-  szpOn = 1; szpSel = m; szpT = time_precise(); szpDrg = 0; szpPx = gox + x * gs; szpPy = goy + y * gs;
+  szpOn = 1; szpSel = m; szpT = time_precise(); szpDrg = 0; szpCx = mouse_x; szpCy = mouse_y; szpPx = gox + x * gs; szpPy = goy + y * gs;
 );
 // ROOM CORNERS in the 3D view: the two lower front corners (1 = left, 2 = right) within 8 px, or 0
 function cornerhit() local(d1, d2)
@@ -18724,7 +18724,8 @@ function szpdraw() local(w, h, i, x, y, bw, on, hv, a, a0, a1, t, sq, kx, ky, vx
       sprintf(#szps, "%.2f m", i == 0 ? roomW : (i == 1 ? roomD : roomH)); col(cTEXT, 1); gfx_setfont(2);
       txt(#szps, vx + 33, y + 136, 1);
       // a click on the field - or the second click of a double-click on the measure in the plan
-      (click && hv) || (click && szpSel == i + 1 && time_precise() - szpT < 0.5) ? (
+      (click && hv) || (click && szpSel == i + 1 && time_precise() - szpT < 0.5
+          && abs(mouse_x - szpCx) + abs(mouse_y - szpCy) < 8) ? (
         szpSel = i + 1; vedopen(321 + i, #szps); click = 0;
       );
       vedit == 321 + i ? vedplace(vx + 33, y + 136, 66);

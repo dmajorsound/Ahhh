@@ -4569,7 +4569,9 @@ function pgopen(id, cw, ch, bodyh, tt, dyn) local(ih, iw, re)
   // (the help page has its two buttons there)
   id != 1 ? (
     col(cMUTED, 1); gfx_setfont(13);
-    txt(pgMax > 0 ? "wheel = scroll  ·  × or Esc = close" : "× or Esc = close", pgCX + cw - 40, pgCY + 22, 2);
+    // (Esc reaches the window only with the shortcuts on, see SHORTCUTS)
+    keysOn ? txt(pgMax > 0 ? "wheel = scroll  ·  × or Esc = close" : "× or Esc = close", pgCX + cw - 40, pgCY + 22, 2)
+        : ( pgMax > 0 ? txt("wheel = scroll", pgCX + cw - 40, pgCY + 22, 2); );
   );
   col(cHAIR, 1); LN(pgCX + 12, pgBY - 1, pgCX + cw - 12, pgBY - 1);
   // the body into image 2: page coordinates, its top left = (pgCX, pgBY); the mouse moves with the scroll
@@ -4600,7 +4602,7 @@ function pgclose() local(bx, th, by, xx, xy)
   // the round × on the top right corner (as on the zoom windows)
   xx = pgCX + pgCW - 16; xy = pgCY + 16; pgXh = sqr(mx - xx) + sqr(my - xy) <= 110;
   closex(xx, xy);
-  pgXh ? ( tipon = 1; tipforce = 0; tipstr = "Close (Esc)"; tipx = xx - 30; tipy = xy + 22; );
+  pgXh ? ( tipon = 1; tipforce = 0; tipstr = "Close (key Esc)"; tipx = xx - 30; tipy = xy + 22; );
   // the page's screen place for the click test at the start of the next frame
   pwX0 = gox + pgCX * gs; pwX1 = pwX0 + pgCW * gs; pwY0 = goy + pgCY * gs; pwY1 = pwY0 + pgCH * gs;
   pxX = gox + xx * gs; pxY = goy + xy * gs; pxR = 10 * gs; pbY0 = goy + pgBY * gs; pbY1 = pbY0 + pgBH * gs;
@@ -4612,11 +4614,13 @@ function kovldraw() local(cw, ovch, cx, cy, c1, c2, y, ovkw, ovdw)
 // page and body heights are fixed values that must fit the rows below (25 px per row): two columns 577 / 523, one column 1006 /
 // 952 (+ 4 mouse rows)
   cw = min(WT - 24, 720); c2 = cw >= 560; ovch = min(c2 ? 577 : 1006, HT - 24);
-  pgopen(2, cw, ovch, c2 ? 523 : 952, "Keys and mouse", 0) ? (
+  pgopen(2, cw, ovch, c2 ? 523 : 952, "Keys and mouse", keysOn) ? (
   cx = pgCX; cy = pgBY - 44;
   ovdw = c2 ? cw / 2 - 30 : cw - 40; ovkw = c2 ? 108 : 120;
   c1 = cx + 20; y = cy + 58;
-  col(cTEXT, 1); gfx_setfont(2); txt("Keyboard", c1, y, 0); y += 24;
+  col(cTEXT, 1); gfx_setfont(2); txt("Keyboard", c1, y, 0);
+  !keysOn ? ( gfx_setfont(13); col(cMUTED, 1); txt("off – every key goes to the DAW", c1 + ovdw, y, 2); );
+  y += 24;
   krow(c1, y, "1 … 9", "Tabs: open tab 1 … 9 · else snapshot 1 … 8", ovkw, ovdw); y += 25;
   krow(c1, y, "Shift + 1 … 8", "Tabs: snapshot 1 … 8 · else 9 … 16", ovkw, ovdw); y += 25;
   krow(c1, y, "Arrows", "Move the listener 10 cm (Shift: 2 cm)", ovkw, ovdw); y += 25;
@@ -4656,6 +4660,16 @@ function kovldraw() local(cw, ovch, cx, cy, c1, c2, y, ovkw, ovdw)
   krow(c1, y, "Alt + click", "Section heading: fold / open all", ovkw, ovdw); y += 25;
   );
   pgclose();
+  // SHORTCUTS switch in the page's fixed head
+  // Rationale (2026-12-24, Bernd's request: "prevent Ahh window from grabbing focus"): the window leaves the keyboard to the
+  // DAW, so space, the number pad and all its key commands work without a click back. Ahh's own shortcuts need the keyboard and
+  // are therefore off at first. Rejected: removing them (some users want them), and taking the focus but handing on only the
+  // unused keys (digits, letters and arrows are key commands in most DAWs too).
+  gfx_setfont(5); ksx = pgCX + 20 + tws("Keys and mouse") + 18;
+  chip(ksx, pgCY + 13, 132, 18, keysOn ? "Ahh shortcuts: on" : "Ahh shortcuts: off", keysOn, cTEXT);
+  tipbox(ksx, pgCY + 13, 132, 18, keysOn ? "On: after a click in the window the keys below work in Ahh, all others go to the DAW"
+      : "Off: every key goes to the DAW, also after a click in this window – only text entry uses the keyboard");
+  ksX0 = gox + ksx * gs; ksX1 = ksX0 + 132 * gs; ksY0 = goy + (pgCY + 13) * gs; ksY1 = ksY0 + 18 * gs;
 );
 // Draws a rotary knob (0 = up, 270 deg) with value text vs and name nm, handles hover, wheel and value entry; returns new
 // position 0..1, sets kchg.
@@ -5530,8 +5544,8 @@ function atlab(x, y, ux, uy, lab, hot, hgt) local(w, h, t, vx, vy, d, cx2, cy2, 
 // the source pill and an Options chip, the switches used now and then in the Options row; its state is bit 2 of vopt[71] (new
 // bit, not a new slot: old projects keep their meaning).
 // vopt[71] from the three view switches it holds: bit 0 = labels hidden (hidetx), bit 1 = loudspeakers hidden (spkHid),
-// bit 2 = the options row under the Stage View open (stgOpt)
-function v71set() ( vopt[71] = (hidetx ? 1 : 0) + (spkHid ? 2 : 0) + (stgOpt ? 4 : 0); );
+// bit 2 = the options row under the Stage View open (stgOpt), bit 3 = Ahh's own shortcuts on (keysOn)
+function v71set() ( vopt[71] = (hidetx ? 1 : 0) + (spkHid ? 2 : 0) + (stgOpt ? 4 : 0) + (keysOn ? 8 : 0); );
 // OPTIONS ROW of the Stage View (open: stgOpt): where its four groups sit - Handles, Doppler, the ring + Snap spk
 // (surround), Snap / Link / Lock (Expert) - left to right from the pill's left edge, a new row above when one does not fit
 // into the width w. OFL[0 ... 3]: x of each group (from the left edge), OFL[4 ... 7]: its row (0 = just above the pill).
@@ -9505,7 +9519,7 @@ function sechdr(id, s, x, y, c) local(m, op, ax, ay, hw, vi, head, colm, anyo)
       );
       zhit ? (
         tipon = 1; tipforce = 0;
-        tipstr = szoom == id ? "Back to all sections (Esc or key Z)"
+        tipstr = szoom == id ? "Back to all sections (key Esc or Z)"
             : "Zoom: this section alone, larger (key Z with the mouse over it)";
         tipx = zx; tipy = ay + 16;
       );
@@ -9893,7 +9907,7 @@ function tabrow() local(n, i, id, q, x, w, on, act, c, hit, dhit, shit, cy, sq, 
     click = 0; ) : (
     click && hit ? ( vopt[46] = id; click = 0; ); ); );
     shit ? ( tipon = 1; tipforce = 0; tipx = sx + 8; tipy = TBY - 12;
-      tipstr = soloM == sq ? "Solo on – click to end it (or Esc)"
+      tipstr = soloM == sq ? "Solo on – click to end it (key Esc)"
           : (sq == 1 ? "Solo: only the source model – no delay, no room. Monitor only, not saved, ends when the window closes"
         : (sq == 2 ? "Solo: only the echoes of the delay – no source, no room. Monitor only, not saved, ends when the window closes" : "Solo: only the room – reflections and reverb, no direct sound, no delay. Monitor only, not saved, ends when the window closes"));
         ) : (
@@ -9908,8 +9922,8 @@ function tabrow() local(n, i, id, q, x, w, on, act, c, hit, dhit, shit, cy, sq, 
     ) : (
     hit ? (
       tipon = 1; tipx = x + w / 2; tipy = TBY - 12;
-      tipstr = sq > 0 ? "Open this module · Shift+click = solo · keys 1 … 9 open the tabs, [ and ] = previous / next"
-          : "Open this module · keys 1 … 9 open the tabs, [ and ] = previous / next";
+      tipstr = sq > 0 ? "Open this module · Shift+click = solo (keys 1 … 9 open the tabs, [ and ] = previous / next)"
+          : "Open this module (keys 1 … 9 open the tabs, [ and ] = previous / next)";
     );
     ); );
     x += w + 3;
@@ -9926,7 +9940,7 @@ function tabrow() local(n, i, id, q, x, w, on, act, c, hit, dhit, shit, cy, sq, 
     col(cAMB, 1); RR(x, cy - 8, stpwT, 16, 8); col(0xFFFFFF, 1); gfx_setfont(6); txt(#stp, x + 9, cy, 0);
     LNW(x + stpwT - 13, cy - 2.5, x + stpwT - 8, cy + 2.5, 1.3); LNW(x + stpwT - 13, cy + 2.5, x + stpwT - 8, cy - 2.5, 1.3);
     click && inbox(x, cy - 9, stpwT, 18) ? ( soloM > 0 ? ( soloM = 0; ) : ( vopt[18] = 0; ); click = 0; );
-    tipbox(x, cy - 9, stpwT, 18, soloM > 0 ? "Solo: only this module is heard – click to end it (or Esc). Monitor only: not saved, ends when the window closes" : "Hear: only a part of the room sound plays (set in Room) – click: all three again");
+    tipbox(x, cy - 9, stpwT, 18, soloM > 0 ? "Solo: only this module is heard – click to end it (key Esc). Monitor only: not saved, ends when the window closes" : "Hear: only a part of the room sound plays (set in Room) – click: all three again");
   );
   // latency readout: the limiter looks 1.5 ms ahead - always on, reported to REAPER (it compensates)
   sprintf(#tlat, "Latency %.1f ms", pdc_delay / srate * 1000); gfx_setfont(7);
@@ -11607,8 +11621,11 @@ rlkUn ? ( urlink(); rlkUn = 0; );
     hlpon && click && mouse_x >= hkX0 && mouse_x < hkX1 && mouse_y >= hkY0 && mouse_y < hkY1 ? ( hlpon = 0; kovl = 1; ) : (
     hlpon && click && mouse_x >= mnX0 && mouse_x < mnX1 && mouse_y >= hkY0 && mouse_y < hkY1 ? (
       mango = 1; click = 0;
+    ) : (
+    kovl && click && mouse_x >= ksX0 && mouse_x < ksX1 && mouse_y >= ksY0 && mouse_y < ksY1 ? (
+      keysOn = !keysOn; v71set();
     ) : ( pgClk = click; );
-    ); );
+    ); ); );
   click = 0; rclick = 0; mouse_wheel = 0;
 );
 (kovl || hlpon) && mouse_wheel != 0 ? ( pgSc = min(max(pgSc - mouse_wheel / 120 * 40, 0), pgMax); mouse_wheel = 0; );
@@ -12455,6 +12472,7 @@ vedSeen = 0;                              // set again by the control that owns 
 // 0 System (the computer's light / dark setting), 1 Dark, 2 Light
 thmode = floor(vopt[70] + 0.5); darkmode = thmode == 1 ? 1 : (thmode == 2 ? 0 : sysdark >= 0.5); vopt[4] = darkmode;
 hidetx = floor(vopt[71] + 0.5) & 1; spkHid = (floor(vopt[71] + 0.5) & 2) > 0; stgOpt = (floor(vopt[71] + 0.5) & 4) > 0;
+keysOn = (floor(vopt[71] + 0.5) & 8) > 0;
 cCTLon = 0; monoOn = !basic && vopt[7] >= 0.5;   // black & white: Expert only
 wlift = darkmode ? 60 : 0;   // dark mode: the wall shading of the room view a little lighter
 // black & white: own high-contrast palette (pure black / white, light gray sections) instead of grayed colors
@@ -14575,7 +14593,7 @@ function hlpdraw() local(cw, two, cx, cy, hpch, x1, x2, w1, y, ya, yb)
   y += hlpsec(x2, y, w1, "Surround and Dolby Atmos", "The switch beside the logo: Stereo, or a surround format – 5.1, 7.1 or a format for Dolby Atmos® (5.1.2 … 9.1.6). The track needs that many channels; when it has fewer (or is set to another surround format), a note under the switch says what to do. The Stage View shows every loudspeaker (ear level on the ring, height loudspeakers on the dashed inner ring), Output has a meter and a level field for each channel. Speakers (top left in the Stage View) hides the loudspeakers in the drawing. Delay in surround (Expert, the Surround row of the Delay module): front / rear / around / above place the width of the echoes; travel sends every repeat to the next loudspeaker of a pattern – Circle, Front to back, Corners, Spiral up … (the presets under Presets > Surround).");
   y += hlpsec(x2, y, w1, "Into a Dolby Atmos mix", "A Dolby Atmos bed is 7.1.2 at most – so 7.1.2 goes into the bed as it is. The other height formats need the bed plus static objects for the loudspeakers the bed does not have (the format list shows how many): 9.1.6 = a 7.1.2 bed + Lw, Rw, Ltf, Rtf, Ltr, Rtr as objects at their loudspeaker positions. For students: 7.1.2 is the simple choice – no object routing.");
   y += hlpsec(x2, y, w1, "Layout", "Drag the edges and corners of the modules and the column divider. Tabs: drag the corner of the module = larger / smaller (double-click = automatic), the bar over the tabs = height of the Stage View, Fit = the module as large as the window allows. Fit all = every module in the window, Lock GUI = the layout stays. V hides the Stage View, the magnifier enlarges a module – or key Z: in Tabs the open module, in All / Fit the module or the Stage View under the mouse (Z again or Esc = back).");
-  y += hlpsec(x2, y, w1, "Most used keys", "1 … 9 tabs (Tabs view) or snapshots  ·  Ctrl/Cmd+Z undo  ·  arrows move the listener  ·  [ ] tabs  ·  0 Tabs / All  ·  Z zoom  ·  V Stage View  ·  Esc closes  ·  hold Ctrl/Cmd = help text under the mouse  ·  ? every key");
+  y += hlpsec(x2, y, w1, "Most used keys", "Off at first, the DAW gets every key: switch them on under All keys and mouse actions.  ·  1 … 9 tabs (Tabs view) or snapshots  ·  Ctrl/Cmd+Z undo  ·  arrows move the listener  ·  [ ] tabs  ·  0 Tabs / All  ·  Z zoom  ·  V Stage View  ·  Esc closes  ·  hold Ctrl/Cmd = help text under the mouse  ·  ? every key");
   yb = max(ya, y) + 4;
   // trademark notice, full width at the end of the page
   col(cDIM2, 1); gfx_setfont(7);
@@ -15043,8 +15061,8 @@ click && zrh ? (
 );
 zrh ? (
   tipon = 1; tipforce = 0;
-  tipstr = zoomv ? "Back to the normal view (Esc or key Z)"
-      : "Zoom: the Stage View alone, over the whole window (All / Fit: key Z with the mouse over it)";
+  tipstr = zoomv ? "Back to the normal view (key Esc or Z)"
+      : "Zoom: the Stage View alone, over the whole window (key Z with the mouse over it in All / Fit)";
   tipx = ZBX; tipy = vay + 16;
 );
 // (the fold-all arrows are gone - Alt+click on a heading folds / opens everything)
@@ -16478,7 +16496,7 @@ function gfxpM() local(x0, w0, y0, mtq, pat, mvs, ctr, k, cy, bx, bw, nf, kx, by
       );
       tipbox(tmbBx, tmbY + 5, tmbBw, 15, "Click = type the tempo in BPM (20 … 300) – the motion and the delay play at it");
       tmbCh = closex(tmbX + tmbW - 13, tmbY + 12); click && tmbCh ? ( tmbOn = 0; click = 0; );
-      tmbCh ? tipbox(tmbX + tmbW - 22, tmbY + 3, 18, 18, "Close the tempo tools (Esc)");
+      tmbCh ? tipbox(tmbX + tmbW - 22, tmbY + 3, 18, 18, "Close the tempo tools (key Esc)");
       // TAP (left)
       tmbTy = tmbY + 24; tmbTh = tmbH - 30; tmbTw = min(160, (tmbW - 24) * 0.3); tmbNow = time_precise();
       click && inbox(tmbX + 8, tmbTy, tmbTw, tmbTh) ? (
@@ -17571,7 +17589,7 @@ loop(stn,
   LNW(stpx + stpw - 13, fsC - 2.5, stpx + stpw - 8, fsC + 2.5, 1.3);
   LNW(stpx + stpw - 13, fsC + 2.5, stpx + stpw - 8, fsC - 2.5, 1.3);
   click && inbox(stpx, fsY + 3, stpw, 18) ? ( soloM > 0 ? ( soloM = 0; ) : ( vopt[18] = 0; ); click = 0; );
-  tipbox(stpx, fsY + 3, stpw, 18, soloM > 0 ? "Solo: only this module is heard – click to end it (or Esc). Monitor only: not saved, ends when the plugin window closes" : "Hear: only a part of the room sound plays (set in Reverb) – click: all three again. This one is saved with the project");
+  tipbox(stpx, fsY + 3, stpw, 18, soloM > 0 ? "Solo: only this module is heard – click to end it (key Esc). Monitor only: not saved, ends when the plugin window closes" : "Hear: only a part of the room sound plays (set in Reverb) – click: all three again. This one is saved with the project");
 );
 // A / B COMPARE: B starts as a copy of what you hear (A); change B, then switch. Loudness match: B is played as loud as A.
 abx = WT - stRm - lkw - 10 - fitw - (stpw > 0 ? stpw + 10 : 0) - abw;
@@ -18750,7 +18768,7 @@ zxbOn && ((szoom && !tabm) || zoomv) && !rsave && !snedit && !snctx && !hlpon &&
   gfx_line(zxbX - zxk + 1, zxbY - zxk, zxbX + zxk + 1, zxbY + zxk, 1);
   gfx_line(zxbX - zxk + 1, zxbY + zxk, zxbX + zxk + 1, zxbY - zxk, 1);
   zxbH ? (
-    tipon = 1; tipforce = 0; tipstr = "Close the zoom (Esc)"; tipx = (zxbX - 150 * gsN - gox) / gs;
+    tipon = 1; tipforce = 0; tipstr = "Close the zoom (key Esc)"; tipx = (zxbX - 150 * gsN - gox) / gs;
     tipy = (zxbY + 14 * gsN - goy) / gs;
   );
   zxbH && click ? ( szoom = 0; zoomv = 0; click = 0; );
@@ -18768,9 +18786,26 @@ vedit ? (
 vedJust = 0;
 vedPend ? ( vedPAge += 1; vedPAge > 2 ? ( vedPend = 0; vedPAge = 0; ); ) : ( vedPAge = 0; );   // nobody took the value
 // ---- tooltip (drawn last, on top) ----
+// A tip without its shortcut: copies s to #tipk and leaves out " (key ...)" - for as long as the shortcuts are off (keysOn)
+// Rationale (2026-12-24, with the keyboard left to the DAW): one place instead of two texts for each of the tips; so a
+// shortcut in a tip is always written as "(key ...)" or "(keys ...)".
+function tipnokeys(s) local(i, n, c, skip)
+(
+  strcpy(#tipk, ""); n = strlen(s); i = 0; skip = 0;
+  loop(n,
+    c = str_getchar(s, i);
+    c == ' ' && str_getchar(s, i + 1) == '(' && str_getchar(s, i + 2) == 'k' && str_getchar(s, i + 3) == 'e'
+        && str_getchar(s, i + 4) == 'y' ? skip = 1;
+    !skip ? ( sprintf(#tipc, "%c", c); strcat(#tipk, #tipc); );
+    c == ')' ? skip = 0;
+    i += 1;
+  );
+  #tipk;
+);
 tipon && (tipShow || tipforce) && (!(mouse_cap & 1) || tipforce) ? (   // tipShow = Tips on, or Ctrl/Cmd held
   !lasttip ? tipstart = time_precise();
   cfade = min(1, (time_precise() - tipstart) / FADET);
+  !keysOn ? tipstr = tipnokeys(tipstr);
   gfx_setfont(4); tw = min(tws(tipstr) + 14, WT - 12);
   tipl = min(max(tipx - tw / 2, 6), WT - 6 - tw);
   tipy = min(tipy, HT - 30);   // never glued to the bottom edge (footer line)
@@ -18910,6 +18945,9 @@ lgpan && lgn > 0 && dofull && !zoomv && (!szoom || tabm) ? (
 );   // (a page that stands still is kept in the frame)
 kovl && dofull ? ( tipon = 0; kovldraw(); );
 kovlw = kovl; hlpw = hlpon; snctxw = snctx;   // (the frame after closing a page or menu is a full one too)
+// WHAT THE WINDOW NEEDS THE KEYBOARD FOR (AhhEditor::syncKeyboard): 0 nothing - it belongs to the DAW, 1 typing (a value, a
+// name), 2 the room menu's empty search (typing starts the search, space still belongs to the DAW), 3 the shortcuts
+keywant = snedit || vedit || rsave ? 1 : (rmenu ? (rqlen > 0 ? 1 : 2) : (keysOn ? 3 : 0));
 // ---- notify REAPER about this frame's gesture changes (one call per frame keeps the touch alive) ----
 // reflectors changed in the GUI (knobs, handles, setups, undo, snapshots, A/B) -> their sliders + automation (touch while the
 // mouse is held)

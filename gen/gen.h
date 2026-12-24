@@ -933,6 +933,8 @@ struct Gen : Runtime {
   double g_kdim = 0;
   double g_kdrag = 0;
   double g_ke = 0;
+  double g_keyson = 0;
+  double g_keywant = 0;
   double g_kf0 = 0;
   double g_klw = 0;
   double g_klw0 = 0;
@@ -960,6 +962,10 @@ struct Gen : Runtime {
   double g_ksc = 0;
   double g_ksp = 0;
   double g_ksx = 0;
+  double g_ksx0 = 0;
+  double g_ksx1 = 0;
+  double g_ksy0 = 0;
+  double g_ksy1 = 0;
   double g_kvf = 0;
   double g_kvf0 = 0;
   double g_kw = 0;
@@ -2952,6 +2958,7 @@ struct Gen : Runtime {
   double F_thgeo();
   double F_tileicon(double, double, double);
   double F_tipbox(double, double, double, double, double);
+  double F_tipnokeys(double);
   double F_tnc(double);
   double F_tnname(double);
   double F_tnr(double);

@@ -56,6 +56,8 @@ EEL traps that have bitten before:
 - Names are case-insensitive: `omH` = `omh`, `stB` = `stb`. Check a new name with `grep -ic "\bname\b" jsfx/Ahh.jsfx`.
 - `==` and `!=` compare with a 1e-5 tolerance; use `===` / `!==` for exact.
 - A `//` comment in the middle of a line swallows the rest of it. Count parentheses in long ternary chains.
+- The keyboard belongs to the DAW: a view that needs typing must set `keywant` (end of `@gfx`, see `AhhEditor::syncKeyboard`).
+  Shortcuts in tips are written `(key X)`, so they disappear while the shortcuts are off.
 - A function must be defined above its first use (`check_order.py`).
 - One function may serve the audio thread and the window (no `g_` / `a_` copies any more), as long as every local is
   assigned before it is read (`check_threads.py`).

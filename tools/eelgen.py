@@ -379,6 +379,8 @@ HOST_VISIBLE = {'inch', 'hostfmt', 'vopt', 'updav', 'updgo', 'sysdark', 'fbw', '
                 'offl', 'tpr', 'qo',
                 # (linked rooms: src/RoomLinkView.cpp, src/PluginProcessor.cpp)
                 'rlkmax', 'rlkb', 'rlkn', 'rlktot', 'rlkrev', 'rlkun', 'rlkmo', 'rlkdx', 'rlkdy', 'rlkdz', 'rlklis',
+                # (who gets the keyboard: AhhEditor::syncKeyboard)
+                'keywant',
                 # (My rooms: ahh_rooms, src/RoomMenu.cpp)
                 'urb', 'uro', 'urm', 'url', 'urnew', 'urver',
                 # (ahh_modes, src/native.cpp)

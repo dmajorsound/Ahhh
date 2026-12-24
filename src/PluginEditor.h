@@ -44,10 +44,7 @@ public:
     // every mouse event only updates what the script reads (mouse_x, mouse_y, mouse_cap); it reacts in its next frame
     void mouseMove(const juce::MouseEvent& e) override { mouse(e); }
     void mouseDrag(const juce::MouseEvent& e) override { mouse(e); }
-    void mouseDown(const juce::MouseEvent& e) override {
-        grabKeyboardFocus();
-        mouse(e);
-    }
+    void mouseDown(const juce::MouseEvent& e) override { mouse(e); }
     void mouseUp(const juce::MouseEvent& e) override { mouse(e, true); }
     void mouseEnter(const juce::MouseEvent& e) override {
         gfx.mouseInside = true;
@@ -70,6 +67,13 @@ private:
     void runScriptRequests();
     void repaintChanges(double scale);
     void mouse(const juce::MouseEvent& e, bool up = false);
+
+    // what the window needs the keyboard for, as the script last said it (its keywant, same numbers)
+    enum class Keys { none, typing, emptySearch, shortcuts };
+    Keys keys = Keys::none;
+    void syncKeyboard();
+    bool usesKey(const juce::KeyPress& k) const;
+
     double scale() const;   // device pixels per point the script draws at (1 unless it asked for HiDPI)
 
     AhhProcessor& proc;

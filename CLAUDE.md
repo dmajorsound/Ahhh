@@ -35,6 +35,8 @@ the plugin, the code and the commits in American English.
 - `test/` – reference cases (`cases/` stereo, `cases51/` 5.1), test host (`host/`), test tools (`bench/`, see below).
 - `src/RoomLibrary` / `RoomMenu` – My rooms, one file for all projects. `src/RoomLink` / `RoomLinkView` – linked rooms: tracks
   of a group (slider167) share room and listener. Self-tests: `ahh_rooms_test`, `ahh_link_test` (in the GitHub build).
+- `src/ChannelRoom` – Input "Channels" (slider168, 5.1 … 9.1.6): every channel of a surround input has its own direct sound,
+  first reflections and tail feed; the places come from the script (`cngeo`, `cnplace`). Off = costs nothing.
 - `src/ErrorLog.cpp` – the log behind the red note in the footer (crashes, invalid output, unreadable states; export
   for support@dmajorsound.com). Self-test: `ahh_log_test` (in the GitHub build). Screenshots: `AHH_TEST_LOG` in `ahhtools shot`.
 - `installer/` – macOS pkg/dmg and Windows Inno Setup; `release_notes.md`.
@@ -89,7 +91,8 @@ more than -j4 can run out of memory). Binary: `test/bench/build/ahhtools_artefac
 - `ahhtools perf fmt seconds [sliders.txt]` – load in % of one core (mean, p99, max).
 - `ahhtools hot fmt out.f64 amp [slider value]...` then `tools/twotone.py out.f64 channels` – distortion with a hot input
   (`GUARD=1` = Input Guard on).
-- `ahhtools render case.txt out.f64` – one reference case (built-in 3 s test signal), used by `test/golden.py`.
+- `ahhtools render case.txt out.f64` – one reference case (built-in 3 s test signal), used by `test/golden.py`. Lines
+  `-2 seconds` = the lines after it change at that time while it plays, `-3 hertz` = a steady sine as the input.
 - `ahhbench` – time per frame of the window while the mouse drags.
 - C++ in `src/`, `test/` and `tests/` is formatted with `clang-format -i` (rules in `.clang-format`; not `gen/`).
 Formats: 0 stereo, 1 5.1, 2 7.1, 3 5.1.2, 4 5.1.4, 5 7.1.2, 6 7.1.4, 7 9.1.4, 8 9.1.6 (slider 136).

@@ -11,7 +11,7 @@ R="$1"; OUT="${2:-/tmp/ahh_scales}"; HERE="$(cd "$(dirname "$0")" && pwd)"
 [ -x "$R" ] || { echo "usage: $0 <ahhtools> [out dir]"; exit 1; }
 rm -rf "$OUT"; mkdir -p "$OUT"
 L="click 687 16"; E="click 204 17"; F="click 136 17;click 150 205"; P="click 316 19;click 601 46"
-# name | track format (0 = stereo) | clicks
+# name | track format (0 = stereo) | clicks | input channels (Channels: a surround input; none = a stereo source)
 VIEWS=(
   "basic|0|idle 2"
   "basic3d|0|click 655 110"
@@ -35,14 +35,20 @@ VIEWS=(
   "linked916|8|$F;set 167 1"
   "linked51|1|click 115 17;set 167 1;$E;click 295 268"
   "linked_all|0|set 167 1;$E;click 180 33"
+  "channels51|1|set 136 1|6"
+  "channels51_expert|1|set 136 1;$E|6"
+  "channels51_learn|1|set 136 1;click 238 17|6"
+  "channels916_all|8|set 136 8;$E;click 180 33|16"
+  "channels916_delay|8|set 136 8;$E;set 65 1;click 205 301|16"
+  "channels916_3d|8|set 136 8;$E;click 234 53|16"
 )
 # linked rooms (slider 167): the other tracks of the group, two of them at the same place
 export AHH_TEST_LINK="Dialogue 1;Foley 1.2 3.1;Atmo 4.4 4.1;Steps 4.4 4.1"
 for S in ${SCALES:-100 125 150 200}; do
   W=$((760 * S / 100)); H=$((574 * S / 100))
   for V in "${VIEWS[@]}"; do
-    IFS='|' read -r N FMT C <<< "$V"
-    AHH_TEST_HOSTFMT=$FMT AHH_TEST_NOBROWSER=1 AHH_TEST_TEXTLOG="$OUT/${N}_$S.txt" \
+    IFS='|' read -r N FMT C INCH <<< "$V"
+    env ${INCH:+AHH_TEST_INCH=$INCH} AHH_TEST_HOSTFMT=$FMT AHH_TEST_NOBROWSER=1 AHH_TEST_TEXTLOG="$OUT/${N}_$S.txt" \
       "$R" shot "$OUT/${N}_$S.png" $W $H ${DARK:-0} "$C;idle 6" >/dev/null 2>&1 || echo "FAILED $N $S"
   done
 done

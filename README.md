@@ -74,7 +74,7 @@ All tests run on a Linux machine without a DAW. They do not replace listening in
   `test/refrender.cpp`) and through the generated C++ (`test/natrender.cpp`); the two must be bit-identical.
 - `test/bench/` – `ahhtools shot` (screenshot of the window without a host), `ahhtools perf` (CPU load),
   `ahhtools hot` (distortion with a hot input) and `ahhbench` (time per frame of the window).
-- `tools/check_scales.sh` – draws 22 views at 100, 125, 150 and 200 % and checks them for overlapping or cut texts
+- `tools/check_scales.sh` – draws 28 views at 100, 125, 150 and 200 % and checks them for overlapping or cut texts
   (`tools/check_layout.py`).
 - `test/host/` – a small VST3 host: null test through the built plug-in, state round trip, the editor on screen.
 

@@ -48,7 +48,7 @@ jobs:
     # without it.
     # builds the test tools (the engine and the window code without a host) and runs the two checks that need them:
     #   test/golden.py        every reference case (stereo, 5.1, 7.1, Atmos) against the frozen sound in test/golden/
-    #   check_scales.sh       22 views at 100 / 125 / 150 / 200 %, light and dark: no new overlapping or cut texts
+    #   check_scales.sh       28 views at 100 / 125 / 150 / 200 %, light and dark: no new overlapping or cut texts
     #                         (the findings in test/layout_known.txt were looked at and accepted)
     # A release is only published when this job passes.
     runs-on: ubuntu-latest

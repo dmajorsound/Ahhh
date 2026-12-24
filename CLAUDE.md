@@ -74,7 +74,7 @@ EEL traps that have bitten before:
   Bernd's OK). `test/runcases.sh` compared the generated C++ with the script in ysfx (stereo and 5.1); it cannot load the script any
   more, because the script calls native functions (`ahh_taps`, `dlyreadhq`, ...) that only the plug-in has.
 - Layout: draw the views with `ahhtools shot` and `AHH_TEST_TEXTLOG`, then `python3 tools/check_layout.py logs/*.txt` (no
-  overlaps, no cut texts). `tools/check_scales.sh <ahhtools>` does 22 views at 100/125/150/200 % (`DARK=1` for the dark
+  overlaps, no cut texts). `tools/check_scales.sh <ahhtools>` does 28 views at 100/125/150/200 % (`DARK=1` for the dark
   look; `KNOWN=test/layout_known.txt` fails only on findings not looked at and accepted before). Also look at the
   screenshots yourself – Bernd wants a double check for design and text errors, in every module, tab and window,
   light and dark. Light mode is WHITE, never gray (header and footer stay gray).

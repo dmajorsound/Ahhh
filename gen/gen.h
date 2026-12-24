@@ -1066,6 +1066,7 @@ struct Gen : Runtime {
   double g_linksl = 0;
   double g_lkb = 0;
   double g_lkt = 0;
+  double g_lktx = 0;
   double g_lkw = 0;
   double g_lkwho = 0;
   double g_lma = 0;
@@ -2036,6 +2037,7 @@ struct Gen : Runtime {
   double g_tbh = 0;
   double g_tbo = 0;
   double g_tboff = 0;
+  double g_tbtight = 0;
   double g_tbw = 0;
   double g_tbx = 0;
   double g_tbx0 = 0;
@@ -2643,6 +2645,7 @@ struct Gen : Runtime {
   double F_itip(double, double, double, double, double, double);
   double F_kbrow();
   double F_keepfit(double, double, double);
+  double F_keybicon(double, double);
   double F_kfit(double);
   double F_kmap(double, double, double, double);
   double F_knob(double, double, double, double, double, double, double);

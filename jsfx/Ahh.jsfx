@@ -9261,6 +9261,18 @@ function padlock(cx, cy, lk)
              );
              SDDRAW(1.05);
 );
+// keyboard icon (cx, cy = center), 12 x 8: the case, a row of keys, the space bar
+function keybicon(cx, cy) local(k)
+(
+  SDB0();
+  SDSEG(cx - 4.6, cy - 4, cx + 4.6, cy - 4); SDSEG(cx + 4.6, cy + 4, cx - 4.6, cy + 4);
+  SDSEG(cx - 6, cy - 2.6, cx - 6, cy + 2.6); SDSEG(cx + 6, cy - 2.6, cx + 6, cy + 2.6);
+  SDARC(cx - 4.6, cy - 2.6, 1.4, -0.5 * $pi, 0); SDARC(cx + 4.6, cy - 2.6, 1.4, 0, 0.5 * $pi);
+  SDARC(cx + 4.6, cy + 2.6, 1.4, 0.5 * $pi, $pi); SDARC(cx - 4.6, cy + 2.6, 1.4, $pi, 1.5 * $pi);
+  SDDRAW(1);
+  k = 0; loop(4, CI(cx - 3.6 + k * 2.4, cy - 1.3, 0.75, 1); k += 1; );
+  SDB0(); SDSEG(cx - 2.4, cy + 1.6, cx + 2.4, cy + 1.6); SDDRAW(1.2);
+);
 // ---- sections: current height (folding animation) and "fully open" ----
 function sech(id, full) ( HDR + secop[id + basic * 12] * (full - HDR); );
 // Returns true if section id is unfolded; folded state kept in secop[], offset 12 per view mode (Basic vs Expert)
@@ -17525,7 +17537,14 @@ soloM > 0 ? (
 stpwT = stpw; tabm ? stpw = 0;   // tabs: the solo sign is in the tab row
 gfx_setfont(6); lkw = tws(vlock ? "GUI locked" : "Lock GUI") + 28;        // GUI lock: right end of the strip
 stRm = tabm ? 34 : 18; abw = !abOn && tabm ? 88 : 126; fitw = learn || tabm || !basic ? 0 : 52;
-udw = 74 + (basic && xpn > 0 ? 150 : 0); fsX0 = 20;
+udw = 95 + (basic && xpn > 0 ? 150 : 0);
+// Tabs: this group shares the top bar with Reset (ends at 556 + tbOff). When it gets tight, the lock shows only its icon,
+// then the word "compare" goes and "Match level" becomes "Match"
+// Rationale (2026-12-24, test): the undo button covered Reset, before only with A / B on, with the shortcuts icon always.
+// Rejected: smaller buttons, they would be too small to hit.
+tbroom = tabm ? WT - stRm - 10 - udw - (556 + tbOff + 6) : 10000;
+lktx = lkw + abw <= tbroom; !lktx ? lkw = 24;
+tbtight = lkw + abw > tbroom; tbtight ? abw = abOn ? 100 : 42; fsX0 = 20;
 fsX1 = WT - stRm - lkw - 10 - fitw - (stpw > 0 ? stpw + 10 : 0) - abw - 10 - udw;
 stfix = 0; k = 0;
 loop(stn,
@@ -17593,8 +17612,8 @@ loop(stn,
 );
 // A / B COMPARE: B starts as a copy of what you hear (A); change B, then switch. Loudness match: B is played as loud as A.
 abx = WT - stRm - lkw - 10 - fitw - (stpw > 0 ? stpw + 10 : 0) - abw;
-// UNDO / REDO / KEYS (left of A / B)
-ux = abx - (basic && xpn > 0 ? 74 : udw) + 2; uy = fsY + 4;
+// UNDO / REDO / SHORTCUTS / HELP (left of A / B)
+ux = abx - (basic && xpn > 0 ? 95 : udw) + 2; uy = fsY + 4;
 // BASIC: Expert settings active - a fixed sign in the strip, left of undo (click = the list)
 basic && xpn > 0 ? (
   xpx = ux - 150; xpw = 142;
@@ -17622,7 +17641,17 @@ loop(2,
           );
   gk += 1;
 );
+// AHH SHORTCUTS on / off: a small keyboard, filled while they are on
+// Rationale (2026-12-24, Bernd's request): the switch is always in sight, in every mode, because it decides where the space
+// bar goes; only an icon, so that the strip keeps its room. The same switch with its text is on the Keys and mouse page.
 upx = ux + 46; uhit = inbox(upx, uy, 19, 16);
+col(keysOn ? cSRC : (uhit ? cHAIR : cLINE), 1); RR(upx, uy, 19, 16, 5);
+col(keysOn ? 0xFFFFFF : (uhit ? cTEXT : cMUTED), 1); keybicon(upx + 9.5, uy + 8);
+click && uhit ? ( keysOn = !keysOn; v71set(); click = 0; );
+tipbox(upx, uy, 19, 16, keysOn
+    ? "Ahh shortcuts: on – after a click in the window Ahh uses its own keys (list: ?), all others go to the DAW. Click: off"
+    : "Ahh shortcuts: off – every key goes to the DAW, also after a click in the window. Click: on (list of the keys: ?)");
+upx = ux + 67; uhit = inbox(upx, uy, 19, 16);
 col(kovl || ((tabm || basic) && hlpon) ? cSRC : (uhit ? cHAIR : cLINE), 1); RR(upx, uy, 19, 16, 8);
 col(kovl || ((tabm || basic) && hlpon) ? 0xFFFFFF : (uhit ? cTEXT : cMUTED), 1); gfx_setfont(6); txt("?", upx + 9.5, uy + 8, 1);
 click && uhit ? ( tabm || basic ? ( hlpon = !hlpon; ) : ( kovl = !kovl; ); click = 0; );
@@ -17655,17 +17684,17 @@ loop(2,
   gk += 1;
 );
 abOn ? (
-  abmx = abx + 46; abmw = 62; abmh = inbox(abmx, fsY + 4, abmw, 16);
+  abmx = abx + 46; abmw = tbtight ? 38 : 62; abmh = inbox(abmx, fsY + 4, abmw, 16);
   abtd = 20 * log10(max(0.0001, cABG));
   col(abMatch ? (abmh ? cHAIR : cLINE) : cSURF, 1); RR(abmx, fsY + 4, abmw, 16, 5);
   !abMatch ? ( col(cBORD, 1); RRO(abmx, fsY + 4, abmw, 16, 5); );
-  abMatch && abCur == 1 && abs(abtd) >= 0.05 ? sprintf(#abt, "%+.1f", abtd) : strcpy(#abt, "Match level");
+  abMatch && abCur == 1 && abs(abtd) >= 0.05 ? sprintf(#abt, "%+.1f", abtd) : strcpy(#abt, tbtight ? "Match" : "Match level");
   col(abMatch ? cTEXT : cMUTED, 1); gfx_setfont(6); txt(#abt, abmx + abmw / 2, fsC, 1);
   click && abmh ? ( abMatch = !abMatch; click = 0; );
   abmh ? ( tipon = 1; tipforce = 0; tipx = abmx + 20; tipy = fsY + fsH + 12;
     tipstr = abMatch ? "Loudness match on: B plays as loud as A (measured, about 3 s each – best with a looped passage); the number = the trim on B in dB. Only while this window is open – click: off" : "Loudness match off: A and B at their own level – click: on";
     );
-  abxx = abx + 112; abxh = inbox(abxx - 2, fsY + 4, 14, 16);
+  abxx = abmx + abmw + 4; abxh = inbox(abxx - 2, fsY + 4, 14, 16);
   col(abxh ? cTEXT : cMUTED, 1); LNW(abxx + 2, fsC - 3.5, abxx + 9, fsC + 3.5, 1.3);
   LNW(abxx + 2, fsC + 3.5, abxx + 9, fsC - 3.5, 1.3);
   click && abxh ? ( abOn = 0; click = 0; );
@@ -17677,7 +17706,7 @@ abOn ? (
 lkx = WT - stRm - lkw; lkhit = inbox(lkx, fsY + 4, lkw, 16);
 col(vlock ? cRMTT : (lkhit ? cHAIR : cLINE), 1); RR(lkx, fsY + 4, lkw, 16, 8);
 col(vlock ? cSURF : (lkhit ? cTEXT : cMUTED), 1); padlock(lkx + 12, fsC + 0.6, vlock);
-gfx_setfont(6); txt(vlock ? "GUI locked" : "Lock GUI", lkx + 21, fsC, 0);
+lktx ? ( gfx_setfont(6); txt(vlock ? "GUI locked" : "Lock GUI", lkx + 21, fsC, 0); );
 click && lkhit ? ( vopt[15] = vlock ? 0 : 1; click = 0; );
 lkhit ? (
   tipon = 1; tipforce = 0;

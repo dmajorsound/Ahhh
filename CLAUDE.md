@@ -33,6 +33,8 @@ the plugin, the code and the commits in American English.
   versions give the same numbers as the plain ones, to the bit - keep it that way.
 - `tools/` – transpiler (`eelgen.py`, `eelparse.py`, `eellex.py`, `transpile.py`) and checks.
 - `test/` – reference cases (`cases/` stereo, `cases51/` 5.1), test host (`host/`), test tools (`bench/`, see below).
+- `src/RoomLibrary` / `RoomMenu` – My rooms, one file for all projects. `src/RoomLink` / `RoomLinkView` – linked rooms: tracks
+  of a group (slider167) share room and listener. Self-tests: `ahh_rooms_test`, `ahh_link_test` (in the GitHub build).
 - `src/ErrorLog.cpp` – the log behind the red note in the footer (crashes, invalid output, unreadable states; export
   for support@dmajorsound.com). Self-test: `ahh_log_test` (in the GitHub build). Screenshots: `AHH_TEST_LOG` in `ahhtools shot`.
 - `installer/` – macOS pkg/dmg and Windows Inno Setup; `release_notes.md`.
@@ -68,7 +70,7 @@ EEL traps that have bitten before:
   Bernd's OK). `test/runcases.sh` compared the generated C++ with the script in ysfx (stereo and 5.1); it cannot load the script any
   more, because the script calls native functions (`ahh_taps`, `dlyreadhq`, ...) that only the plug-in has.
 - Layout: draw the views with `ahhtools shot` and `AHH_TEST_TEXTLOG`, then `python3 tools/check_layout.py logs/*.txt` (no
-  overlaps, no cut texts). `tools/check_scales.sh <ahhtools>` does 18 views at 100/125/150/200 % (`DARK=1` for the dark
+  overlaps, no cut texts). `tools/check_scales.sh <ahhtools>` does 22 views at 100/125/150/200 % (`DARK=1` for the dark
   look; `KNOWN=test/layout_known.txt` fails only on findings not looked at and accepted before). Also look at the
   screenshots yourself – Bernd wants a double check for design and text errors, in every module, tab and window,
   light and dark. Light mode is WHITE, never gray (header and footer stay gray).

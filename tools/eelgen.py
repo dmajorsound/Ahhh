@@ -377,6 +377,8 @@ HOST_VISIBLE = {'inch', 'hostfmt', 'vopt', 'updav', 'updgo', 'sysdark', 'fbw', '
                 'ca', 'cdl', 'cdr', 'cgl', 'cgr', 'chl', 'chr', 'csm', 'ddl', 'ddr', 'fda', 'fdsm', 'fmov', 'grk', 'hdsl', 'hdsr', 'ibuf', 'itdn', 'lpl', 'lpr', 'maxin', 'mtrmp', 'pro_on', 'qdr', 'qer', 'qg5c', 'qg5x', 'qlfm', 'qlp', 'qsdr', 'qser', 'qspk', 'sm', 'smd', 'smm', 'smu', 'spli', 'spln', 'tmov', 'tst', 'xdl', 'xdr', 'xgl', 'xgr', 'xhl', 'xhr',
                 # (offline export, src/engine.cpp; ahh_tpeak, src/native.cpp)
                 'offl', 'tpr', 'qo',
+                # (linked rooms: src/RoomLinkView.cpp, src/PluginProcessor.cpp)
+                'rlkmax', 'rlkb', 'rlkn', 'rlktot', 'rlkrev', 'rlkun', 'rlkmo', 'rlkdx', 'rlkdy', 'rlkdz', 'rlklis',
                 # (My rooms: ahh_rooms, src/RoomMenu.cpp)
                 'urb', 'uro', 'urm', 'url', 'urnew', 'urver',
                 # (ahh_modes, src/native.cpp)

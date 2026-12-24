@@ -138,6 +138,16 @@ void AhhEditor::sendAutomationNote() {
     }
 }
 
+// ---- linked rooms (see RoomLink.h): the group for the chip, its list and the Stage View ----
+// (rlkRev is 0 in a fresh script: it has nothing yet)
+void AhhEditor::sendRoomLink() {
+    auto& g = *proc.engine.gen;
+    const auto view = proc.roomLink.view();
+    if (g.g_rlkrev != 0.0 && view == shownLink) return;
+    shownLink = view;
+    ahh::showRoomLink(g, view);
+}
+
 // ---- the log note (see ErrorLog.h) ----
 // "Today 09:41", "Yesterday 18:03", "Dec 12 18:03" (an older year: "2025 Dec 12")
 static std::string logWhen(const juce::Time& t) {

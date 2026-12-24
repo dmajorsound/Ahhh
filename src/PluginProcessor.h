@@ -8,6 +8,7 @@
 #include "engine.h"
 #include "UpdateCheck.h"
 #include "ErrorLog.h"
+#include "RoomLink.h"
 
 class AhhProcessor : public juce::AudioProcessor, private juce::Timer {
 public:
@@ -60,6 +61,9 @@ public:
     std::atomic<bool> hasRun { false };
     const double createdMs = juce::Time::getMillisecondCounterHiRes();   // a project load sets the state right after creation
 
+    ahh::RoomLink roomLink;   // linked rooms: the group this track shares its room with (see RoomLink.h)
+    void updateTrackProperties(const TrackProperties& properties) override;
+
     // for the saved log (see ErrorLog::report): plug-in format, host, sample rate, block size, track and output format
     std::string audioInfo() const;
 
@@ -104,6 +108,8 @@ private:
     double fmtWrongSinceMs = -1.0;                            // the track format has not matched the Output format since then
     int fmtLogged = -1;                                       // the mismatch already written down (track * 16 + output format)
     void logTick();
+    void linkTick();              // linked rooms: hands on what was edited here, takes what the other tracks changed
+    juce::String trackName;       // (from the host, message thread)
     int lastLatency = -1;         // the latency last reported to the host
     bool prepared = false;        // prepareToPlay has run: the sample rate is known (guarded by engineLock)
     std::vector<float> heldSer;   // a state that arrived before that (guarded by engineLock)

@@ -4,10 +4,12 @@
 // x / y are in the 760-wide design space, so one command list works at every window size (W = 760 x scale).
 // Environment: AHH_TEST_SLIDERS="n:v,..." sets sliders first · AHH_TEST_HOSTFMT=8 pretends a 9.1.6 track ·
 // AHH_TEST_NOBROWSER=1 no web lookups · AHH_TEST_TEXTLOG=file.txt logs texts and areas for tools/check_layout.py
+// AHH_TEST_LINK="<this track>;<other track> <x> <y>;..." = linked rooms (with AHH_TEST_SLIDERS="167:1")
 // The input is quiet noise, so meters and spectrum show something.
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "engine.h"
 #include "JuceGfx.h"
+#include "RoomLink.h"
 using namespace juce;
 int shot_main(int argc, char** argv) {
     // My rooms: an empty library of its own (never the one of the person at this computer), unless the caller names a folder
@@ -85,6 +87,26 @@ int shot_main(int argc, char** argv) {
         g->g_lgsh = sh;
         g->g_lgp = p;
         g->g_lgpm = mask;
+    }
+    // linked rooms: AHH_TEST_LINK="Dialogue 1;Foley 1.2 3.1;Atmo 4.4 3.9" = this track, then the others with their source
+    // (x and y in meters, 1.5 m high); the group is slider 167, the group after it has one more track
+    if (const char* t = std::getenv("AHH_TEST_LINK")) {
+        StringArray tracks;
+        tracks.addTokens(String::fromUTF8(t), ";", "");
+        ahh::RoomLink::View view;
+        view.tracks = tracks.size();
+        const int group = jlimit(1, 3, (int)e.getSlider(167));
+        for (int i = 0; i < tracks.size(); i++) {
+            StringArray w;
+            w.addTokens(tracks[i], " ", "");
+            const String name = i == 0 ? tracks[i] : w.joinIntoString(" ", 0, w.size() - 2);
+            if (i > 0)
+                view.others.push_back(
+                    { name.toStdString(), w[w.size() - 2].getDoubleValue(), w[w.size() - 1].getDoubleValue(), 1.5 });
+            view.members[(size_t)group - 1] += (i > 0 ? ", " : "") + name.toStdString();
+        }
+        view.members[(size_t)group] = "Dialogue 2 (phone)";
+        ahh::showRoomLink(*g, view);
     }
     ahh::JuceGfx gfx(*g);
     auto frame = [&](double mx, double my, int cap) {

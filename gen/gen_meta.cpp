@@ -169,8 +169,9 @@ const SliderInfo kSliders[] = {
   {164, 0.0, 0.0, 1.0, 1.0, "Atmos: delay echoes (left / right) above, on the height loudspeakers", true, "Off|On"},
   {165, 0.0, 0.0, 8.0, 1.0, "Surround delay: travelling echoes (every repeat on the next loudspeaker)", true, "Off|Circle|Circle back|Front to back|Corners|Circle above|Spiral up|Up and down|Random"},
   {166, 0.0, 0.0, 1.0, 1.0, "Direct sound", true, "On|Off (send)"},
+  {167, 0.0, 0.0, 4.0, 1.0, "Linked room", true, "Off|A|B|C|D"},
 };
-const int kNumSliders = 166;
+const int kNumSliders = 167;
 const int kNumInPins = 16;
 const int kNumOutPins = 16;
 }

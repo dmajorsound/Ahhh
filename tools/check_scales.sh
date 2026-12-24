@@ -31,7 +31,13 @@ VIEWS=(
   "note51|0|click 115 17;$E"
   "help|0|click 477 47"
   "learn|0|click 238 17"
+  "linked|0|set 167 1;click 390 105"
+  "linked916|8|$F;set 167 1"
+  "linked51|1|click 115 17;set 167 1;$E;click 295 268"
+  "linked_all|0|set 167 1;$E;click 180 33"
 )
+# linked rooms (slider 167): the other tracks of the group, two of them at the same place
+export AHH_TEST_LINK="Dialogue 1;Foley 1.2 3.1;Atmo 4.4 4.1;Steps 4.4 4.1"
 for S in ${SCALES:-100 125 150 200}; do
   W=$((760 * S / 100)); H=$((574 * S / 100))
   for V in "${VIEWS[@]}"; do

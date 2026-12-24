@@ -59,7 +59,7 @@ set_target_properties(AhhData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # the sources: the JUCE shell (src/), the generated script (gen/) and the FFT the script's fft() calls use (WDL)
 file(GLOB AHH_GEN ${CMAKE_CURRENT_SOURCE_DIR}/gen/*.cpp)
 target_sources(Ahh PRIVATE
-  src/PluginProcessor.cpp src/PluginEditor.cpp src/EditorNotes.cpp src/JuceGfx.cpp src/UpdateCheck.cpp src/ErrorLog.cpp src/rt.cpp src/delay.cpp src/native.cpp src/RoomLibrary.cpp src/RoomMenu.cpp
+  src/PluginProcessor.cpp src/PluginEditor.cpp src/EditorNotes.cpp src/JuceGfx.cpp src/UpdateCheck.cpp src/ErrorLog.cpp src/rt.cpp src/delay.cpp src/native.cpp src/RoomLibrary.cpp src/RoomMenu.cpp src/RoomLink.cpp src/RoomLinkView.cpp
   src/engine.cpp
   third_party/wdl/fft.c ${AHH_GEN})
 target_include_directories(Ahh PRIVATE src gen third_party/wdl)
@@ -115,3 +115,9 @@ juce_add_console_app(ahh_rooms_test PRODUCT_NAME "ahh_rooms_test")
 target_sources(ahh_rooms_test PRIVATE tests/room_library.cpp src/RoomLibrary.cpp src/ErrorLog.cpp)
 target_compile_definitions(ahh_rooms_test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_VersionString="0.0.0")
 target_link_libraries(ahh_rooms_test PRIVATE juce::juce_core PUBLIC juce::juce_recommended_config_flags)
+
+# The build's self-test of linked rooms, several tracks in one room (see tests/room_link.cpp)
+juce_add_console_app(ahh_link_test PRODUCT_NAME "ahh_link_test")
+target_sources(ahh_link_test PRIVATE tests/room_link.cpp src/RoomLink.cpp)
+target_compile_definitions(ahh_link_test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(ahh_link_test PRIVATE juce::juce_core PUBLIC juce::juce_recommended_config_flags)

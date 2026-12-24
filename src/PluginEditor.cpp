@@ -103,6 +103,7 @@ void AhhEditor::timerCallback() {
     sendUpdateNote();
     sendAutomationNote();
     sendLogNote();
+    sendRoomLink();
     drawFrame(juce::roundToInt(getWidth() * s), juce::roundToInt(getHeight() * s));
     latchedButtons = 0;
     runScriptRequests();

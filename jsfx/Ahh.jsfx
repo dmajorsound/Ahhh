@@ -213,6 +213,10 @@ slider165:0<0,8,1{Off,Circle,Circle back,Front to back,Corners,Circle above,Spir
 // Rationale (2026-12-23, Bernd's OK to the proposal): SEND MODE - no direct sound, saved with the project, so that several
 // tracks can share one room on an FX channel. The Hear chips could not do that: they only listen in, while the window is open.
 slider166:0<0,1,1{On,Off (send)}>-Direct sound
+// Rationale (2026-12-24, Bernd's OK to the concept): LINKED ROOMS - the tracks of a group share the room and the listener, the
+// source, barrier, delay and levels stay per track (src/RoomLink.h). The host's automation leaves it alone: joining a group
+// takes over a whole room.
+slider167:0<0,4,1{Off,A,B,C,D}>-Linked room
 
 in_pin:left input
 in_pin:right input
@@ -4399,6 +4403,10 @@ urb = 4194304 + 32000; URM = 96; URL = 66; URP = 40;
 rsnb = urb + 6400; rqb = urb + 6430; rtb = urb + 6460; urX = urb + 6530; urY = urb + 6630; rmH = urb + 6730;
 // ahh_rooms (src/RoomMenu.cpp): the rooms as this window last got them, the library version, 1 = rooms of a project wait
 urO = alloc(URM * URL); memset(urO, 0, URM * URL); urVer = -1; urNew = 1;
+// LINKED ROOMS (slider167): what src/RoomLinkView.cpp hands over - rlkTot tracks in the group, the sources of rlkN others at
+// rlkB (x, y, z in meters; names in the strings 960 + k), the names in the groups A ... D in the strings 980 ... 983. rlkRev
+// counts the changes. rlkUn / rlkMo = the group has just changed this track's sliders: for the undo list and for Motion.
+rlkMax = 16; rlkB = alloc(3 * rlkMax); rlkP = alloc(2 * rlkMax); rlkMenu = 0; RLKW = 200; RLKH = 122; RLKI = 17;
 rsave = 0; rsnlen = 0; rscat = 6; rqlen = 0; memset(rqb, 0, 30); urctx = 0; rsren = 0; urflash = 0; urflu = 0;
 // FFT 8192 // 1/24 octave (217 bands, was 1/6 = 55) // SPECTRUM: fft, rings in / out, window, bands
 cvY = alloc(4100); SPFN = 8192; SPB = allocA(2 * SPFN); spRI = alloc(SPFN); spRO = alloc(SPFN); spWin = alloc(SPFN); SPN = 217;
@@ -4523,6 +4531,19 @@ function ucommit() ( udiff(UBS) ? ( ugest ? ( unN = upush(UNB, unN); rdN = 0; );
 function udo() ( ucommit(); unN > 0 ? ( rdN = upush(RDB, rdN); unN -= 1; uapply(UNB + unN * USTR); ); ugest = 0; );
 // Redo: commits any pending change, pushes the current state to the undo stack and applies the next redo step.
 function uredo() ( ucommit(); rdN > 0 ? ( unN = upush(UNB, unN); rdN -= 1; uapply(RDB + rdN * USTR); ); ugest = 0; );
+// Linked rooms: another track of the group changed the room. The new values go into every step of the list.
+// Rationale (2026-12-24, linked rooms): an undo step holds all settings. Without this, undoing an EQ move here would bring
+// back the old room as well - and hand it on to every track of the group.
+function urlink() local(i, k) (
+  i = 1;
+  loop(NSL,
+    slider(i) !== UBS[i] ? (
+      k = 0; loop(unN, UNB[k * USTR + i] = slider(i); k += 1; ); k = 0; loop(rdN, RDB[k * USTR + i] = slider(i); k += 1; );
+      UBS[i] = slider(i);
+    );
+    i += 1;
+  );
+);
 // ---- KEYS: every shortcut on one page (key ?, the ? button in the strip); a click or Esc closes it ----
 function krow(x, y, k, d, ovkw, ovdw) local(w)
 (
@@ -7655,6 +7676,14 @@ mtOn = slider100 >= 0.5; mtTq = floor(slider108 + 0.5);
 // 2 = Stereo-safe - one read for both ears: level panning only, no ear timing, no head shadow // Detail: taps with their own
 // right-ear read (ITD + head shadow)
 itdN = vopt[49] >= 1.5 ? 0 : (vopt[49] >= 0.5 ? 7 : NIMG);
+// linked rooms: the group moved the listener, or the source with it - the centers of a running pattern go along (the balls
+// themselves are written by the pattern)
+rlkMo ? (
+  mtE > 0.0005 ? (
+    mtC0x += rlkDx; mtC0y += rlkDy; mtC0z += rlkDz; rlkLis ? ( mtC1x = slider13; mtC1y = slider14; mtC1z = slider15; );
+  );
+  rlkMo = 0;
+);
 // a preset / reset from the GUI: the pattern ends at once
 mtKill ? ( mtE = 0; mtOn = 0; mtWas = 0; mtKill = 0; );
 // beats per cycle in tempo mode (slider108): 1-4 = 8 / 4 / 2 / 1 bars, 5-8 = 1/2, 1/4, 1/8, 1/16 note; counted in
@@ -9987,6 +10016,113 @@ function fmwarn() (
               : sprintf(#fmw, "This track has %d channels – %s needs %d. Set the track (or the plug-in's output) to %s; until then Ahh! plays stereo (L / R)", num_ch, fmname(fmcur()), fmch(fmcur()), fmname(fmcur()));
   #fmw;
 );
+// ---- LINKED ROOMS: the chip in the head of the Room module, its list and the other tracks' sources in the Stage View ----
+// two links of a chain, 12 wide, in the current color
+function ic_chain(x, yc) (
+  SDB0(); SDARC(x + 2.3, yc, 2.3, $pi, 2 * $pi); SDARC(x + 5, yc, 2.3, 0, $pi);
+  SDSEG(x + 2.3, yc - 2.3, x + 5, yc - 2.3); SDSEG(x + 2.3, yc + 2.3, x + 5, yc + 2.3);
+  SDARC(x + 7, yc, 2.3, $pi, 2 * $pi); SDARC(x + 9.7, yc, 2.3, 0, $pi);
+  SDSEG(x + 7, yc - 2.3, x + 9.7, yc - 2.3); SDSEG(x + 7, yc + 2.3, x + 9.7, yc + 2.3); SDDRAW(0.9);
+);
+// the letter of group g (1 ... 4)
+function rlkname(g) ( g < 1.5 ? "A" : (g < 2.5 ? "B" : (g < 3.5 ? "C" : "D")); );
+// The chip, its right edge at xr, at most w wide: "Link A · 3 tracks", in a narrow card "A · 3", not linked "Link". A click
+// opens the list. Outdoors there is no room to share: no chip.
+function rlkchip(xr, y, w) local(g, cw, x, hit)
+(
+  g = floor(slider167 + 0.5);
+  !isfree && w >= 40 ? (
+    gfx_setfont(6);
+    g > 0 ? (
+      sprintf(#rlk, rlkTot > 1 ? "Link %s · %d tracks" : "Link %s · %d track", rlkname(g), max(1, rlkTot));
+      tws(#rlk) + 42 > w ? sprintf(#rlk, "%s · %d", rlkname(g), max(1, rlkTot));
+    ) : strcpy(#rlk, "Link");
+    tws(#rlk) + 42 > w ? strcpy(#rlk, "");
+    cw = (strlen(#rlk) > 0 ? tws(#rlk) + 5 : 0) + 37; x = xr - cw; hit = inbox(x, y, cw, 14);
+    col(g > 0 ? cACT : (hit ? cHAIR : cLINE), 1); RR(x, y, cw, 14, 7);
+    g > 0 ? ( col(cACTO, 1); RRO(x, y, cw, 14, 7); );
+    col(g > 0 ? cACTX : (hit ? cTEXT : cMUTED), 1); ic_chain(x + 7, y + 7); txt(#rlk, x + 23, y + 7, 0);
+    chevd(x + cw - 9, y + 7, g > 0 ? cACTX : cMUTED);
+    click && hit ? (
+      rlkMenu = 1; menuused = 1; click = 0; mfit(x, y, 14, RLKW, RLKH, 0);
+      rlkGS = gs * mfk; rlkGX = gox + mfx * (gs - rlkGS); rlkGY = goy + mfy * (gs - rlkGS); rlkX = mfx; rlkY = mfy;
+    );
+    !rlkMenu ? itip(x, y, cw, 14, g > 0
+        ? "Linked room: these tracks share the room and the listener – what you change here in the window (also a preset, a snapshot, A / B or Reset) changes on all of them. Source, barrier, delay and levels stay per track; automation and Motion too. Click: choose the group or Off"
+        : "Linked room: put several tracks into one room. The tracks of a group share the room and the listener; source, barrier, delay and levels stay per track. Click: choose a group",
+        g > 0 ? "Linked room – shared: room and listener" : "Linked room: several tracks in one room");
+  );
+);
+// the row under the mouse (0 = Off, 1 ... 4 = A ... D), -1 inside the box, -2 outside
+function rlkhit() local(px, py, k)
+(
+  px = (mouse_x - rlkGX) / rlkGS; py = (mouse_y - rlkGY) / rlkGS;
+  !(px >= rlkX && px < rlkX + RLKW && py >= rlkY && py < rlkY + RLKH) ? -2 : (
+    k = floor((py - rlkY - 20) / RLKI); k >= 0 && k < 5 ? k : -1;
+  );
+);
+function rlkdraw() local(gsS, gxS, gyS, k, iy, sel, hv)
+(
+  gsS = gs; gxS = gox; gyS = goy; gs = rlkGS; gox = rlkGX; goy = rlkGY; setfonts();
+  col(cINK, 0.12); RR(rlkX + 1, rlkY + 3, RLKW, RLKH, 8);
+  col(cSURF, 1); RR(rlkX, rlkY, RLKW, RLKH, 8); col(cBORD, 1); RRO(rlkX, rlkY, RLKW, RLKH, 8);
+  col(cMUTED, 1); gfx_setfont(4); txt("Share this room with other tracks", rlkX + 12, rlkY + 11, 0);
+  hv = rlkhit(); k = 0;
+  loop(5,
+    iy = rlkY + 20 + k * RLKI; sel = k == floor(slider167 + 0.5);
+    sel ? ( col(cTEXT, 1); RR(rlkX + 4, iy + 1, RLKW - 8, RLKI - 2, 5); )
+        : ( hv == k ? ( col(cLINE, 1); RR(rlkX + 4, iy + 1, RLKW - 8, RLKI - 2, 5); ); );
+    col(sel ? cSURF : cTEXT, 1); gfx_setfont(6); txt(k == 0 ? "Off" : rlkname(k), rlkX + 12, iy + RLKI / 2, 0);
+    col(sel ? cSURF : cMUTED, 1); gfx_setfont(4);
+    txtfit(k == 0 ? "only this track" : (strlen(979 + k) > 0 ? 979 + k : "no track yet"), rlkX + 34, iy + RLKI / 2, RLKW - 46);
+    k += 1;
+  );
+  col(cMUTED, 1); gfx_setfont(7);
+  txtfit("Shared: room and listener · the rest: per track", rlkX + 12, rlkY + RLKH - 9, RLKW - 24);
+  gs = gsS; gox = gxS; goy = gyS; setfonts();
+);
+// The sources of the other tracks: small and pale, under this track's own source and listener. Tracks at the same place are one
+// dot; a name that would lie on another one, or on the source or listener, is left out (the tooltip has it).
+function rlkdots() local(k, j, x, y, w, ny, first, same)
+(
+  // the places that are taken: the loudspeakers and their names (7.1 and up: noted by prospkA), source and listener, the dots
+  k = fmcur(); slider136 < 0.5 || spkHid || k < 2 ? alN = 0;
+  k == 1 && !spkHid ? (
+    j = 0;
+    loop(6, j != 3 ? ( PJ(SPKG[j * 8], SPKG[j * 8 + 1], SPKG[2]); albadd(qx - 20, qy - 20, qx + 20, qy + 20); ); j += 1; );
+  );
+  PJ(sx, sy, sz); albadd(qx - 13, qy - 13, qx + 13, qy + 13); PJ(lx, ly, lz); albadd(qx - 13, qy - 13, qx + 13, qy + 13);
+  k = 0;
+  loop(rlkN,
+    PJ(rlkB[3 * k], rlkB[3 * k + 1], rlkB[3 * k + 2]); rlkP[2 * k] = qx; rlkP[2 * k + 1] = qy;
+    albadd(qx - 5, qy - 5, qx + 5, qy + 5); k += 1;
+  );
+  k = 0;
+  loop(rlkN,
+    x = rlkP[2 * k]; y = rlkP[2 * k + 1]; first = 1; same = 0; strcpy(#rlkt, 960 + k); j = 0;
+    loop(rlkN,
+      j != k && sqr(rlkP[2 * j] - x) + sqr(rlkP[2 * j + 1] - y) < 9 ? (
+        j < k ? first = 0 : ( same += 1; strcat(#rlkt, ", "); strcat(#rlkt, 960 + j); );
+      );
+      j += 1;
+    );
+    first ? (
+      col(cSURF, 1); CIF(x, y, 4.6, 1); col(cSRC, 0.25); CIF(x, y, 4.6, 1); col(cSRC, 0.8); CIF(x, y, 4.6, 0);
+      // the name under the dot, at the front wall above it; "Atmo +1" = two tracks at this place
+      PJ(0, roomD, 0); ny = y < qy && y + 18 > qy ? y - 11 : y + 11;
+      same > 0 ? sprintf(#rlkl, "%s +%d", 960 + k, same) : strcpy(#rlkl, 960 + k);
+      gfx_setfont(7); w = tws(#rlkl) / 2 + 2;
+      albfree(x - w, ny - 5, x + w, ny + 5) ? (
+        albadd(x - w, ny - 5, x + w, ny + 5);
+        col(cMUTED, 1); planv ? txt(#rlkl, x, ny, 1) : txtplate(#rlkl, x, ny, 1);
+      );
+      inbox(x - 6, y - 6, 12, 12) && !(mouse_cap & 1) ? (
+        strcat(#rlkt, " – source of a linked track (move it in that track's window)"); tipbox(x - 6, y - 6, 12, 12, #rlkt);
+      );
+    );
+    k += 1;
+  );
+);
 FMMW = 262; FMIH = 18; FMMH = 10 * FMIH + 8 + 26;   // (+ the trademark note at the end)
 function fmmhit() local(px, py, k)   // the row under the mouse (0 ... 9), -1 inside the box, -2 outside
 (
@@ -11419,7 +11555,8 @@ click = (mouse_cap & 1) && !(lastcap & 1);
 // TABS: the corner of the module (lower right) - drag = the module larger / smaller (the room view takes the rest),
 // double-click = automatic
 tch = 0;
-tabm && szoom && !zoomv && !vlock && !helpon && !(rmenu || smenu || fmenu || bmenu || kmenu || wmenu || emenu || xpon || dmenu
+tabm && szoom && !zoomv && !vlock && !helpon && !(rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu
+    || xpon || dmenu
     || tpin) ? (
   tch = !tcd && mx >= zwT - 16 && mx <= zwT + 2 && my >= zhF - 16 && my <= zhF + 2;
   click && tch ? (
@@ -11458,6 +11595,7 @@ snctx ? (
   );
 );
 !uinit ? ( uinit = 1; unN = rdN = 0; ugest = 0; ucopy(UBS); );
+rlkUn ? ( urlink(); rlkUn = 0; );
 (mouse_cap & 3) || mouse_wheel != 0 ? ( ugest = 1; ulast = time_precise(); );
 // the help and keys pages: × or a click beside the page closes it, a click inside stays on the page (the scroll
 // bar takes it), the wheel scrolls it; on the help page the button "All keys ..." opens the keys page
@@ -11981,6 +12119,11 @@ helpon ? (
         hk == -2 ? fmmenu = 0; menuused = 1; click = 0;
       );
     ) :
+    rlkMenu ? (   // the Linked room list: a group is chosen and the list closes; outside = close
+      click ? (
+        hk = rlkhit(); hk >= 0 ? set51(167, hk); hk != -1 ? rlkMenu = 0; menuused = 1; click = 0;
+      );
+    ) :
     vwmenu ? (   // the View list: a switch flips and the list stays; "Show all / Hide all"; outside = close
       click ? (
         hk = vwmhit(); hk >= 0 && hk < 6 ? vwflip(hk);
@@ -12113,7 +12256,7 @@ function rcgeo(id) (
 );
 rch = 0; rchR = 0;
 rzon0 = !learn && !zoomv && !szoom && !vlock && !snedit && !helpon
-    && !(rmenu || smenu || fmenu || bmenu || kmenu || wmenu || emenu || xpon || dmenu || tpin);
+    && !(rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu || xpon || dmenu || tpin);
 rzon0 && !rzid && !rcid && !coldrag ? (
   k = 0;
   loop(basic ? 4 : 8,
@@ -12140,7 +12283,7 @@ coldrag ? (
 // MODULE HEIGHT: drag the bottom edge of an open section (or of the room view) up / down; double-click = standard height
 // (the room view: automatic again - it fills the window). Expert: every section on its own, Basic: the row of four.
 rzon = !learn && !zoomv && !szoom && !vlock && !snedit && !helpon
-    && !(rmenu || smenu || fmenu || bmenu || kmenu || wmenu || emenu || xpon || dmenu || tpin);
+    && !(rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu || xpon || dmenu || tpin);
 rzh = 0;
 rzon && !colhit && !coldrag && !rzid ? (
   k = 0;
@@ -12199,7 +12342,7 @@ rcid ? (
 curk = (rch || rcid || tch || tcd) ? 32642 : ((colhit || coldrag) ? 32644 : ((rzh || rzid) ? 32645 : 32512));
 // diagonal arrow (corner) / left-right (column divider) / up-down (edge) / normal arrow
 curk != lastcurk ? ( gfx_setcursor(curk); lastcurk = curk; );
-(rmenu || smenu || fmenu || bmenu || kmenu || wmenu || emenu || tpin || xpon || dmenu) ? ( mouse_wheel = 0; );
+(rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu || tpin || xpon || dmenu) ? ( mouse_wheel = 0; );
 // room view tab: 0 Plan (default), 1 3D, 2 Timeline, 3 RT60 (Expert)
 vtab = min(3, max(0, floor(vopt[40] + 0.5))); (basic || learn) && vtab >= 2 ? vtab = 0;
 planv = vtab == 0;                                                    // display only
@@ -12250,7 +12393,7 @@ ukey += vopt[14] * 7717 + vopt[15] * 1229 + snlast * 17 + vopt[9] * 977 + vopt[1
 i = 0; loop(NSNAP, ukey += uslot[i * USL] * (211 + i); i += 1; );
 // (all 15 reflector values - the levels and the off flag too)
 ri = RFB; loop(15, ukey += vopt[ri] * (4501.7 + ri * 31.9); ri += 1; ); ukey += rflSel * 4517.3 + drag * 13.1;
-ukey += slider166 * 4583.9;
+ukey += slider166 * 4583.9 + slider167 * 4591.3 + rlkRev * 0.731;
 // Learn: a panel that measured a new height draws once more
 // srAx / srAy / srAz: the source axis comes from the geometry (audio thread) - redraw when it turns
 ukey += vopt[40] * 4391.3 + sidev * 4397.1 + zmz * 4409.1 + vgone * 4423.7 + vopt[50] * 4349.3 + vopt[51] * 4363.9 + inStereo
@@ -12265,7 +12408,8 @@ gtnow = time_precise(); gfxgap = gtnow - lastgfx; lastgfx = gtnow;   // window r
 // (open menus and panels only redraw when something changes - their state is part of ukey; the tempo panel animates
 // only while it taps or listens)
 ukey += rqlen * 97.3 + rsnlen * 89.1 + rscat * 83.3 + rsave * 4337.1 + urcount() * 79.7 + rmenu * 4201.3 + smenu * 4211.7
-    + fmenu * 4219.1 + bmenu * 4229.3 + kmenu * 4231.9 + vwmenu * 4253.9 + fmmenu * 4259.3 + fnOn * 4263.1 + slider136 * 4261.7
+    + fmenu * 4219.1 + bmenu * 4229.3 + kmenu * 4231.9 + vwmenu * 4253.9 + fmmenu * 4259.3 + rlkMenu * 4273.7 + fnOn * 4263.1
+        + slider136 * 4261.7
     +  wmenu * 4241.3 + emenu * 4243.7 + helpon * 4253.1 + tpon * 4259.9 + xpon * 4261.3 + dmenu * 4271.7 + tptg * 4273.1
     + tnsel * 4283.3 + anaSel * 4289.9 + anaDone * 4297.1 + soloM * 7.7;
 ukey += lpGen * 4099.3;   // Learn: a held frame (gfxpL) forces the next one to be drawn in full
@@ -13419,6 +13563,7 @@ showdirect ? (
 
 // 5.1: the loudspeaker ring under the objects - the source, its stereo handles and the listener stay on top
 vtab < 2 && !lrnTL && slider136 >= 0.5 ? prospk();   // (also outdoors: the ring sits on the listener)
+vtab < 2 && !lrnTL && !isfree && slider167 >= 0.5 && rlkN > 0 ? rlkdots();
 // objects, back to front
 abs(sx - lx) < 0.02 && abs(sy - ly) < 0.02 ? ( bon ? drawbarrier(); drawcombined(); ) : (
   bon ? (
@@ -14421,6 +14566,7 @@ function hlpdraw() local(cw, two, cx, cy, hpch, x1, x2, w1, y, ya, yb)
   y += hlpsec(x1, y, w1, "Room and positions", "Choose a room preset or one of My rooms. Drag source and listener in the plan (Shift+drag = height, 3D shows it; Ctrl/Cmd+drag = only left / right or only forward / back, a dashed line shows it). Reset positions = both back to their start places (listener in the middle, source 2 m in front), the room stays. Loading a room preset keeps source and listener in the same place relative to the room as long as you have not moved them; moved or locked positions stay. Drag the front corner = the room larger or smaller (Ctrl/Cmd = in proportion, Alt = height). Mouse wheel on the floor = zoom the view 0.1 … 5x (in and out); the chips Fit and 1:1 fit the whole room / area or go back. With the room off the direct sound still follows the positions (a 3D panner: direction, distance, height), only walls and reverb are gone. Direction (Expert): Src angle and Lis angle dials, or Alt+drag a ball to turn it; Aim = where the source points (Fixed or at the listener), Facing = where the listener looks (Fixed, at the source or along its path). The round arrows next to Aim and Facing reset them; double-click the listener's arrow (or Alt+double-click the source) = the listener looks straight ahead again. Options (beside the source pill under the Stage View) opens a row with the switches used now and then: Handles, Doppler (on = a drag glides the pitch like a real move, off = only the distance changes), in surround the loudspeaker ring and Snap spk, in Expert Snap / Link / Lock. Analysis (Expert): the Timeline or RT60 per octave, switched top left in the view.");
   y += hlpsec(x1, y, w1, "Free field", "Outdoors: no walls, no reverb – only the direct sound, the ground and two reflectors. Ground: Off, Hard, Grass or Snow, its strength with Ground level. Area width and depth = how far source and listener can move. The reflectors R1 and R2 (facade, glass, rock, fence, hedge): drag their dot or panel in the Stage View to move them, Alt+drag turns them, the small square at the panel's end sets the length and, in 3D, the one on the top edge the height; the knobs are in the Reflectors tab, its round button switches both on / off; they keep their place when the area changes. A reflector larger than the view: Fit (or the wheel on the floor, out to 10 %) shows all of it. All reflector values can be automated.");
   y += hlpsec(x1, y, w1, "Barrier", "A wall, a window or a door between source and listener: Pos, Size, Height, Open and Damp. The thin line around the room modules marks what belongs to the room.");
+  y += hlpsec(x1, y, w1, "Linked rooms", "Link in the head of the Room module puts several tracks into one room: choose the same letter (A … D) on each. The room and the listener are shared – a change in one window changes all of them, also when it comes from a preset, a snapshot, A / B, Undo or Reset. Source, barrier, delay and levels stay per track; the Stage View shows the sources of the other tracks as small dots. A track that joins takes over the room of the group. Automation and Motion stay on their own track, so an export sounds like the playback. In the free field a track rests: it takes the room of the group again when it comes back. The tracks must run in the same program – a DAW that keeps every plug-in in a process of its own cannot link them.");
   y += hlpsec(x1, y, w1, "Delay and tempo", "The delay sits before the room – every echo is reverberated too. Tempo tools: tap, listen to the song or use the project tempo; a note value sets the delay at once. A click on Link links or unlinks all.");
   y += hlpsec(x1, y, w1, "Output", "In and Out = gain before and after the plugin. Dry / wet = the mix. Limiter = a look-ahead true peak limiter at -1 dBTP (1.5 ms latency, the DAW compensates it) – a safety net, not a loudness tool. Equal loudness = every room, distance and model plays about as loud as the input, for comparing sounds.");
   ya = y; y = two ? cy + 54 : y;
@@ -15170,6 +15316,7 @@ card(sxR, y0, bwR, hbR);
 sechdr(1, "Room", sxR, y0, cRMTT);
 tgl(sxR + bwR - 36, y0 + 5, !rbyp, cRMTT) ? ( slider36 = rbyp ? 0 : 1; sauto1(36); );
 tipbox(sxR + bwR - 36, y0 + 5, 26, 14, "Room engine on / off – Off: only the source model is heard (no distance, walls, barrier or reverb)");
+rlkchip(sxR + bwR - 35, y0 + 5, bwR - 35 - 100);
 secopen(1) ? (
   ky = y0 + 68 + secx(1) * 0.35; kcol = cRMTT; kspB = (bwR - 20) / 3; kx0 = sxR + 10 + kspB / 2;
   kscale(kbrow());
@@ -15804,6 +15951,8 @@ w0 >= 400 && !tabm ? (
   tipbox(x0 + w0 - (tabm ? 132 : 112) - 74, syR + 5, 66, 14, isfree ? "Free field is on – click: back to the room"
       : "Free field: outdoors, no walls, no reverb (quick switch, same as the Free field tab)");
 );
+// (left of Free field and Amount)
+rlkchip(x0 + w0 - (tabm ? 150 : (w0 >= 400 ? 194 : 126)), syR + 5, w0 - (tabm ? 280 : (w0 >= 400 ? 300 : 232)));
 hmix(61, x0 + w0 - (tabm ? 132 : 112), syR + 12, 91, cRMTT,
     "Amount of room + reverb (module mix, one for both): 100 % = the room as set, 0 % = as if the room were off – only the source (and the delay), in between = both (double-click = type a value, Alt+click = 100 %, automatable)");
 tipbox(x0 + w0 - 36, syR + 5, 26, 14, "Room engine on / off – Off: only the source model is heard (no distance, walls, barrier or reverb)");
@@ -17978,6 +18127,8 @@ smenu ? (
 // ---- the output format list ----
 fmmenu ? ( tipon = 0; fmmdraw(); );
 fnOn && !fmmenu ? ( fnhit() > -2 ? tipon = 0; fndraw(); );
+// ---- the Linked room list ----
+rlkMenu ? ( learn || isfree || !(szoom == 0 || szoom == 1) ? rlkMenu = 0 : ( tipon = 0; rlkdraw(); ); );
 // ---- the View list (Expert) ----
 vwmenu ? ( basic || learn ? vwmenu = 0 : ( tipon = 0; vwmdraw(); ); );
 // ---- back-part material menu ----
@@ -18655,7 +18806,8 @@ gfxp15();
             + floor((crvS > 1.5 ? 3 : crvS) * 50 + 0.5) * 43;
   // an open menu, panel or page lies on top: no repaint of the section through it - the next frame is a full one
   // + the Motion, Free field and Reflector menus and the keys page
-  ovlon = fmmenu || fnOn || vwmenu || rsave || rmenu || smenu || fmenu || bmenu || kmenu || wmenu || emenu || helpon || xpon
+  ovlon = fmmenu || fnOn || vwmenu || rsave || rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu || helpon
+      || xpon
       || lgpan || dmenu || tpvis || snedit || shpin || shcur || hlpon || snctx || mpmenu || ffpmenu || rpmenu || kovl;
   iokey += floor(dbs(qPK[2]) * 2) * 47 + floor(dbs(qPK[3]) * 2) * 53 + floor(dbs(qPK[4]) * 2) * 59 + floor(dbs(qPK[15]) * 2)
       * 61;
@@ -18730,7 +18882,7 @@ vwopen && (!szoom || tabm) && mouse_wheel != 0 && !(mouse_cap & 1) && inbox(VX, 
 // and the controls, or the bar at the right edge
 scmax > 0 ? (
   mouse_wheel != 0 && !wheelused && !(mouse_cap & 1) && !inbox(VX, VY, VW, VH)
-      && !(rmenu || smenu || fmenu || bmenu || kmenu || wmenu || emenu) ? (
+      && !(rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu) ? (
     scy = min(max(scy - mouse_wheel / 120 * 48, 0), scmax);
   );
   sbh = HT * HT / LH; sby = scy + scy / LH * HT; sbx = WT - 6;

@@ -103,6 +103,8 @@ private:
     bool logUnseen = false;                       // a severe problem not seen yet (see logToScript)
     double logBlinkFromMs = -1.0e12;              // its dot blinks from then on ...
     static constexpr double kBlinkMs = 10000.0;   // ... for 10 s
+    void sendRoomLink();                          // linked rooms
+    ahh::RoomLink::View shownLink;                // as the script last got it
     void sendLogNote();
     void logToScript();
     void logAction(int go);   // what the log panel asked for (lggo)

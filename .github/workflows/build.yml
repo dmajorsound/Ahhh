@@ -48,7 +48,7 @@ jobs:
     # without it.
     # builds the test tools (the engine and the window code without a host) and runs the two checks that need them:
     #   test/golden.py        every reference case (stereo, 5.1, 7.1, Atmos) against the frozen sound in test/golden/
-    #   check_scales.sh       18 views at 100 / 125 / 150 / 200 %, light and dark: no new overlapping or cut texts
+    #   check_scales.sh       22 views at 100 / 125 / 150 / 200 %, light and dark: no new overlapping or cut texts
     #                         (the findings in test/layout_known.txt were looked at and accepted)
     # A release is only published when this job passes.
     runs-on: ubuntu-latest
@@ -104,11 +104,13 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$GITHUB_WORKSPACE/juce" -DCLAP_JUCE_DIR="$GITHUB_WORKSPACE/clap-juce-extensions" -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
       - name: Build
-        run: cmake --build build --config Release --target Ahh_VST3 Ahh_AU Ahh_CLAP ahh_update_test ahh_log_test ahh_rooms_test -j 4
+        run: cmake --build build --config Release --target Ahh_VST3 Ahh_AU Ahh_CLAP ahh_update_test ahh_log_test ahh_rooms_test ahh_link_test -j 4
       - name: Check the log behind the footer note (running mark, entries, report)
         run: build/ahh_log_test_artefacts/Release/ahh_log_test "$RUNNER_TEMP/ahh_log_test"
       - name: Check My rooms (the library every project shares)
         run: build/ahh_rooms_test_artefacts/Release/ahh_rooms_test "$RUNNER_TEMP/ahh_rooms_test"
+      - name: Check linked rooms (several tracks in one room)
+        run: build/ahh_link_test_artefacts/Release/ahh_link_test
       - name: Check the update download (fetches the released 1.2.2 installer like the footer note does)
         run: build/ahh_update_test_artefacts/Release/ahh_update_test https://github.com/dmajorsound/Ahhh/releases/download/v1.2.2/Ahh_1.2.2_installer_mac.dmg "$RUNNER_TEMP"
       - name: Strip and sign (ad hoc)
@@ -226,11 +228,13 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -A x64 -DJUCE_DIR="${{ github.workspace }}/juce" -DCLAP_JUCE_DIR="${{ github.workspace }}/clap-juce-extensions"
       - name: Build
-        run: cmake --build build --config Release --target Ahh_VST3 Ahh_CLAP ahh_update_test ahh_log_test ahh_rooms_test -j 4
+        run: cmake --build build --config Release --target Ahh_VST3 Ahh_CLAP ahh_update_test ahh_log_test ahh_rooms_test ahh_link_test -j 4
       - name: Check the log behind the footer note (running mark, entries, report)
         run: build/ahh_log_test_artefacts/Release/ahh_log_test.exe "$env:RUNNER_TEMP/ahh_log_test"
       - name: Check My rooms (the library every project shares)
         run: build/ahh_rooms_test_artefacts/Release/ahh_rooms_test.exe "$env:RUNNER_TEMP/ahh_rooms_test"
+      - name: Check linked rooms (several tracks in one room)
+        run: build/ahh_link_test_artefacts/Release/ahh_link_test.exe
       - name: Check the update download (fetches the released 1.2.2 installer like the footer note does)
         run: build/ahh_update_test_artefacts/Release/ahh_update_test.exe https://github.com/dmajorsound/Ahhh/releases/download/v1.2.2/Ahh_1.2.2_installer_win64.exe "$env:RUNNER_TEMP"
       - name: Installer (.exe)

@@ -163,7 +163,7 @@ double Gen::F_atmap(double l_gx, double l_gy, double l_gr) {
 
 double Gen::F_atspk(double l_x, double l_y, double l_hot, double l_hgt) {
   
-  return (B(l_hgt) ? (double)((void)(F_col((B(l_hot) ? g_cacto : g_cdim), 1.0)), (void)(F_cif(l_x, l_y, 2.5, 1.0)), (void)(F_col((B(l_hot) ? g_cacto : g_cdim2), 1.0)), F_cif(l_x, l_y, 2.5, 0.0)) : (double)((void)(F_col(g_csurf, 1.0)), (void)(F_cif(l_x, l_y, 3.6, 1.0)), (void)(F_col((B(l_hot) ? g_cacto : g_cdim2), 1.0)), (void)(F_cif(l_x, l_y, 3.6, 0.0)), (B(l_hot) ? (double)F_cif(l_x, l_y, 2.8, 0.0) : 0.0)));
+  return (B(l_hgt) ? (double)((void)(F_col((B(l_hot) ? g_cacto : g_cdim), 1.0)), (void)(F_cif(l_x, l_y, 1.9, 1.0)), (void)(F_col((B(l_hot) ? g_cacto : g_cdim2), 1.0)), F_cif(l_x, l_y, 1.9, 0.0)) : (double)((void)(F_col(g_csurf, 1.0)), (void)(F_cif(l_x, l_y, 2.6, 1.0)), (void)(F_col((B(l_hot) ? g_cacto : g_cdim2), 1.0)), (void)(F_cif(l_x, l_y, 2.6, 0.0)), (B(l_hot) ? (double)F_cif(l_x, l_y, 1.9, 0.0) : 0.0)));
 }
 
 double Gen::F_autom(double l_m) {

@@ -266,10 +266,6 @@ struct Gen : Runtime {
   double g_cig = 0;
   double g_cink = 0;
   double g_ciott = 0;
-  double g_ck = 0;
-  double g_ckx = 0;
-  double g_cky = 0;
-  double g_ckz = 0;
   double g_cld = 0;
   double g_cld2 = 0;
   double g_cldf = 0;
@@ -412,6 +408,7 @@ struct Gen : Runtime {
   double g_dmhx = 0;
   double g_dmhy = 0;
   double g_dmk = 0;
+  double g_dmmov = 0;
   double g_dmww = 0;
   double g_dmwx = 0;
   double g_dmwy = 0;
@@ -449,8 +446,6 @@ struct Gen : Runtime {
   double g_dpsw = 0;
   double g_dpsz0 = 0;
   double g_dptab = 0;
-  double g_dpx00 = 0;
-  double g_dpy00 = 0;
   double g_dqact = 0;
   double g_dqag = 0;
   double g_dqcn = 0;
@@ -1825,8 +1820,12 @@ struct Gen : Runtime {
   double g_showdirect = 0;
   double g_showinfo = 0;
   double g_showpaths = 0;
+  double g_shph = 0;
   double g_shpin = 0;
+  double g_shpon = 0;
   double g_shprev = 0;
+  double g_shpx = 0;
+  double g_shpy = 0;
   double g_shr = 0;
   double g_shs = 0;
   double g_shsec = 0;
@@ -2011,6 +2010,16 @@ struct Gen : Runtime {
   double g_sz = 0;
   double g_szclr = 0;
   double g_szoom = 0;
+  double g_szpa0 = 0;
+  double g_szpa1 = 0;
+  double g_szpdrg = 0;
+  double g_szpm0 = 0;
+  double g_szpon = 0;
+  double g_szppx = 0;
+  double g_szppy = 0;
+  double g_szpsel = 0;
+  double g_szpt = 0;
+  double g_szpt0 = 0;
   double g_ta = 0;
   double g_tabm = 0;
   double g_tabmax = 0;
@@ -2077,6 +2086,8 @@ struct Gen : Runtime {
   double g_tiz = 0;
   double g_tkn = 0;
   double g_tkstep = 0;
+  double g_tltg = 0;
+  double g_tlty = 0;
   double g_tmbon = 0;
   double g_tmov = 0;
   double g_tmud = 0;
@@ -2830,6 +2841,9 @@ struct Gen : Runtime {
   double F_rro(double, double, double, double, double);
   double F_rrof(double, double, double, double, double);
   double F_rs_geo();
+  double F_rsanch();
+  double F_rscale(double, double, double);
+  double F_rscalek(double);
   double F_rtband(double);
   double F_rtey(double, double, double);
   double F_rzgeo(double);
@@ -2893,6 +2907,9 @@ struct Gen : Runtime {
   double F_shelfdesign(double, double, double);
   double F_shhl(double, double);
   double F_shname(double);
+  double F_shpfind(double, double);
+  double F_shpname(double, double);
+  double F_shpratio(double);
   double F_shtext(double, double);
   double F_slotmatch(double);
   double F_sn_add(double);
@@ -2949,6 +2966,8 @@ struct Gen : Runtime {
   double F_sttog(double);
   double F_swfmt();
   double F_swunit(double, double);
+  double F_szpdraw();
+  double F_szpopen(double, double, double);
   double F_tabc(double);
   double F_tabname(double);
   double F_taborder();

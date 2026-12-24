@@ -4651,7 +4651,7 @@ function kovldraw() local(cw, ovch, cx, cy, c1, c2, y, ovkw, ovdw)
   krow(c1, y, "Reflector", "Drag = move · Alt+drag = turn · squares = size", ovkw, ovdw); y += 25;
   krow(c1, y, "Ctrl/Cmd + drag", "Source / listener on a line only", ovkw, ovdw); y += 25;
   krow(c1, y, "Plan: wall", "Drag = stretch (Alt: height, Ctrl/Cmd: size)", ovkw, ovdw); y += 25;
-  krow(c1, y, "Room corner", "Drag = size (Ctrl/Cmd: all, Alt: height)", ovkw, ovdw); y += 25;
+  krow(c1, y, "Room corner", "Drag = size (Ctrl/Cmd: free, Alt: height)", ovkw, ovdw); y += 25;
   krow(c1, y, "Wheel on floor", "Zoom the Stage View in / out 0.1 … 5x (Fit, 1:1)", ovkw, ovdw); y += 25;
   krow(c1, y, "Shift + wheel", "Stage View: stereo width of the source (up = wider)", ovkw, ovdw); y += 25;
   krow(c1, y, "Module corner", "Drag = size, double-click = standard", ovkw, ovdw); y += 25;
@@ -5260,6 +5260,12 @@ function dbs(v) ( v > 0.0000000001 ? 20 * log10(v) : -200; );
 
 // oblique 3D projection : x right, y depth (0 = back wall), z up
 function PJ(x, y, z) ( qx = pX0 + x * pXs + y * pKX; qy = pY0 + y * pKY - z * pSZ; );
+// opens the ROOM SIZE panel (szpdraw) with its left top at x, y; m = the measure it was opened from (1 width, 2 depth, 3
+// height, 0 the shape label). Its place is kept in screen pixels: the page can have another scale than the view
+function szpopen(m, x, y)
+(
+  szpOn = 1; szpSel = m; szpT = time_precise(); szpDrg = 0; szpPx = gox + x * gs; szpPy = goy + y * gs;
+);
 // ROOM CORNERS in the 3D view: the two lower front corners (1 = left, 2 = right) within 8 px, or 0
 function cornerhit() local(d1, d2)
 (
@@ -5472,19 +5478,6 @@ function swunit(x, y) local(u) (
   tipbox(x, y, 30, 11, "Stereo width in % of the input or in meters (100 % = 1 m): the same control, another label – the span in the Stage View is always in meters");
 );
 // ---- Surround: the monitoring ring in the Stage View (Plan and 3D) ----
-// One loudspeaker: an upright square with the cone as a dot (never turned - a turned cabinet looked crooked in the 3D view);
-// the name sits beside it, inward (towards the middle of the room) or outward. ang only says which side that is.
-function pskspk(x, y, ang, lab, hot, inw) local(ux, uy)
-(
-  ux = cos(ang); uy = sin(ang);
-  col(hot ? cACTO : cDIM2, 1); RR(x - 5, y - 5, 10, 10, 2.5);
-  col(cSURF, 1); CIF(x, y, 2.5, 1);
-  col(hot ? cACTO : cDIM2, 1); CIF(x, y, 1, 1);
-  lab != "" ? (
-    gfx_setfont(4); col(hot ? cACTO : cMUTED, 1);
-    inw ? txt(lab, x + ux * 14, y + uy * 14, 1) : txt(lab, x - ux * 14, y - uy * 14, 1);
-  );
-);
 // The ring belongs to the ROOM: the speakers sit on the walls (the list SPKL, see spkgeo), at one fixed height; they do not
 // move with the source or the listener. ITU = a circle round the middle of the room with L C R Rs Ls on it; Film = L C R across
 // the screen wall, the surrounds as arrays on the side walls.
@@ -5494,14 +5487,26 @@ function pskspk(x, y, ang, lab, hot, inw) local(ux, uy)
 // hot: the source snaps to it (then it is drawn in the accent color, a ring thicker)
 function atspk(x, y, hot, hgt)
 (
-  hgt ? ( col(hot ? cACTO : cDIM, 1); CIF(x, y, 2.5, 1); col(hot ? cACTO : cDIM2, 1); CIF(x, y, 2.5, 0); )
-      : ( col(cSURF, 1); CIF(x, y, 3.6, 1); col(hot ? cACTO : cDIM2, 1); CIF(x, y, 3.6, 0); hot ? CIF(x, y, 2.8, 0); );
+  hgt ? ( col(hot ? cACTO : cDIM, 1); CIF(x, y, 1.9, 1); col(hot ? cACTO : cDIM2, 1); CIF(x, y, 1.9, 0); )
+      : ( col(cSURF, 1); CIF(x, y, 2.6, 1); col(hot ? cACTO : cDIM2, 1); CIF(x, y, 2.6, 0); hot ? CIF(x, y, 1.9, 0); );
+);
+// 5.1 LOUDSPEAKER: the same circle, with its name; it sits beside it, inward (towards the middle of the room) or outward. ang only says which side that is.
+function pskspk(x, y, ang, lab, hot, inw) local(ux, uy)
+(
+  ux = cos(ang); uy = sin(ang);
+  // Rationale (2026-12-24, Bernd's request): small circles as in the Atmos formats instead of 10 px boxes; the names keep
+  // their size, so they stay readable on a 4K display
+  atspk(x, y, hot, 0);
+  lab != "" ? (
+    gfx_setfont(4); col(hot ? cACTO : cMUTED, 1);
+    inw ? txt(lab, x + ux * 11, y + uy * 10, 1) : txt(lab, x - ux * 11, y - uy * 10, 1);
+  );
 );
 // LABEL PLACEMENT for the loudspeaker names: a list of boxes already taken (the source, the listener, every loudspeaker,
 // the names placed so far). A name tries outside (away from the listener), then inside, then left and right of its
 // loudspeaker; when all four are taken it is left out - pointing at the loudspeaker shows it (see prospkA).
 // Every loudspeaker takes a box of +-spkBx px (spkBx ear level, spkBh height loudspeakers - see prospkA)
-spkBx = 5; spkBh = 4;
+spkBx = 4; spkBh = 3;
 ALB = alloc(4 * 64); alN = 0;
 function albadd(x0, y0, x1, y1) (
   alN < 64 ? ( ALB[alN * 4] = x0; ALB[alN * 4 + 1] = y0; ALB[alN * 4 + 2] = x1; ALB[alN * 4 + 3] = y1; alN += 1; );
@@ -7162,6 +7167,59 @@ function s5load(k) local(b, g, W, D, px, py)
 
 // Moves source (which = 1) or listener (2) to x/y (nx, ny); shifts the motion pattern center while MOTION runs and drags the
 // linked partner with Link S+L.
+// ROOM SCALING with everything in it: rsanch() remembers the room and what stands in it when a drag starts, rscale() sets the
+// room to that times kx / ky / kz (width / depth / height) - source, listener, barrier, Own spot and a running motion go
+// along (locks apply). Used by the room corner, the free-field handle, the mini plan and the Room size panel.
+function rsanch() local(i)
+(
+  dW0 = slider2; dD0 = slider3; dH0 = slider4; drs0 = rs;
+  dSX0 = slider10; dSY0 = slider11; dSZ0 = slider12; dLX0 = slider13; dLY0 = slider14; dLZ0 = slider15;
+  dBP0 = slider42; dBE0 = slider45; dMC0x = mtC0x; dMC0y = mtC0y; dMC1x = mtC1x; dMC1y = mtC1y;
+  dAP0x = MTAP[0]; dAP0y = MTAP[1];
+  i = 0; loop(12, dRfl[i] = vopt[RFB + i]; i += 1; );
+);
+function rscale(kx, ky, kz) local(i, o, b)
+(
+  setp(2, dW0 * kx); setp(3, dD0 * ky); setp(4, dH0 * kz);
+  !lockS ? ( setp(10, dSX0 * kx); setp(11, dSY0 * ky); setp(12, dSZ0 * kz); );
+  mtEg > 0.001 ? (
+    mtC0x = dMC0x * kx; mtC0y = dMC0y * ky; mtC1x = dMC1x * kx; mtC1y = dMC1y * ky;
+    MTAP[2] >= 0.5 ? ( MTAP[0] = dAP0x * kx; MTAP[1] = dAP0y * ky; );
+  );
+  !lockL ? ( setp(13, dLX0 * kx); setp(14, dLY0 * ky); setp(15, dLZ0 * kz); );
+  !lockB ? ( setp(42, dBP0 * ky); ); !lockE ? ( setp(45, dBE0 * kx); );
+  // the two reflectors keep their place, length, angle and height when the area changes - only kept inside the area
+  isfree ? (
+    i = 0;
+    loop(2,
+      o = RFB + i * 6; b = dRfl + i * 6;
+      vopt[o + 1] = min(max(0.8, slider2) * min(4, max(0.25, slider31)) * 1.25, b[1]);
+      vopt[o + 2] = min(max(0.8, slider3) * min(4, max(0.25, slider31)) * 1.25, b[2]);
+      i += 1;
+    );
+  );
+);
+// the whole room times k, within its limits (width / depth 0.8 ... 40 m, height 0.8 ... 15 m): the shape of the floor stays
+function rscalek(k)
+(
+  k = min(min(40 / dW0, 40 / dD0), max(0.8 / min(dW0, dD0), k));
+  rscale(k, k, min(15, max(0.8, dH0 * k)) / dH0);
+);
+// THE SHAPE of the floor: shpfind = the ready-made shape 0 ... 3 (square, 4:3, 3:2, 2:1, either way round) or -1 (free);
+// shpname writes it to #shpn, width first
+function shpratio(i) ( i == 0 ? 1 : (i == 1 ? 4 / 3 : (i == 2 ? 1.5 : 2)); );
+function shpfind(w, d) local(i, q, f)
+(
+  q = max(w, d) / max(0.01, min(w, d)); f = -1; i = 0;
+  loop(4, abs(q / shpratio(i) - 1) < 0.004 ? f = i; i += 1; ); f;
+);
+function shpname(w, d) local(i)
+(
+  i = shpfind(w, d);
+  i == 0 ? strcpy(#shpn, "Square") : i == 1 ? strcpy(#shpn, w > d ? "4 : 3" : "3 : 4")
+      : i == 2 ? strcpy(#shpn, w > d ? "3 : 2" : "2 : 3") : i == 3 ? strcpy(#shpn, w > d ? "2 : 1" : "1 : 2")
+      : (w > d ? sprintf(#shpn, "%.2f : 1", w / d) : sprintf(#shpn, "1 : %.2f", d / w));
+);
 function moveobj(which, nx, ny) local(dx, dy)
 (
 // MOTION running: the drag moves the CENTER of the pattern (the audio thread writes the ball's position itself)
@@ -11212,7 +11270,7 @@ time_precise() - lastblk > 0.5 ? geo_if_changed();
 // Expert: two columns side by side - every module visible at once
 // TOPY: top of the sections (top bar 0 … 32, signal-flow strip 36 … 60; the view modes below move it)
 TOPY = 66; BW0 = vopt[11] >= 0.5 ? 760 : (vopt[43] >= 0.5 ? 880 : 1080);
-szclr ? ( szoom = 0; zoomv = 0; szclr = 0; );   // a mode / view switch of the last frame
+szclr ? ( szoom = 0; zoomv = 0; szclr = 0; szpOn = 0; );   // a mode / view switch of the last frame
 // LEARN: Expert sound, its own page (view + explanations)
 // Basic view: the main controls only (display only - every setting stays as it is)
 basic = vopt[11] >= 0.5; learn = !basic && vopt[43] >= 0.5;
@@ -11464,7 +11522,7 @@ rmenu && !snedit && !vedit ? (
     (gch == 'v' || gch == 'V') && !basic && !vlock && !zoomv ? (
       vopt[12] = (vopt[12] & 512) ? vopt[12] - 512 : vopt[12] + 512;
     );
-    gch == 27 ? ( tpon = 0; xpon = 0; dmenu = 0; helpon = 0; snctx = 0; hlpon = 0; soloM = 0; kovl = 0; lgpan = 0; );
+    gch == 27 ? ( tpon = 0; xpon = 0; szpOn = 0; dmenu = 0; helpon = 0; snctx = 0; hlpon = 0; soloM = 0; kovl = 0; lgpan = 0; );
     gch == '?' ? ( kovl = !kovl; ); tabm && gch == '[' ? tabstep(-1); tabm && gch == ']' ? tabstep(1);
     (gch == 116 || gch == 84) && !basic && !learn && !vlock ? (
       vopt[45] = 0; szclr = 1; zmz ? ( vopt[48] = zfit0; (vopt[12] & 512) && !zhid0 ? vopt[12] -= 512; zmz = 0; );
@@ -11582,7 +11640,7 @@ click = (mouse_cap & 1) && !(lastcap & 1);
 // double-click = automatic
 tch = 0;
 tabm && szoom && !zoomv && !vlock && !helpon && !(rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu
-    || xpon || dmenu
+    || xpon || szpOn || dmenu
     || tpin) ? (
   tch = !tcd && mx >= zwT - 16 && mx <= zwT + 2 && my >= zhF - 16 && my <= zhF + 2;
   click && tch ? (
@@ -12009,7 +12067,8 @@ tpvis && tpSOk && mouse_x >= tpSX0 && mouse_x <= tpSX1 && mouse_y >= tpSY0 && mo
 !tpvis ? tpSOk = 0;
 // (the log panel takes the click too, see lgdraw)
 lgclick = 0; lgpan ? ( lgclick = click; click = 0; mouse_wheel = 0; menuused = 1; );
-xpon ? ( pclick = click; click = 0; menuused = 1; ) : ( tpin ? ( pclick = click; click = 0; mouse_wheel = 0; ); );
+szpOn && szoom && !tabm ? ( szpOn = 0; );   // (another view)
+xpon || szpOn ? ( pclick = click; click = 0; menuused = 1; ) : ( tpin ? ( pclick = click; click = 0; mouse_wheel = 0; ); );
 // DELAY PRESET menu (opened from the delay heading): geometry from the button, two columns, headings per group
 (basic || (szoom && szoom != 10) || !dmenu) ? ( dmenu = 0; ) : (
   // laid out in menu units, then scaled down when needed (dmk <= 1, like the tempo tools) and placed so that the whole
@@ -12285,7 +12344,7 @@ function rcgeo(id) (
 );
 rch = 0; rchR = 0;
 rzon0 = !learn && !zoomv && !szoom && !vlock && !snedit && !helpon
-    && !(rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu || xpon || dmenu || tpin);
+    && !(rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu || xpon || szpOn || dmenu || tpin);
 rzon0 && !rzid && !rcid && !coldrag ? (
   k = 0;
   loop(basic ? 4 : 8,
@@ -12312,7 +12371,7 @@ coldrag ? (
 // MODULE HEIGHT: drag the bottom edge of an open section (or of the room view) up / down; double-click = standard height
 // (the room view: automatic again - it fills the window). Expert: every section on its own, Basic: the row of four.
 rzon = !learn && !zoomv && !szoom && !vlock && !snedit && !helpon
-    && !(rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu || xpon || dmenu || tpin);
+    && !(rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu || xpon || szpOn || dmenu || tpin);
 rzh = 0;
 rzon && !colhit && !coldrag && !rzid ? (
   k = 0;
@@ -12371,7 +12430,9 @@ rcid ? (
 curk = (rch || rcid || tch || tcd) ? 32642 : ((colhit || coldrag) ? 32644 : ((rzh || rzid) ? 32645 : 32512));
 // diagonal arrow (corner) / left-right (column divider) / up-down (edge) / normal arrow
 curk != lastcurk ? ( gfx_setcursor(curk); lastcurk = curk; );
-(rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu || tpin || xpon || dmenu) ? ( mouse_wheel = 0; );
+(rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu || tpin || xpon || szpOn || dmenu) ? (
+  mouse_wheel = 0;
+);
 // room view tab: 0 Plan (default), 1 3D, 2 Timeline, 3 RT60 (Expert)
 vtab = min(3, max(0, floor(vopt[40] + 0.5))); (basic || learn) && vtab >= 2 ? vtab = 0;
 planv = vtab == 0;                                                    // display only
@@ -12422,7 +12483,7 @@ ukey += vopt[14] * 7717 + vopt[15] * 1229 + snlast * 17 + vopt[9] * 977 + vopt[1
 i = 0; loop(NSNAP, ukey += uslot[i * USL] * (211 + i); i += 1; );
 // (all 15 reflector values - the levels and the off flag too)
 ri = RFB; loop(15, ukey += vopt[ri] * (4501.7 + ri * 31.9); ri += 1; ); ukey += rflSel * 4517.3 + drag * 13.1;
-ukey += slider166 * 4583.9 + slider167 * 4591.3 + rlkRev * 0.731;
+ukey += szpOn * 4597.3 + slider166 * 4583.9 + slider167 * 4591.3 + rlkRev * 0.731;
 // Learn: a panel that measured a new height draws once more
 // srAx / srAy / srAz: the source axis comes from the geometry (audio thread) - redraw when it turns
 ukey += vopt[40] * 4391.3 + sidev * 4397.1 + zmz * 4409.1 + vgone * 4423.7 + vopt[50] * 4349.3 + vopt[51] * 4363.9 + inStereo
@@ -12467,7 +12528,7 @@ dofull = pgst ? ( ukey != lastukey || fullcnt <= 0 || gfxgap > 0.25 || lasttip |
                   abOn && abCur == 1 && abMatch && (
                     floor(time_precise() * 4) != abfr ? ( abfr = floor(time_precise() * 4); 1; ) : 0
                   )
-                ) || time_precise() - wcT < 1 || ukey != lastukey || fullcnt <= 0 || gfxgap > 0.25 || lasttip
+                ) || time_precise() - wcT < 1 || tltG || ukey != lastukey || fullcnt <= 0 || gfxgap > 0.25 || lasttip
                     || (mouse_cap & 4) || (lastcap & 4) || mouse_wheel != 0
                     || (tpon && (anaOn || anaCmd != anaSeen || time_precise() - tapLast < 2.2)) || snedit || snPend || shpin
                     || shlast || kdrag || eqdrag || wbdrag || animing || sbdrag || (mouse_cap & 1)
@@ -12756,7 +12817,7 @@ function ffmark() local(hit)
     hit = sqr(mx - ffHx) + sqr(my - ffHy) < 100;
     col(cSURF, 1); R(ffHx - 4, ffHy - 4, 8, 8); col(cTEXT, hit ? 1 : 0.6); LNBOX(ffHx - 4, ffHy - 4, 8, 8, hit ? 1.6 : 1);
     LNW(ffHx - 1.5, ffHy + 1.5, ffHx + 1.5, ffHy - 1.5, 1);
-    hit && drag != 23 ? tipbox(ffHx - 8, ffHy - 8, 16, 16, "Scale the free field like a room: drag = wider / deeper (right / down), Ctrl/Cmd = in proportion, Alt = height, Shift = fine – source, listener and reflectors move with it");
+    hit && drag != 23 ? tipbox(ffHx - 8, ffHy - 8, 16, 16, "Scale the free field like a room: drag = larger / smaller, its shape stays, Ctrl/Cmd = width and depth freely, Alt = height, Shift = fine – source, listener and reflectors move with it");
   );
 );
 // REFLECTORS in the view: a slate line (Plan) or plane (3D) per reflector, a handle at its center (drag = move X, Y)
@@ -13205,16 +13266,21 @@ frontv ? (
   pS = min((VW - 96) / roomW, (VH - 100 - stgRB) / pHt); pKX = 0.0001 * pS; pKY = 0.0001 * pS; pSZ = pS;
   pX0 = VX + (VW - pS * roomW) / 2; pY0 = VY + 46 + (VH - 100 - stgRB - pS * pHt) / 2 + pS * pHt;
 );
-// while an edge or a size label is dragged the projection holds still as long as the room fits into it: the edge stays
-// under the mouse (smaller room: no zoom-in that would pull the edge away). A room that grows beyond it: the view zooms out.
-(drag == 11 || drag == 12 || (drag >= 7 && drag <= 9)) && (mouse_cap & 1) ? (
-  frzok = frontv ? (dpX00 + roomW * dpS0 <= VX + VW - 47.5 && dpY00 - pHt * dpSZ0 >= VY + 27.5)
-      : sidevOn ? (dpX00 + roomD * dpKX0 <= VX + VW - 47.5 && dpY00 - pHt * dpSZ0 >= VY + 27.5)
-      : (dpX00 + roomW * dpS0 + roomD * dpKX0 <= VX + VW - 47.5 && dpY00 + roomD * dpKY0 <= VY + VH - 51.5 && dpY00 - pHt
-      * dpSZ0 >= VY + 27.5);
-  // (a room too big for the held view: the view zooms out)
-  frzok ? ( pS = dpS0; pKX = dpKX0; pKY = dpKY0; pSZ = dpSZ0; pX0 = dpX00; pY0 = dpY00; );
-);
+// THE OUTLINE STANDS STILL: the view always fits the room's proportions, also while it is dragged. A room that grows in
+// proportion does not move on the screen - only the grid inside shows the size; the outline changes only with the shape.
+// Rationale (2026-12-24, Bernd's idea: "die Raumgroesse soll nicht springen, nur das Gitter skaliert"): before, the view held
+// still during a drag and fitted the room again on release - a jump. Rejected: easing that jump, the room still moved away.
+// 3D: the tilt is chosen in steps, so it holds during a size drag and glides to its new value after it
+szdrag = (drag == 11 || drag == 12 || (drag >= 7 && drag <= 9) || szpDrg) && (mouse_cap & 1);
+!planv && !sidevOn ? (
+  szdrag || tltG ? (
+    !szdrag ? ( tltY += (kY3 - tltY) * 0.25; abs(kY3 - tltY) < 0.002 ? ( tltY = kY3; tltG = 0; ); ) : ( tltG = 1; );
+    kY3 = tltY; pS = min((VW - 96) / (roomW + kXb * roomD), (VH - 80 - stgRB) / (kY3 * roomD + 0.95 * pHt));
+    pKX = kXb * pS; pKY = kY3 * pS; pSZ = 0.95 * pS;
+    pX0 = VX + (VW - pS * (roomW + kXb * roomD)) / 2;
+    pY0 = VY + 28 + (VH - 80 - stgRB - pS * (kY3 * roomD + 0.95 * pHt)) / 2 + 0.95 * pHt * pS;
+  ) : ( tltY = kY3; );
+) : ( tltG = 0; );
 
 // VIEW ZOOM: wheel over the empty floor = zoom around the mouse (0.1 … 5 x, also out: a reflector larger than the area),
 // the room keeps its size; "Fit" = the area / room and the reflectors fill the view; "1:1" = back
@@ -13270,13 +13336,32 @@ gAm > 0 ? (
   col(gAm == 1 ? 0x6E7480 : (gAm == 2 ? 0x6FAE5A : 0xCFE0F2), gAm == 3 ? (darkmode ? 0.34 : 0.62) : (darkmode ? 0.24 : 0.30));
   POLY4(fx1, fy1, fx2, fy2, fx3, fy3, fx4, fy4);
 );
-pS >= 6 ? (
-  col(cINK, darkmode ? 0.10 : 0.06);
-  gstep = pS >= 10 ? 1 : 5;              // 1 m grid, 5 m grid in large rooms
-  gi = gstep;
-  loop(floor((roomW - 0.001) / gstep), PJ(gi, 0, 0); hx0 = qx; hy0 = qy; PJ(gi, roomD, 0); LN(hx0, hy0, qx, qy); gi += gstep; );
-  gi = gstep;
-  loop(floor((roomD - 0.001) / gstep), PJ(0, gi, 0); hx0 = qx; hy0 = qy; PJ(roomW, gi, 0); LN(hx0, hy0, qx, qy); gi += gstep; );
+// GRID: 1 m lines that fade out as the room grows, stronger 5 m lines that stay - so the size is seen at a glance
+// (Rationale (2026-12-24, Bernd's idea): the grid is what shows the size, see "the outline stands still" above)
+gma = min(1, max(0, (pS - 5) / 9)) * (darkmode ? 0.10 : 0.06);
+gmb = min(1, max(0, (pS - 1) / 3)) * (darkmode ? 0.22 : 0.15);
+gi = 1;
+loop(floor(roomW - 0.001),
+  gmc = gi % 5 == 0 ? gmb : gma;
+  gmc > 0.002 ? ( col(cINK, gmc); PJ(gi, 0, 0); hx0 = qx; hy0 = qy; PJ(gi, roomD, 0); LN(hx0, hy0, qx, qy); );
+  gi += 1;
+);
+gi = 1;
+loop(floor(roomD - 0.001),
+  gmc = gi % 5 == 0 ? gmb : gma;
+  gmc > 0.002 ? ( col(cINK, gmc); PJ(0, gi, 0); hx0 = qx; hy0 = qy; PJ(roomW, gi, 0); LN(hx0, hy0, qx, qy); );
+  gi += 1;
+);
+// SHAPE + AREA in the plan's corner (vtab 0): tells a square from a rectangle without reading the measures; a click opens the
+// Room size panel. Only where the room is drawn large enough for it
+shpOn = planv && vtab == 0 && !rvTX && fx2 - fx1 > 150 && fy3 - fy2 > 70;
+shpOn ? (
+  shpname(roomW, roomD); sprintf(#shpl, roomW * roomD < 10 ? "%s  ·  %.1f m²" : "%s  ·  %.0f m²", #shpn, roomW * roomD);
+  gfx_setfont(4); shpW = tws(#shpl) + 14; shpX = fx2 - shpW - 6; shpY = fy1 + 6;
+  shpH = inbox(shpX, shpY, shpW, 14);
+  col(shpH ? cHAIR : cSURF, 0.85); RR(shpX, shpY, shpW, 14, 7); col(shpH ? cTEXT : cMUTED, 1);
+  gfx_setfont(4); txt(#shpl, shpX + shpW / 2, shpY + 7, 1);
+  tipbox(shpX, shpY, shpW, 14, "Shape and floor area – click: Room size (shape, size, exact measures)");
 );
 
 // ground marks: flat style - a few simple signs only (grass: little V tufts, snow: soft dots, asphalt: nothing)
@@ -13818,9 +13903,9 @@ rsFh ? (
   inbox(dmwx - dmww / 2, dmwy - 7, dmww, 14) ? tipbox(dmwx - dmww / 2, dmwy - 7, dmww, 14,
       "Room width – drag left / right to change it (Shift = fine), double-click = type a value");
   inbox(dmdx, dmdy - 7, dmdw, 14) ? tipbox(dmdx, dmdy - 7, dmdw, 14,
-      "Room depth – drag up / down to change it (Shift = fine), double-click = type a value");
+      "Room depth – drag up / down to change it (Shift = fine), click = Room size (shape, size, exact measures)");
   inbox(dmhx - dmhw, dmhy - 7, dmhw, 14) ? tipbox(dmhx - dmhw, dmhy - 7, dmhw, 14,
-      "Room height – drag up / down to change it (Shift = fine), double-click = type a value");
+      "Room height – drag up / down to change it (Shift = fine), click = Room size (shape, size, exact measures)");
 );
 inbox(VX, VY, VW, VH) ? (
   // (no corner handle in the side / front view)
@@ -13828,7 +13913,7 @@ inbox(VX, VY, VW, VH) ? (
   cnv ? (
     PJ(cnv == 2 ? roomW : 0, roomD, 0); col(cRMTT, 1); CIF(qx, qy, 4.5, 1); col(cSURF, 1); CIF(qx, qy, 2, 1);
     drag != 12 ? ( tipon = 1; tipx = mx; tipy = my - 18;
-      tipstr = "Room corner – drag: left / right = width, up / down = depth · Ctrl/Cmd+drag = all in proportion · Alt+drag = height · Shift = fine";
+      tipstr = "Room corner – drag: the whole room larger / smaller, its shape stays · Ctrl/Cmd+drag = width and depth freely · Alt+drag = height · Shift = fine";
       );
   );
   ehv = cnv ? -1 : (drag == 11 ? -2 : (!isfree && !drag && !nearmth() && drag != 21 && !spHov ? edgehit() : -1));
@@ -14042,7 +14127,7 @@ time_precise() - lkT < 2.5 ? (
         drag = 11; eIdx = ehc; eA = floor(ehc / 4); eMd = (mouse_cap & 4) ? 3 : ((mouse_cap & 16) && !planv ? 2 : 1);
         sidevOn && eMd != 3 ? ( eMd = eA == 2 ? (frontv ? 5 : 4) : 2; );
         dvx0 = mx; dvy0 = my; dW0 = slider2; dD0 = slider3; dH0 = slider4; dS0 = slider31; dpS0 = pS; dpKX0 = pKX; dpKY0 = pKY;
-        dpSZ0 = pSZ; dpX00 = pX0; dpY00 = pY0;
+        dpSZ0 = pSZ;
       ) :
 // Alt + double-click on the source: the listener looks straight ahead into the room again (the default Facing: Fixed, angle 0 =
 // towards the back wall)
@@ -14057,10 +14142,8 @@ time_precise() - lkT < 2.5 ? (
       // ROOM CORNER: the whole room in proportion (the size factor stays)
       cnc = !isfree && !sidevOn && dLs >= 15 && dSrc >= 15 && dBh >= 9 && dBe >= 9 && !inEl && !nearmth() ? cornerhit() : 0;
       cnc ? (
-        drag = 12; cnI = cnc; dvx0 = mx; dvy0 = my; dW0 = slider2; dD0 = slider3; dH0 = slider4;
-        dSX0 = slider10; dSY0 = slider11; dSZ0 = slider12; dLX0 = slider13; dLY0 = slider14; dLZ0 = slider15; dBP0 = slider42;
-        dBE0 = slider45; dMC0x = mtC0x; dMC0y = mtC0y; dMC1x = mtC1x; dMC1y = mtC1y; dAP0x = MTAP[0]; dAP0y = MTAP[1];
-        dpS0 = pS; dpKX0 = pKX; dpKY0 = pKY; dpSZ0 = pSZ; dpX00 = pX0; dpY00 = pY0; drs0 = rs;
+        drag = 12; cnI = cnc; dvx0 = mx; dvy0 = my; rsanch();
+        dpS0 = pS; dpKX0 = pKX; dpKY0 = pKY; dpSZ0 = pSZ;
       );
     );
   );
@@ -14069,11 +14152,10 @@ time_precise() - lkT < 2.5 ? (
     dmhit = (!sidevOn || frontv) && inbox(dmwx - dmww / 2, dmwy - 7, dmww, 14) ? 1
         : (!frontv && inbox(dmdx, dmdy - 7, dmdw, 14) ? 2 : (!planv && !isfree && inbox(dmhx - dmhw, dmhy - 7, dmhw, 14) ? 3
         : 0));
-    dmhit && lastkid == 320 + dmhit && time_precise() - lastkt < 0.5 ? (
-      vedopen(320 + dmhit, dmhit == 1 ? #dmw : (dmhit == 2 ? #dmd : #dmh)); lastkid = -1; dmhit = 0; drag = 0;
-    ) : ( dmhit ? ( lastkid = 320 + dmhit; lastkt = time_precise(); ); );
+    // (a click without a drag opens the Room size panel, see the end of the drag; a double-click types this value there)
+    !dmhit && shpOn && shpH ? ( szpopen(0, shpX, shpY + 14); drag = 0; click = 0; );
     dmhit ? (
-      drag = 6 + dmhit; dvx0 = mx; dvy0 = my; dpS0 = pS; dpKX0 = pKX; dpKY0 = pKY; dpSZ0 = pSZ; dpX00 = pX0; dpY00 = pY0;
+      drag = 6 + dmhit; dvx0 = mx; dvy0 = my; dmMov = 0; dpS0 = pS; dpKX0 = pKX; dpKY0 = pKY; dpSZ0 = pSZ;
       dvv0 = dmhit == 1 ? slider2 : (dmhit == 2 ? slider3 : slider4);
     );
   );
@@ -14087,14 +14169,11 @@ time_precise() - lkT < 2.5 ? (
 // (the anchor is held from the click on - it no longer follows the path while it grows, which made it jump and blink)
   // the Own spot
   click && apHv && !apBall && !mtRec && sqr(mx - apHx) + sqr(my - apHy) < 100 ? ( drag = 22; swDrag = 0; apinit(); click = 0; );
-  // exactly the corner of a room (drag 12): right / down = wider / deeper, Ctrl/Cmd = in proportion, Alt = height
+  // the free field's size handle: exactly the corner of a room (drag 12)
   click && ffHv && !apBall && !(apHv && sqr(mx - apHx) + sqr(my - apHy) < 100) && sqr(mx - ffHx) + sqr(my - ffHy) < 100 ? (
-  drag = 12; cnI = 2; swDrag = 0; click = 0; dvx0 = mx; dvy0 = my; dW0 = slider2; dD0 = slider3; dH0 = slider4;
-  dSX0 = slider10; dSY0 = slider11; dSZ0 = slider12; dLX0 = slider13; dLY0 = slider14; dLZ0 = slider15; dBP0 = slider42;
-  dBE0 = slider45; dMC0x = mtC0x; dMC0y = mtC0y; dMC1x = mtC1x; dMC1y = mtC1y; dAP0x = MTAP[0]; dAP0y = MTAP[1];
-  dpS0 = pS; dpKX0 = pKX; dpKY0 = pKY; dpSZ0 = pSZ; dpX00 = pX0; dpY00 = pY0; drs0 = rs;
-  fsI = 0; loop(12, dRfl[fsI] = vopt[RFB + fsI]; fsI += 1; );
-);
+    drag = 12; cnI = 2; swDrag = 0; click = 0; dvx0 = mx; dvy0 = my; rsanch();
+    dpS0 = pS; dpKX0 = pKX; dpKY0 = pKY; dpSZ0 = pSZ;
+  );
   // the scale handles first (they lie on the panel): length along the foot line, height at the top edge (3D)
   click && !apBall && rflLHv[0] && sqr(mx - rflLHx[0]) + sqr(my - rflLHy[0]) < 64 ? (
     drag = 26; swDrag = 0; rflD0 = -1; rflSel = 0; click = 0;
@@ -14232,49 +14311,30 @@ time_precise() - lkT < 2.5 ? (
         : (eMd == 2 || eA == 2 ? setp(4, min(15, max(0.8, dH0 + edm / rs))) : (
     eA == 0 ? setp(2, min(40, max(0.8, dW0 + edm / rs))) : setp(3, min(40, max(0.8, dD0 + edm / rs))); ); ); );
   );
-  // ROOM CORNER: scale k along the line origin -> corner (the back left floor corner stays where it is)
+  // ROOM CORNER: the whole room larger or smaller, its shape stays - the corner stands still, so it works like a slider along
+  // the line origin -> corner (exponential: the same way = the same factor, 0.8 to 40 m within one hand's reach)
+  // Rationale (2026-12-24, Bernd's OK to the mockup): in proportion is the usual wish, free is now Ctrl/Cmd (before: the
+  // other way round)
   drag == 12 ? (
     cux = (cnI == 2 ? dW0 * drs0 * dpS0 : 0) + dD0 * drs0 * dpKX0; cuy = dD0 * drs0 * dpKY0;
     cl2 = max(1, cux * cux + cuy * cuy);
     (mouse_cap & 4) ? (
-      // Ctrl / Cmd: the whole room in proportion
-      ck = 1 + (((mx - dvx0) * cux + (my - dvy0) * cuy) / cl2) * dmfine;
-      ck = min(min(40 / dW0, 40 / dD0), min(15 / dH0, max(0.8 / max(dW0, max(dD0, dH0)), ck)));
-      ckx = max(0.8, dW0 * ck) / dW0; cky = max(0.8, dD0 * ck) / dD0; ckz = max(0.8, dH0 * ck) / dH0;
+      // Ctrl / Cmd, free: right = wider, left = narrower; down = deeper, up = shallower (each side 0.8 … 40 m)
+      ckx = min(40, max(0.8, dW0 + (mx - dvx0) * dmfine / dpS0 / drs0));
+      cky = min(40, max(0.8, dD0 + (my - dvy0) * dmfine / dpKY0 / drs0));
+      // a light detent at the square (Shift = none)
+      !(mouse_cap & 8) && abs(ckx / cky - 1) < 0.025 ? ckx = cky;
+      rscale(ckx / dW0, cky / dD0, 1);
     ) : (mouse_cap & 16) ? (
       // Alt: the height - up = higher (plan: the same, the height is not drawn there)
-      ckx = cky = 1; ckz = min(15, max(0.8, dH0 + (dvy0 - my) * dmfine / (dpSZ0 > 0 ? dpSZ0 : dpS0) / drs0)) / dH0;
-    ) : (
-      // free: right = wider, left = narrower; down = deeper, up = shallower (each side 0.8 … 40 m)
-      ckx = min(40, max(0.8, dW0 + (mx - dvx0) * dmfine / dpS0 / drs0)) / dW0;
-      cky = min(40, max(0.8, dD0 + (my - dvy0) * dmfine / dpKY0 / drs0)) / dD0; ckz = 1;
-    );
-    setp(2, dW0 * ckx); setp(3, dD0 * cky); setp(4, dH0 * ckz);
-    // everything inside scales with the room (per axis)
-    !lockS ? ( setp(10, dSX0 * ckx); setp(11, dSY0 * cky); setp(12, dSZ0 * ckz); );
-    // a placed Own spot scales with it // a running motion scales with it
-    mtEg > 0.001 ? (
-      mtC0x = dMC0x * ckx; mtC0y = dMC0y * cky; mtC1x = dMC1x * ckx; mtC1y = dMC1y * cky;
-      MTAP[2] >= 0.5 ? ( MTAP[0] = dAP0x * ckx; MTAP[1] = dAP0y * cky; );
-    );
-    !lockL ? ( setp(13, dLX0 * ckx); setp(14, dLY0 * cky); setp(15, dLZ0 * ckz); );
-    !lockB ? ( setp(42, dBP0 * cky); ); !lockE ? ( setp(45, dBE0 * ckx); );
-    // the two reflectors keep their place, length, angle and height when the area changes (they used to scale with it and
-    // moved) - only kept inside the area
-    isfree ? (
-      fsI = 0;
-      loop(2,
-        fsO = RFB + fsI * 6; fsB = dRfl + fsI * 6;
-        vopt[fsO + 1] = min(max(0.8, slider2) * min(4, max(0.25, slider31)) * 1.25, fsB[1]);
-        vopt[fsO + 2] = min(max(0.8, slider3) * min(4, max(0.25, slider31)) * 1.25, fsB[2]);
-        fsI += 1;
-      );
-    );
+      rscale(1, 1, min(15, max(0.8, dH0 + (dvy0 - my) * dmfine / (dpSZ0 > 0 ? dpSZ0 : dpS0) / drs0)) / dH0);
+    ) : rscalek(exp(1.5 * ((mx - dvx0) * cux + (my - dvy0) * cuy) / cl2 * dmfine));
 // no value box - the measures are on the room (dimension lines, wall notes)
   );
-  drag == 7 ? setp(2, min(40, max(0.8, dvv0 + (mx - dvx0) / dpS0 / rs * dmfine)));
-  drag == 8 ? setp(3, min(40, max(0.8, dvv0 + (sidevOn ? (mx - dvx0) / dpKX0 : (my - dvy0) / dpKY0) / rs * dmfine)));
-  drag == 9 ? setp(4, min(15, max(0.8, dvv0 + (dvy0 - my) / dpSZ0 / rs * dmfine)));
+  drag >= 7 && drag <= 9 && abs(mx - dvx0) + abs(my - dvy0) > 3 ? dmMov = 1;   // (a real drag, not a click)
+  drag == 7 && dmMov ? setp(2, min(40, max(0.8, dvv0 + (mx - dvx0) / dpS0 / rs * dmfine)));
+  drag == 8 && dmMov ? setp(3, min(40, max(0.8, dvv0 + (sidevOn ? (mx - dvx0) / dpKX0 : (my - dvy0) / dpKY0) / rs * dmfine)));
+  drag == 9 && dmMov ? setp(4, min(15, max(0.8, dvv0 + (dvy0 - my) / dpSZ0 / rs * dmfine)));
   // the new value beside the mouse while dragging
   // only the size factor (it is not drawn on the room); the other dimensions show on the room's labels
   drag == 11 && eMd == 3 ? (
@@ -14336,6 +14396,10 @@ time_precise() - lkT < 2.5 ? (
   );
 ) : (
   drag == 20 ? mtfinish();
+  drag >= 7 && drag <= 9 && !dmMov ? (
+    drag == 7 ? szpopen(1, dmwx - 40, dmwy + 9)
+        : (drag == 8 ? szpopen(2, dmdx - 200, dmdy + 9) : szpopen(3, dmhx - dmhw, dmhy + 9));
+  );
   drag = 0; kdrag = 0; eqdrag = 0; wbdrag = 0; swDrag = 0;
   memset(gheld, 0, SLOTS);
   i = 1; loop(NSL, gtouch[i] ? ( sauto_end(i); gtouch[i] = 0; ); i += 1; );   // ...and the touch sessions end
@@ -14593,7 +14657,7 @@ function hlpdraw() local(cw, two, cx, cy, hpch, x1, x2, w1, y, ya, yb)
   y = cy + 54;
   y += hlpsec(x1, y, w1, "Signal flow", "In → Filter → Source → Delay → Room → Barrier → Out. The strip under the top bar shows the chain: click a module = on / off, Shift+click = solo, hear it alone.");
   y += hlpsec(x1, y, w1, "Three views", "Basic: film locations as tiles, room, decay, source and barrier at a glance – a hint in the strip shows Expert settings that still change the sound. Expert: the Stage View on top, one module per tab under it ([ and ] = previous / next) – or All = every module at once (key 0). Learn: ten listening tasks that explain what you hear.");
-  y += hlpsec(x1, y, w1, "Room and positions", "Choose a room preset or one of My rooms. Drag source and listener in the plan (Shift+drag = height, 3D shows it; Ctrl/Cmd+drag = only left / right or only forward / back, a dashed line shows it). Reset positions = both back to their start places (listener in the middle, source 2 m in front), the room stays. Loading a room preset keeps source and listener in the same place relative to the room as long as you have not moved them; moved or locked positions stay. Drag the front corner = the room larger or smaller (Ctrl/Cmd = in proportion, Alt = height). Mouse wheel on the floor = zoom the view 0.1 … 5x (in and out); the chips Fit and 1:1 fit the whole room / area or go back. With the room off the direct sound still follows the positions (a 3D panner: direction, distance, height), only walls and reverb are gone. Direction (Expert): Src angle and Lis angle dials, or Alt+drag a ball to turn it; Aim = where the source points (Fixed or at the listener), Facing = where the listener looks (Fixed, at the source or along its path). The round arrows next to Aim and Facing reset them; double-click the listener's arrow (or Alt+double-click the source) = the listener looks straight ahead again. Options (beside the source pill under the Stage View) opens a row with the switches used now and then: Handles, Doppler (on = a drag glides the pitch like a real move, off = only the distance changes), in surround the loudspeaker ring and Snap spk, in Expert Snap / Link / Lock. Analysis (Expert): the Timeline or RT60 per octave, switched top left in the view.");
+  y += hlpsec(x1, y, w1, "Room and positions", "Choose a room preset or one of My rooms. Drag source and listener in the plan (Shift+drag = height, 3D shows it; Ctrl/Cmd+drag = only left / right or only forward / back, a dashed line shows it). Reset positions = both back to their start places (listener in the middle, source 2 m in front), the room stays. Loading a room preset keeps source and listener in the same place relative to the room as long as you have not moved them; moved or locked positions stay. Drag the front corner = the room larger or smaller, its shape stays (Ctrl/Cmd = width and depth freely, Alt = height); the outline stands still, the grid (1 m, stronger every 5 m) shows the size. Drag a wall or a measure = only this side. Click a measure = Room size: shape, size and exact values. Mouse wheel on the floor = zoom the view 0.1 … 5x (in and out); the chips Fit and 1:1 fit the whole room / area or go back. With the room off the direct sound still follows the positions (a 3D panner: direction, distance, height), only walls and reverb are gone. Direction (Expert): Src angle and Lis angle dials, or Alt+drag a ball to turn it; Aim = where the source points (Fixed or at the listener), Facing = where the listener looks (Fixed, at the source or along its path). The round arrows next to Aim and Facing reset them; double-click the listener's arrow (or Alt+double-click the source) = the listener looks straight ahead again. Options (beside the source pill under the Stage View) opens a row with the switches used now and then: Handles, Doppler (on = a drag glides the pitch like a real move, off = only the distance changes), in surround the loudspeaker ring and Snap spk, in Expert Snap / Link / Lock. Analysis (Expert): the Timeline or RT60 per octave, switched top left in the view.");
   y += hlpsec(x1, y, w1, "Free field", "Outdoors: no walls, no reverb – only the direct sound, the ground and two reflectors. Ground: Off, Hard, Grass or Snow, its strength with Ground level. Area width and depth = how far source and listener can move. The reflectors R1 and R2 (facade, glass, rock, fence, hedge): drag their dot or panel in the Stage View to move them, Alt+drag turns them, the small square at the panel's end sets the length and, in 3D, the one on the top edge the height; the knobs are in the Reflectors tab, its round button switches both on / off; they keep their place when the area changes. A reflector larger than the view: Fit (or the wheel on the floor, out to 10 %) shows all of it. All reflector values can be automated.");
   y += hlpsec(x1, y, w1, "Barrier", "A wall, a window or a door between source and listener: Pos, Size, Height, Open and Damp. The thin line around the room modules marks what belongs to the room.");
   y += hlpsec(x1, y, w1, "Linked rooms", "Link in the head of the Room module puts several tracks into one room: choose the same letter (A … D) on each. The room and the listener are shared – a change in one window changes all of them, also when it comes from a preset, a snapshot, A / B, Undo or Reset. Source, barrier, delay and levels stay per track; the Stage View shows the sources of the other tracks as small dots. A track that joins takes over the room of the group. Automation and Motion stay on their own track, so an export sounds like the playback. In the free field a track rests: it takes the room of the group again when it comes back. The tracks must run in the same program – a DAW that keeps every plug-in in a process of its own cannot link them.");
@@ -15228,10 +15292,7 @@ slider64 >= 1 ? (
   click && mmhit ? (
     (mouse_cap & 16) ? ( zoomv = 1; ) : (
       mmov ? ( mmdrag = mmov;
-        mmov == 4 ? ( mm0x = mx; mm0y = my; mmcx = mmW; mmcy = mmD; dW0 = slider2; dD0 = slider3; dH0 = slider4;
-                      dSX0 = slider10; dSY0 = slider11; dSZ0 = slider12; dLX0 = slider13; dLY0 = slider14; dLZ0 = slider15;
-                      dBP0 = slider42; dBE0 = slider45; dMC0x = mtC0x; dMC0y = mtC0y; dMC1x = mtC1x; dMC1y = mtC1y;
-                      dAP0x = MTAP[0]; dAP0y = MTAP[1]; );
+        mmov == 4 ? ( mm0x = mx; mm0y = my; mmcx = mmW; mmcy = mmD; rsanch(); );
       ) : ( time_precise() - mmtc < 0.35 ? ( zoomv = 1; ); mmtc = time_precise(); );
     );
     click = 0;
@@ -15249,17 +15310,7 @@ slider64 >= 1 ? (
       ) : ( mmdrag == 4 ? (
         // the room in proportion along the line origin -> corner (as the front corner in the big view); Shift = fine
         ck = 1 + ((mx - mm0x) * mmcx + (my - mm0y) * mmcy) / max(1, mmcx * mmcx + mmcy * mmcy) * ((mouse_cap & 8) ? 0.2 : 1);
-        ck = min(min(40 / dW0, 40 / dD0), min(15 / dH0, max(0.8 / max(dW0, max(dD0, dH0)), ck)));
-        ckx = max(0.8, dW0 * ck) / dW0; cky = max(0.8, dD0 * ck) / dD0; ckz = max(0.8, dH0 * ck) / dH0;
-        setp(2, dW0 * ckx); setp(3, dD0 * cky); setp(4, dH0 * ckz);
-        !lockS ? ( setp(10, dSX0 * ckx); setp(11, dSY0 * cky); setp(12, dSZ0 * ckz); );
-        !lockL ? ( setp(13, dLX0 * ckx); setp(14, dLY0 * cky); setp(15, dLZ0 * ckz); );
-        // a placed Own spot scales with it
-        mtEg > 0.001 ? (
-          mtC0x = dMC0x * ckx; mtC0y = dMC0y * cky; mtC1x = dMC1x * ckx; mtC1y = dMC1y * cky;
-          MTAP[2] >= 0.5 ? ( MTAP[0] = dAP0x * ckx; MTAP[1] = dAP0y * cky; );
-        );
-        !lockB ? ( setp(42, dBP0 * cky); ); !lockE ? ( setp(45, dBE0 * ckx); );
+        rscalek(ck);
       ) : ( setp(42, min(max(mmiy, ybm), roomD - ybm) / rs); ); );
     ) : ( mmdrag = 0; axOn = 0; );
   );
@@ -18603,6 +18654,88 @@ xpon && basic ? (
   click = 0;
 )
 );
+// ---- ROOM SIZE: a click on a measure or on the shape label in the plan opens this small panel (Basic, Expert and Learn) ----
+// Rationale (2026-12-24, Bernd's request: "smarter" than pulling a lot): the usual shapes by a click, one slider for the size
+// that keeps the shape, and the three measures to type in. "Free" only tells that the shape is none of the four.
+function szpdraw() local(w, h, i, x, y, bw, on, hv, a, a0, a1, t, sq, kx, ky, vx, sl, nx, dk)
+(
+  szpOn ? (
+    dk = click; click = pclick; tipon = 0;
+    w = 236; h = 158;
+    x = (szpPx - gox) / gs; y = (szpPy - goy) / gs;
+    // below its label if it fits, else beside it; always inside the window
+    y + h > (gfx_h - goy) / gs - 6 ? ( y = (gfx_h - goy) / gs - h - 6; );
+    x = max(-gox / gs + 6, min(x, (gfx_w - gox) / gs - w - 8)); y = max(-goy / gs + 40, y);
+    col(cINK, 0.12); RR(x + 1, y + 3, w, h, 9); col(cSURF, 1); RR(x, y, w, h, 9); col(cBORD, 1); RRO(x, y, w, h, 9);
+    col(cTEXT, 1); gfx_setfont(2); txt("Room size", x + 12, y + 15, 0);
+    // turned by 90 degrees: width and depth change places (Expert)
+    !basic && !learn && chip(x + 122, y + 7, 66, 16, "Turn 90°", 0, cTEXT) ? (
+      rsanch(); kx = dD0 / dW0; rscale(kx, 1 / kx, 1); click = 0;
+    );
+    hv = closex(x + w - 16, y + 15);
+    // SHAPE: the same floor area in another shape; a room deeper than wide stays that way round
+    sq = shpfind(slider2, slider3); bw = 40; i = 0;
+    loop(5,
+      vx = x + 12 + i * 43; on = i < 4 ? sq == i : sq < 0; hv = i < 4 && inbox(vx, y + 32, bw, 38);
+      col(on ? cACT : (hv ? cHAIR : cLINE), 1); RR(vx, y + 32, bw, 38, 5);
+      on ? ( col(cACTO, 1); RRO(vx, y + 32, bw, 38, 5); );
+      col(on ? cACTX : (hv ? cTEXT : cMUTED), 1);
+      t = i < 4 ? shpratio(i) : 1.3; kx = 11 * sqrt(t); ky = 11 / sqrt(t); slider3 > slider2 ? ( nx = kx; kx = ky; ky = nx; );
+      a = vx + bw / 2; a0 = y + 45;
+      i < 4 ? ( RRO(a - kx / 2 - 1, a0 - ky / 2 - 1, kx + 2, ky + 2, 1); ) : (
+        DL(a - 7, a0 - 6, a + 7, a0 - 6, 2.5, 2, 1); DL(a - 7, a0 + 6, a + 7, a0 + 6, 2.5, 2, 1);
+        DL(a - 7, a0 - 6, a - 7, a0 + 6, 2.5, 2, 1); DL(a + 7, a0 - 6, a + 7, a0 + 6, 2.5, 2, 1);
+      );
+      strcpy(#szps, i == 0 ? "Square" : (i == 1 ? "4 : 3" : (i == 2 ? "3 : 2" : (i == 3 ? "2 : 1" : "Free"))));
+      gfx_setfont(4); txt(#szps, vx + bw / 2, y + 62, 1);
+      click && hv ? (
+        rsanch(); a = dW0 * dD0; t = slider3 > slider2 ? 1 / shpratio(i) : shpratio(i);
+        kx = min(40, max(0.8, sqrt(a * t))); ky = kx / t; ky > 40 ? ( ky = 40; kx = ky * t; );
+        ky < 0.8 ? ( ky = 0.8; kx = ky * t; ); rscale(kx / dW0, ky / dD0, 1); click = 0;
+      );
+      tipbox(vx, y + 32, bw, 38, i < 4 ? "The same floor area in this shape"
+          : "Any other shape: set width and depth, or drag a wall");
+      i += 1;
+    );
+    // SIZE: floor area from the smallest to the largest room of this shape, logarithmic
+    col(cMUTED, 1); gfx_setfont(6); txt("Size (keeps the shape)", x + 12, y + 84, 0);
+    sprintf(#szps, roomW * roomD < 10 ? "%.1f m²" : "%.0f m²", roomW * roomD); col(cTEXT, 1); gfx_setfont(6);
+    txt(#szps, x + w - 12, y + 84, 2);
+    a0 = log(0.8 / min(slider2, slider3)); a1 = log(40 / max(slider2, slider3)); sl = w - 24;
+    t = a1 - a0 > 0.001 ? -a0 / (a1 - a0) : 0;
+    hv = inbox(x + 6, y + 91, w - 12, 16);
+    click && hv ? ( szpDrg = 1; szpM0 = mx; szpA0 = a0; szpA1 = a1; rsanch(); szpT0 = (mx - x - 12) / sl;
+      abs(szpT0 - t) * sl < 7 ? szpT0 = t; click = 0; );
+    szpDrg ? (
+      (mouse_cap & 1) ? (
+        t = min(1, max(0, szpT0 + (mx - szpM0) / sl * ((mouse_cap & 8) ? 0.2 : 1)));
+        rscalek(exp(szpA0 + t * (szpA1 - szpA0)));
+      ) : ( szpDrg = 0; );
+    );
+    col(cHAIR, 1); RR(x + 12, y + 97.5, sl, 3, 1.5); col(cCTL, 1); RR(x + 12, y + 97.5, max(3, sl * t), 3, 1.5);
+    CIF(x + 12 + sl * t, y + 99, hv || szpDrg ? 5 : 4.5, 1);
+    tipbox(x + 6, y + 91, w - 12, 16, "Drag: the whole room larger / smaller, its shape stays (Shift = fine)");
+    // WIDTH, DEPTH, HEIGHT: a click types the value (ids 321 ... 323, taken over in the room view)
+    i = 0;
+    loop(isfree ? 2 : 3,
+      vx = x + 12 + i * 73; hv = inbox(vx, y + 126, 66, 20);
+      col(cMUTED, 1); gfx_setfont(6); txt(i == 0 ? "Width" : (i == 1 ? "Depth" : "Height"), vx, y + 117, 0);
+      col(cSURF, 1); RR(vx, y + 126, 66, 20, 5); col(szpSel == i + 1 || hv ? cACTO : cBORD, 1); RRO(vx, y + 126, 66, 20, 5);
+      sprintf(#szps, "%.2f m", i == 0 ? roomW : (i == 1 ? roomD : roomH)); col(cTEXT, 1); gfx_setfont(2);
+      txt(#szps, vx + 33, y + 136, 1);
+      // a click on the field - or the second click of a double-click on the measure in the plan
+      (click && hv) || (click && szpSel == i + 1 && time_precise() - szpT < 0.5) ? (
+        szpSel = i + 1; vedopen(321 + i, #szps); click = 0;
+      );
+      vedit == 321 + i ? vedplace(vx + 33, y + 136, 66);
+      tipbox(vx, y + 126, 66, 20, "Click: type the value in meters, Enter = set");
+      i += 1;
+    );
+    // outside or x = close
+    click && !vedit && (!inbox(x, y, w, h) || inbox(x + w - 26, y + 5, 20, 20)) ? ( szpOn = 0; );
+    click = 0;
+  ) : ( szpDrg = 0; );
+);
 // Tempo tools panel (movable): tap tempo, analyze BPM, note values, and note table in ms; sets delay or motion time
 function gfxp15()
 (
@@ -18852,6 +18985,7 @@ gfxp11();
 gfxp12();
 gfxp13();
 gfxp14();
+szpdraw();
 gfxp15();
 ) : (
   // partial frame: only the I/O meters move (playback) - repaint that section alone (image 1 still holds the last frame)
@@ -18871,7 +19005,7 @@ gfxp15();
   // an open menu, panel or page lies on top: no repaint of the section through it - the next frame is a full one
   // + the Motion, Free field and Reflector menus and the keys page
   ovlon = fmmenu || fnOn || vwmenu || rsave || rmenu || smenu || fmenu || bmenu || kmenu || rlkMenu || wmenu || emenu || helpon
-      || xpon
+      || xpon || szpOn
       || lgpan || dmenu || tpvis || snedit || shpin || shcur || hlpon || snctx || mpmenu || ffpmenu || rpmenu || kovl;
   iokey += floor(dbs(qPK[2]) * 2) * 47 + floor(dbs(qPK[3]) * 2) * 53 + floor(dbs(qPK[4]) * 2) * 59 + floor(dbs(qPK[15]) * 2)
       * 61;

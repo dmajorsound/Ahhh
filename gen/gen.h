@@ -2199,6 +2199,7 @@ struct Gen : Runtime {
   double g_ubs = 0;
   double g_udone = 0;
   double g_udw = 0;
+  double g_uen = 0;
   double g_ugest = 0;
   double g_uinit = 0;
   double g_ulast = 0;
@@ -2230,6 +2231,7 @@ struct Gen : Runtime {
   double g_ury = 0;
   double g_usl = 0;
   double g_uslot = 0;
+  double g_uslote = 0;
   double g_uslotr = 0;
   double g_uslotx = 0;
   double g_ustr = 0;
@@ -2588,6 +2590,9 @@ struct Gen : Runtime {
   double F_dset(double, double, double, double, double, double);
   double F_dvlin(double, double);
   double F_ecasc(double, double);
+  double F_echodif(double);
+  double F_echoget(double);
+  double F_echoput(double);
   double F_echorow(double, double, double);
   double F_echoset(double, double, double, double);
   double F_edgedraw(double, double);

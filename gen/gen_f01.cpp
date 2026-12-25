@@ -1,6 +1,11 @@
 // GENERATED
 #include "gen.h"
 namespace ahh {
+double Gen::F_floorring(double l_cx0, double l_cy0, double l_rad, double l_dashed) {
+  double l_a1 = 0.0, l_a2 = 0.0, l_hx = 0.0, l_hy = 0.0, l_q = 0.0, l_xq1 = 0.0, l_xq2 = 0.0, l_yq1 = 0.0, l_yq2 = 0.0; 
+  return ((void)((l_q = 0.0)), [&]() -> double { int n_ = rt_i32(72.0); if (n_ > 1048576) n_ = 1048576; double c_roomd = g_roomd, c_roomw = g_roomw; for (; n_ > 0; --n_) { (void)(((void)((l_a1 = (((l_q / 72.0) * 2.0) * 3.141592653589793))), (void)((l_a2 = ((((l_q + 1.0) / 72.0) * 2.0) * 3.141592653589793))), (void)((l_xq1 = (l_cx0 + (l_rad * rt_cos(l_a1))))), (void)((l_yq1 = (l_cy0 + (l_rad * rt_sin(l_a1))))), (void)((l_xq2 = (l_cx0 + (l_rad * rt_cos(l_a2))))), (void)((l_yq2 = (l_cy0 + (l_rad * rt_sin(l_a2))))), (void)((((((((((((!B(l_dashed)) || (EQ(l_dashed, 2.0) ? EQ(rt_mod(l_q, 3.0), 0.0) : EQ(rt_and(l_q, 1.0), 0.0))) && (l_xq1 >= 0.0)) && (l_xq1 <= c_roomw)) && (l_yq1 >= 0.0)) && (l_yq1 <= c_roomd)) && (l_xq2 >= 0.0)) && (l_xq2 <= c_roomw)) && (l_yq2 >= 0.0)) && (l_yq2 <= c_roomd)) ? (double)((void)(F_pj(l_xq1, l_yq1, 0.0)), (void)((l_hx = g_qx)), (void)((l_hy = g_qy)), (void)(F_pj(l_xq2, l_yq2, 0.0)), F_lnw(l_hx, l_hy, g_qx, g_qy, 0.7)) : 0.0)), (l_q += 1.0))); } return 0.0; }());
+}
+
 double Gen::F_fm51(double l_f) {
   
   return ((void)(F_fmbase(l_f)), (void)(F_fmdef(l_f, 3.0, (-110.0), 0.0, 150.0, 3.0)), F_fmdef(l_f, 4.0, 110.0, 0.0, 151.0, 4.0));

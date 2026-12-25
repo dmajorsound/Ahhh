@@ -339,7 +339,7 @@ FZO = 4194304 + 50950; memset(FZO, 0, 44);
 // at ibuf), 30000 abSt (A / B), 31000 mtx (menu transforms), 32000 urb (My rooms; + 6840 rmX / rmY), 40000 MTDP (drawn path),
 // 41000 MTDS (stored paths), 44200 LBB (labels), 45000 MTAP (Own spot), 45100 MZR (module boxes), 50000 fcLog/fdA/fdSM (3 x
 // TS), 50400 fzSs, 50500 FAP, 50600 lcCc.., 50700 fzCc, 50800 FZA, 50950 FZO, 51000 PT (62 x 20), 53000 UNB/RDB/UBS (undo +
-// redo: 2 x 20 x USTR + USTR), 62000 uslotR (snapshot reflectors), 120000 fqGc (8);
+// redo: 2 x 20 x USTR + USTR), 62000 uslotR (snapshot reflectors), 62300 uslotE (snapshot echo places), 120000 fqGc (8);
 // the spectrum buffers (SPB …) come from allocA / alloc above 121000
 ALC = 4194304 + 121000;
 MZR = 4194304 + 45100;   // [id * 4 … + 3] = screen box of each module card (last full frame), [80 + id] = its frame stamp mzfr
@@ -673,6 +673,8 @@ uslotX = 1152;                          // snapshot extension: sliders 65 … 11
 igT = 0.8912509; igK = 1 / (1 - igT); igG = 1; igHold = 0; igGv = 1;
 // snapshot extension 2 - the 15 reflector values (vopt[52 … 66]) of each slot: [0] = flag (1 = stored), [1 … 15] = values
 uslotR = 4194304 + 62000; URR = 16;
+// snapshot extension 3 - where the echoes play in surround (echoget): [0] = flag (1 = stored), [1 … 4] = values
+uslotE = 4194304 + 62300; UEN = 5;
 // uslot: fixed address (see above) - NOT cleared, saved via @serialize
 // room presets: 62 on two pages (31 + 31, 6 categories each, see roomcat); PRS values each
 NPRE = 62; NPG1 = 31; PRS = 20;
@@ -4432,7 +4434,7 @@ function tgl(x, y, on, c) local(hit, cx, cy)
 // type 0 = linear a … b, 1 = logarithmic a … b, 2 = output level, 3 = input level, -1 = no entry; the value typed is divided
 // by s first (e.g. the decay: seconds / the room's own reverb time). Hz: "6k" or "6" on a kHz control = 6000 Hz.
 kmapT = -1; kmapA = 0; kmapB = 1; kmapS = 1; vedit = 0; vedPend = 0;
-abSt = 4194304 + 30000; abOn = 0; abCur = 0; abMatch = 1;   // A / B: the two settings (2 x USTR = 286 values, session only)
+abSt = 4194304 + 30000; abOn = 0; abCur = 0; abMatch = 1;   // A / B: the two settings (2 x USTR = 296 values, session only)
 // MY ROOMS: URM x [used, category, name (24 bytes), 40 room values (the 40th, door / window size: 0 in older saved rooms = 100
 // %)] (filled by @serialize and by the library on this computer, see ahh_rooms)
 // Rationale (2026-12-23, My rooms for every project): 96 instead of 24 rooms, now that the rooms of all projects come together.
@@ -4522,34 +4524,45 @@ function rfget(b) local(i) ( i = 0; loop(15, b[i] = vopt[RFB + i]; i += 1; ); );
 function rfput(b) local(i) ( i = 0; loop(15, vopt[RFB + i] = b[i]; i += 1; ); );
 // Sets surround slider i to v (clamped) and tells the host, but only when it changes.
 function setsur(i, v) ( v = min(slider_max(i), max(slider_min(i), v)); abs(slider(i) - v) > 0.0000001 ? set51(i, v); );
-// Stores all NSL slider values, the reflectors and Tail spread into the A/B comparison slot k (abSt; [0] = 1 marks the slot as
-// filled).
-function abstore(k) local(b, i) (
-  b = abSt + k * USTR; i = 1; loop(NSL, b[i] = slider(i); i += 1; ); rfget(b + 126); b[142] = slider169; b[0] = 1;
+// WHERE THE ECHOES PLAY in surround (the Surround row of the Delay module, see echoset) for snapshots, A/B and undo: echoget
+// copies its four sliders into b[1 … 4] (b[0] = 1: stored), echoput sets them from there, echodif = how much they differ.
+// Rationale (2026-12-25, Bernd's decision): unlike the input switch the place of the echoes is a choice of sound (a hall from
+// behind, an alley from the front), so snapshots remember it.
+function echoget(b) ( b[0] = 1; b[1] = slider152; b[2] = slider164; b[3] = slider165; b[4] = slider170; );
+function echoput(b) (
+  b[0] >= 0.5 ? ( setsur(152, b[1]); setsur(164, b[2]); setsur(165, b[3]); setsur(170, b[4]); );
 );
-// Recalls A/B slot k into the sliders (all except slider 64), the reflectors and Tail spread as one undoable change, then sends
-// automation notifications.
+function echodif(b) ( abs(slider152 - b[1]) + abs(slider164 - b[2]) + abs(slider165 - b[3]) + abs(slider170 - b[4]); );
+// Stores all NSL slider values, the reflectors, Tail spread and the echo place into the A/B comparison slot k (abSt; [0] = 1
+// marks the slot as filled).
+function abstore(k) local(b, i) (
+  b = abSt + k * USTR; i = 1; loop(NSL, b[i] = slider(i); i += 1; ); rfget(b + 126); b[142] = slider169;
+  echoget(b + 143); b[0] = 1;
+);
+// Recalls A/B slot k into the sliders (all except slider 64), the reflectors, Tail spread and the echo place as one undoable
+// change, then sends automation notifications.
 // Rationale (2026-12-25, Bernd's decision): snapshots, Morph and A/B remember Tail spread. The input switch (slider168) belongs
 // to the track, so they leave it alone; only undo takes it back.
 function abload(k) local(b, i) (
   b = abSt + k * USTR; snap_take(); i = 1; loop(NSL, i != 64 ? sset(i, b[i]); i += 1; );
-  b[0] >= 0.5 ? ( rfput(b + 126); setsur(169, b[142]); ); snap_notify();
+  b[0] >= 0.5 ? ( rfput(b + 126); setsur(169, b[142]); echoput(b + 143); ); snap_notify();
 );
 // ---- UNDO / REDO (GUI): every change made in the plugin window (a drag, the wheel, a click, a key, a snapshot or preset) is
 // one
 // step; 20 steps back and forward. Changes from REAPER (automation, its own undo) are not recorded - they only move the base.
-// memory: undo 20 x 143, redo 20 x 143, base (state after the last step) 143 (USTR per state: slots 1 … 119 = sliders, 120 …
-// 125 = the six motion centers, 126 … 140 = the 15 reflector values, 141 / 142 = input switch and Tail spread) - far above the
-// audio buffers
+// memory: undo 20 x 148, redo 20 x 148, base (state after the last step) 148 (USTR per state: slots 1 … 119 = sliders, 120 …
+// 125 = the six motion centers, 126 … 140 = the 15 reflector values, 141 / 142 = input switch and Tail spread, 143 … 147 = the
+// echo place) - far above the audio buffers
 // 0.301: 121 per step - 114 sliders + the 6 motion centers (undo of a path drag); RDB / UBS were swallowed by this comment
 // before 0.301 (redo and the undo base wrote over the snapshot slots at address 0 …)
 // 0.271: 112 per step (sliders 1 … 109)
-UNMAX = 20; USTR = 143; UNB = 4194304 + 53000; RDB = UNB + UNMAX * USTR; UBS = RDB + UNMAX * USTR;
+UNMAX = 20; USTR = 148; UNB = 4194304 + 53000; RDB = UNB + UNMAX * USTR; UBS = RDB + UNMAX * USTR;
 // Copies all NSL slider values, the six motion center coordinates (mtC0/mtC1 x,y,z), the 15 reflector values (b[126 … 140]),
-// the input switch and Tail spread (b[141], b[142]) into the state array b.
+// the input switch, Tail spread (b[141], b[142]) and the echo place (b[143 … 147]) into the state array b.
 function ucopy(b) local(i) (
   rfget(b + 126); i = 1; loop(NSL, b[i] = slider(i); i += 1; ); b[120] = mtC0x; b[121] = mtC0y; b[122] = mtC0z; b[123] = mtC1x;
   b[124] = mtC1y; b[125] = mtC1z; b[141] = slider168; b[142] = slider169;
+  echoget(b + 143);
 );
 // (a running motion writes 10-15 itself: not a change; the centers are)
 function udiff(b) local(i, d, mr) (
@@ -4557,7 +4570,7 @@ function udiff(b) local(i, d, mr) (
   loop(NSL, !(mr && i >= 10 && i <= 15) && abs(slider(i) - b[i]) > 0.000000001 ? d = 1; i += 1; );
   abs(mtC0x - b[120]) + abs(mtC0y - b[121]) + abs(mtC1x - b[123]) + abs(mtC1y - b[124]) > 0.000000001 ? d = 1; i = 0;
   loop(15, abs(vopt[52 + i] - b[126 + i]) > 0.000000001 ? d = 1; i += 1; );
-  abs(slider168 - b[141]) + abs(slider169 - b[142]) > 0.000000001 ? d = 1; d;
+  abs(slider168 - b[141]) + abs(slider169 - b[142]) + echodif(b + 143) > 0.000000001 ? d = 1; d;
 );
 // Appends the current base state UBS to undo/redo stack st holding n steps (drops the oldest at UNMAX); returns the new count.
 function upush(st, n) (
@@ -4566,7 +4579,7 @@ function upush(st, n) (
 // Restores state b into the sliders (and motion centers when motion runs), notifies automation and makes it the new base state
 // UBS.
 function uapply(b) local(i) ( snap_take(); i = 1; loop(NSL, sset(i, b[i]); i += 1; ); rfput(b + 126);
-  setsur(168, b[141]); setsur(169, b[142]); snap_notify();
+  setsur(168, b[141]); setsur(169, b[142]); echoput(b + 143); snap_notify();
   // a running motion gets its centers back (the path, not the ball)
   (mtE > 0.001 || slider100 >= 0.5) ? (
     mtC0x = b[120]; mtC0y = b[121]; mtC0z = b[122]; mtC1x = b[123]; mtC1y = b[124]; mtC1z = b[125];
@@ -7433,14 +7446,14 @@ function saveslot(k) local(b, i)
     // 65-85 (5: 65-84, without the source switch); 4: no delay (65 and up); 3: before 0.201, no source aim = aimed at the
     // listener; 2: 0.197, slider 62 was air temperature; 1: sliders 1-60
   loop(NSN, i < 64 ? ( b[i] = slider(i); ) : ( i > 64 ? ( uslotX[k * USX + i - 64] = slider(i); ); ); i += 1; );
-  uslotX[k * USX] = slider169;
+  uslotX[k * USX] = slider169; echoget(uslotE + k * UEN);
   uslotR[k * URR] = 1; rfget(uslotR + k * URR + 1);   // the reflectors belong to the snapshot
   sliderchange(-1);
 );
 // clear a snapshot slot: settings, name and description
 function snclear(k) (
   uslot[k * USL] = 0; memset(uslot + k * USL + 1, 0, USL - 1); memset(uslotX + k * USX, 0, USX);
-  memset(uslotR + k * URR, 0, URR);
+  memset(uslotR + k * URR, 0, URR); memset(uslotE + k * UEN, 0, UEN);
   memset(snam + k * SNL, 0, SNL); memset(dsc + k * DSL, 0, DSL);
   snlast == k + 1 ? ( snlast = 0; );
   sliderchange(-1);
@@ -7452,7 +7465,7 @@ function loadslot(k) local(b, i)
   b = uslot + k * USL;
   // a slider newer than the slot's format flag b[0] (thresholds as in the flag list in saveslot) takes the morph default
   // mdef(i); otherwise the stored value, clamped
-  // (a snapshot with reflectors or Tail spread brings them back; an older one leaves them as they are)
+  // (a snapshot with reflectors, Tail spread or the echo place brings them back; an older one leaves them as they are)
   b[0] ? (
     snap_take(); i = 1;
     loop(NSN,
@@ -7465,7 +7478,7 @@ function loadslot(k) local(b, i)
       i += 1;
     );
     uslotR[k * URR] >= 0.5 ? rfput(uslotR + k * URR + 1); b[0] > 20.5 ? setsur(169, uslotX[k * USX]);
-    selw = 0; snap_notify();
+    echoput(uslotE + k * UEN); selw = 0; snap_notify();
   );
 );
 // Returns true if slot k is filled and all of its saved slider values equal the current ones (up to the range its format
@@ -7491,6 +7504,9 @@ function slotmatch(k) local(b, i, m)
   );
   // Tail spread must match where it is heard (Channels)
   cnGui && b[0] > 20.5 && abs(slider169 - uslotX[k * USX]) > 0.0001 ? m = 0;
+  // the echo place where the delay is heard in surround (slider170 counts only with Channels)
+  b = uslotE + k * UEN;
+  pro_on && slider65 >= 0.5 && b[0] >= 0.5 && echodif(b) - (cnGui ? 0 : abs(slider170 - b[4])) > 0.0001 ? m = 0;
   m;
 );
 
@@ -7711,11 +7727,11 @@ compute_geo(); mdbon = bon && slider92 >= 50; mdcalc(); mdswap(); cMD = 0;
 // fixed addresses, as in @init (may run first)
 uslot = 64; uslotX = 1152; vopt = 2048; snam = vopt + 5200; USL = 64; USX = 56; SNL = 24; dsc = 4194304; DSL = 128;
 ser_scr = 8192; urb = 4194304 + 32000; URM = 96; URMS = 24; URL = 66; MTDP = 4194304 + 40000; MTDS = 4194304 + 41000;
-MTAP = 4194304 + 45000; uslotR = 4194304 + 62000; URR = 16;
+MTAP = 4194304 + 45000; uslotR = 4194304 + 62000; URR = 16; uslotE = 4194304 + 62300; UEN = 5;
 ser_sermagic = 7391.25;
 file_avail(0) < 0 ? (
   // ---- save ----
-  ser_sm = ser_sermagic; file_var(0, ser_sm); ser_sv = 18; file_var(0, ser_sv);
+  ser_sm = ser_sermagic; file_var(0, ser_sm); ser_sv = 19; file_var(0, ser_sv);
   ser_sn = 16; file_var(0, ser_sn); ser_su = USL; file_var(0, ser_su); ser_sl = SNL; file_var(0, ser_sl); ser_so = 72;
   file_var(0, ser_so);
   // 0.362: the count written is the count in the header (0.359 - 0.361 wrote 51 values under the number 52: a project saved
@@ -7726,9 +7742,11 @@ file_avail(0) < 0 ? (
   // v9: my rooms. Rationale (2026-12-23, My rooms for every project): a project carries a copy of the first 24, so that they
   // come along to another computer; more would shift the data that older versions of Ahh read after them.
   ser_su2 = URMS * URL; file_var(0, ser_su2); file_mem(0, urb, URMS * URL);
+  // v19: + the echo places of the 16 snapshots (UEN = 5 values per slot), at the end: older versions of Ahh read up to there
   // v17: + the reflectors of the 16 snapshots (URR = 16 values per slot) // v16: + the Own spot // v15: + the four path slots
   // // v14: the drawn motion path with its timing and heights (v13: 514 values, v12: 128 points, 257 values)
   file_mem(0, MTDP, 770); file_mem(0, MTDS, 3081); file_mem(0, MTAP, 3); file_mem(0, uslotR, 16 * URR);
+  file_mem(0, uslotE, 16 * UEN);
 ) : (
   // ---- load ----
   ser_sm = 0; file_var(0, ser_sm);
@@ -7781,9 +7799,11 @@ file_avail(0) < 0 ? (
     );
     urNew = 1;   // the next frame of the window brings them into the library on this computer (ahh_rooms)
     memset(MTDP, 0, 770); memset(MTDS, 0, 3081); memset(MTAP, 0, 3); memset(uslotR, 0, 16 * URR);
+    memset(uslotE, 0, 16 * UEN);
     ser_sv >= 15 ? (
       file_mem(0, MTDP, 770); file_mem(0, MTDS, 3081); ser_sv >= 16 ? file_mem(0, MTAP, 3);
       ser_sv >= 17 ? file_mem(0, uslotR, 16 * URR);
+      ser_sv >= 19 ? file_mem(0, uslotE, 16 * UEN);
     ) :
     // older formats: v14 = 770 values, v13 = 514, v12 = 128 xy points + a count (257 values), resampled here to 256 points by
     // linear interpolation
@@ -7973,6 +7993,12 @@ mrv != mrlast ? (
       mva = mpa[0] > 20.5 ? mpaX[64] : (mpb[0] > 20.5 && mrf >= 0.5 ? mpbX[64] : slider169);
       mvb = mpb[0] > 20.5 ? mpbX[64] : mva;
       mv = sclamp(169, mpa[0] > 20.5 ? mva + (mvb - mva) * mrf : mva); abs(slider169 - mv) > 0.0000001 ? slider169 = mv;
+      // the echo place changes half way, as every switch
+      mpE = uslotE + ((mrf < 0.5 ? mra : mrb) - 1) * UEN;
+      mpE[0] >= 0.5 ? (
+        slider152 = sclamp(152, mpE[1]); slider164 = sclamp(164, mpE[2]); slider165 = sclamp(165, mpE[3]);
+        slider170 = sclamp(170, mpE[4]);
+      );
     );
   );
 );
@@ -8476,7 +8502,11 @@ eFx = slider152 < 0.5 ? 1 : (slider152 < 1.5 ? 0 : 0.70710678); eRx = slider152 
 eUx = 0; slider164 >= 0.5 ? ( k0 = 0; loop(FMN[max(1, fmcur())], FME[max(1, fmcur()) * 16 + k0] > 0 ? eUx = 1; k0 += 1; ); );
 eUx ? ( eFx = 0; eRx = 0; );
 // TRAVELLING ECHOES (slider165, surround only): the lap is laid out again when the pattern or the format changes
-xTRV = pro_on ? min(8, max(0, floor(slider165 + 0.5))) : 0;
+// Rationale (2026-12-25, bug found in the test of the snapshots with the echo place): travel on, off or another pattern while
+// echoes play was a click (another line, other loudspeakers). The delay now fades out first (xDON = 0, about 40 ms), then the
+// pattern changes, then it fades in again. (Channels: ChannelEchoes does the same for its lines.)
+k0 = pro_on ? min(8, max(0, floor(slider165 + 0.5))) : 0;
+k0 != xTRV ? ( cDON > 0.0005 && !snap && pro_on ? xDON = 0 : xTRV = k0; );
 xTRV > 0 && (xTRV != trvP || fmcur() != trvF) ? (
   trbuild(max(1, fmcur()), xTRV); trvP = xTRV; trvF = fmcur(); memset(trPS, 0, 34);
 );
@@ -12780,7 +12810,8 @@ i = 0; loop(NSNAP, ukey += uslot[i * USL] * (211 + i); i += 1; );
 // (all 15 reflector values - the levels and the off flag too)
 ri = RFB; loop(15, ukey += vopt[ri] * (4501.7 + ri * 31.9); ri += 1; ); ukey += rflSel * 4517.3 + drag * 13.1;
 ukey += szpOn * 4597.3 + slider166 * 4583.9 + slider167 * 4591.3 + rlkRev * 0.731
-    + slider168 * 4603.3 + slider169 * 13.7 + slider170 * 4621.9 + inch * 4637.1 + pro_on * 4639.3
+    + slider164 * 4649.3 + slider165 * 4657.1 + slider168 * 4603.3 + slider169 * 13.7 + slider170 * 4621.9
+    + inch * 4637.1 + pro_on * 4639.3
     + inX1 * 1.37 + inY1 * 2.39 + (dpR > 0) * (dpR * 1.91 + dpy * 3.17);
 // Learn: a panel that measured a new height draws once more
 // srAx / srAy / srAz: the source axis comes from the geometry (audio thread) - redraw when it turns

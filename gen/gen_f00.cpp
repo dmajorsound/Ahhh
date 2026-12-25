@@ -22,13 +22,13 @@ double Gen::F_abandx(double l_a, double l_j) {
 }
 
 double Gen::F_abload(double l_k) {
-  double l_i = 0.0; 
-  return ((void)(F_snap_take()), (void)((l_i = 1.0)), (void)([&]() -> double { int n_ = rt_i32(g_nsl); if (n_ > 1048576) n_ = 1048576; double c_abst = g_abst, c_ustr = g_ustr; for (; n_ > 0; --n_) { (void)(((void)((NE(l_i, 64.0) ? (double)F_sset(l_i, M((c_abst + ((l_k * c_ustr) + l_i)))) : 0.0)), (l_i += 1.0))); } return 0.0; }()), (void)(((M((g_abst + (l_k * g_ustr))) >= 0.5) ? (double)F_rfput(((g_abst + (l_k * g_ustr)) + 126.0)) : 0.0)), F_snap_notify());
+  double l_b = 0.0, l_i = 0.0; 
+  return ((void)((l_b = (g_abst + (l_k * g_ustr)))), (void)(F_snap_take()), (void)((l_i = 1.0)), (void)([&]() -> double { int n_ = rt_i32(g_nsl); if (n_ > 1048576) n_ = 1048576; for (; n_ > 0; --n_) { (void)(((void)((NE(l_i, 64.0) ? (double)F_sset(l_i, M((l_b + l_i))) : 0.0)), (l_i += 1.0))); } return 0.0; }()), (void)(((M(l_b) >= 0.5) ? (double)((void)(F_rfput((l_b + 126.0))), F_setsur(169.0, M((l_b + 142.0)))) : 0.0)), F_snap_notify());
 }
 
 double Gen::F_abstore(double l_k) {
-  double l_i = 0.0; 
-  return ((void)((l_i = 1.0)), (void)([&]() -> double { int n_ = rt_i32(g_nsl); if (n_ > 1048576) n_ = 1048576; double c_abst = g_abst, c_ustr = g_ustr; for (; n_ > 0; --n_) { (void)(((void)(ASG(M((c_abst + ((l_k * c_ustr) + l_i))), SL(l_i))), (l_i += 1.0))); } g_abst = c_abst; g_ustr = c_ustr; return 0.0; }()), (void)(F_rfget(((g_abst + (l_k * g_ustr)) + 126.0))), (M((g_abst + (l_k * g_ustr))) = 1.0));
+  double l_b = 0.0, l_i = 0.0; 
+  return ((void)((l_b = (g_abst + (l_k * g_ustr)))), (void)((l_i = 1.0)), (void)([&]() -> double { int n_ = rt_i32(g_nsl); if (n_ > 1048576) n_ = 1048576; for (; n_ > 0; --n_) { (void)(((void)(ASG(M((l_b + l_i)), SL(l_i))), (l_i += 1.0))); } return 0.0; }()), (void)(F_rfget((l_b + 126.0))), (void)((M((l_b + 142.0)) = sl[169])), (M(l_b) = 1.0));
 }
 
 double Gen::F_actlines() {

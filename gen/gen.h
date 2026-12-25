@@ -2972,6 +2972,7 @@ struct Gen : Runtime {
   double F_setdens(double);
   double F_setfonts();
   double F_setp(double, double);
+  double F_setsur(double, double);
   double F_settap(double, double, double, double, double, double, double, double, double, double);
   double F_shadow(double, double);
   double F_shboxname(double);

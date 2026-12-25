@@ -1,6 +1,7 @@
 // OFFSCREEN SCREENSHOT of Ahh! (engine + window code, no host, no display needed):
 //   ahhtools shot out.png W H dark "commands"
 // commands, separated by ";":  click x y · move x y · wheel x y notches · idle n (frames) · set slider value
+//   · print slider (its value to the console) · save file / load file (what a project stores besides the sliders)
 // x / y are in the 760-wide design space, so one command list works at every window size (W = 760 x scale).
 // Environment: AHH_TEST_SLIDERS="n:v,..." sets sliders first · AHH_TEST_HOSTFMT=8 pretends a 9.1.6 track ·
 // AHH_TEST_NOBROWSER=1 no web lookups · AHH_TEST_TEXTLOG=file.txt logs texts and areas for tools/check_layout.py
@@ -164,6 +165,16 @@ int shot_main(int argc, char** argv) {
             idle(3);
         } else if (a[0] == "idle") idle(a[1].getIntValue());
         else if (a[0] == "set") e.setSlider(a[1].getIntValue(), a[2].getDoubleValue());
+        else if (a[0] == "print") printf("%d = %g\n", a[1].getIntValue(), e.getSlider(a[1].getIntValue()));
+        else if (a[0] == "save") {
+            const auto state = e.saveState();
+            File(a[1]).replaceWithData(state.data(), state.size() * sizeof(float));
+        } else if (a[0] == "load") {
+            MemoryBlock data;
+            File(a[1]).loadFileAsData(data);
+            const auto* v = static_cast<const float*>(data.getData());
+            e.loadState({ v, v + data.getSize() / sizeof(float) });
+        }
     }
     idle(4);
     File f(argv[1]);

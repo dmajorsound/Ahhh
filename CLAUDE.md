@@ -33,6 +33,10 @@ the plugin, the code and the commits in American English.
   versions give the same numbers as the plain ones, to the bit - keep it that way.
 - `tools/` – transpiler (`eelgen.py`, `eelparse.py`, `eellex.py`, `transpile.py`) and checks.
 - `test/` – reference cases (`cases/` stereo, `cases51/` 5.1), test host (`host/`), test tools (`bench/`, see below).
+- `src/RoomLibrary` / `RoomMenu` – My rooms, one file for all projects. `src/RoomLink` / `RoomLinkView` – linked rooms: tracks
+  of a group (slider167) share room and listener. Self-tests: `ahh_rooms_test`, `ahh_link_test` (in the GitHub build).
+- `src/ChannelRoom` – Input "Channels" (slider168, 5.1 … 9.1.6): every channel of a surround input has its own direct sound,
+  first reflections and tail feed; the places come from the script (`cngeo`, `cnplace`). Off = costs nothing.
 - `src/ErrorLog.cpp` – the log behind the red note in the footer (crashes, invalid output, unreadable states; export
   for support@dmajorsound.com). Self-test: `ahh_log_test` (in the GitHub build). Screenshots: `AHH_TEST_LOG` in `ahhtools shot`.
 - `installer/` – macOS pkg/dmg and Windows Inno Setup; `release_notes.md`.
@@ -54,6 +58,8 @@ EEL traps that have bitten before:
 - Names are case-insensitive: `omH` = `omh`, `stB` = `stb`. Check a new name with `grep -ic "\bname\b" jsfx/Ahh.jsfx`.
 - `==` and `!=` compare with a 1e-5 tolerance; use `===` / `!==` for exact.
 - A `//` comment in the middle of a line swallows the rest of it. Count parentheses in long ternary chains.
+- The keyboard belongs to the DAW: a view that needs typing must set `keywant` (end of `@gfx`, see `AhhEditor::syncKeyboard`).
+  Shortcuts in tips are written `(key X)`, so they disappear while the shortcuts are off.
 - A function must be defined above its first use (`check_order.py`).
 - One function may serve the audio thread and the window (no `g_` / `a_` copies any more), as long as every local is
   assigned before it is read (`check_threads.py`).
@@ -68,7 +74,7 @@ EEL traps that have bitten before:
   Bernd's OK). `test/runcases.sh` compared the generated C++ with the script in ysfx (stereo and 5.1); it cannot load the script any
   more, because the script calls native functions (`ahh_taps`, `dlyreadhq`, ...) that only the plug-in has.
 - Layout: draw the views with `ahhtools shot` and `AHH_TEST_TEXTLOG`, then `python3 tools/check_layout.py logs/*.txt` (no
-  overlaps, no cut texts). `tools/check_scales.sh <ahhtools>` does 18 views at 100/125/150/200 % (`DARK=1` for the dark
+  overlaps, no cut texts). `tools/check_scales.sh <ahhtools>` does 28 views at 100/125/150/200 % (`DARK=1` for the dark
   look; `KNOWN=test/layout_known.txt` fails only on findings not looked at and accepted before). Also look at the
   screenshots yourself – Bernd wants a double check for design and text errors, in every module, tab and window,
   light and dark. Light mode is WHITE, never gray (header and footer stay gray).
@@ -80,12 +86,13 @@ EEL traps that have bitten before:
 Build: `cmake -S test/bench -B test/bench/build -DCMAKE_BUILD_TYPE=Release && cmake --build test/bench/build -j8`
 (JUCE in `../juce`: `git clone --depth 1 https://github.com/juce-framework/JUCE.git ../juce`; first build ~15 min;
 more than -j4 can run out of memory). Binary: `test/bench/build/ahhtools_artefacts/Release/ahhtools`.
-- `ahhtools shot out.png W H dark "click x y;move x y;wheel x y notches;idle n;set slider value"` – screenshot; x/y in
-  the 760-wide design space. Env: `AHH_TEST_SLIDERS="136:8"`, `AHH_TEST_HOSTFMT=8` (9.1.6 track), `AHH_TEST_NOBROWSER=1`, `AHH_TEST_TEXTLOG`.
+- `ahhtools shot out.png W H dark "click x y;move x y;drag x y x2 y2 keys hold;wheel x y notches;idle n;set slider value"` – screenshot; x/y in
+  the 760-wide design space. Also `print slider`, `save file` / `load file` (project state) for tests of snapshots, undo, A/B. Env: `AHH_TEST_SLIDERS="136:8"`, `AHH_TEST_HOSTFMT=8` (9.1.6 track), `AHH_TEST_NOBROWSER=1`, `AHH_TEST_TEXTLOG`.
 - `ahhtools perf fmt seconds [sliders.txt]` – load in % of one core (mean, p99, max).
 - `ahhtools hot fmt out.f64 amp [slider value]...` then `tools/twotone.py out.f64 channels` – distortion with a hot input
   (`GUARD=1` = Input Guard on).
-- `ahhtools render case.txt out.f64` – one reference case (built-in 3 s test signal), used by `test/golden.py`.
+- `ahhtools render case.txt out.f64` – one reference case (built-in 3 s test signal), used by `test/golden.py`. Lines
+  `-2 seconds` = the lines after it change at that time while it plays, `-3 hertz` = a steady sine as the input.
 - `ahhbench` – time per frame of the window while the mouse drags.
 - C++ in `src/`, `test/` and `tests/` is formatted with `clang-format -i` (rules in `.clang-format`; not `gen/`).
 Formats: 0 stereo, 1 5.1, 2 7.1, 3 5.1.2, 4 5.1.4, 5 7.1.2, 6 7.1.4, 7 9.1.4, 8 9.1.6 (slider 136).

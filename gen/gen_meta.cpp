@@ -143,7 +143,7 @@ const SliderInfo kSliders[] = {
   {138, 30.0, 15.0, 45.0, 0.1, "ITU front angle (deg)", true, nullptr},
   {139, 110.0, 90.0, 150.0, 0.1, "ITU surround angle (deg)", true, nullptr},
   {140, 1.2, 0.3, 3.0, 0.01, "Loudspeaker height (m)", true, nullptr},
-  {141, 1.0, 0.0, 1.0, 1.0, "LFE", true, "Off|On"},
+  {141, 0.0, 0.0, 1.0, 1.0, "LFE", true, "Off|On"},
   {142, 0.0, 0.0, 1.0, 1.0, "LFE crossover", true, "80 Hz|120 Hz"},
   {143, 0.0, (-24.0), 10.0, 0.1, "LFE level (dB)", true, nullptr},
   {144, 100.0, 0.0, 100.0, 0.1, "Phantom ... discrete center (%)", true, nullptr},
@@ -168,8 +168,13 @@ const SliderInfo kSliders[] = {
   {163, 0.0, (-24.0), 6.0, 0.1, "Level Rtr (dB)", true, nullptr},
   {164, 0.0, 0.0, 1.0, 1.0, "Atmos: delay echoes (left / right) above, on the height loudspeakers", true, "Off|On"},
   {165, 0.0, 0.0, 8.0, 1.0, "Surround delay: travelling echoes (every repeat on the next loudspeaker)", true, "Off|Circle|Circle back|Front to back|Corners|Circle above|Spiral up|Up and down|Random"},
+  {166, 0.0, 0.0, 1.0, 1.0, "Direct sound", true, "On|Off (send)"},
+  {167, 0.0, 0.0, 4.0, 1.0, "Linked room", true, "Off|A|B|C|D"},
+  {168, 1.0, 0.0, 1.0, 1.0, "Surround input", true, "One source|Channels"},
+  {169, 60.0, 0.0, 100.0, 0.1, "Tail spread of the input channels (%)", true, nullptr},
+  {170, 1.0, 0.0, 1.0, 1.0, "Surround delay: echoes from the input's channel", true, "Off|On"},
 };
-const int kNumSliders = 165;
+const int kNumSliders = 170;
 const int kNumInPins = 16;
 const int kNumOutPins = 16;
 }

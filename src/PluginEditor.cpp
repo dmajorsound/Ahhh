@@ -2,11 +2,11 @@
 #include "PluginEditor.h"
 #include <cstdlib>
 
-// Sets the window up as the script expects it (size from its @gfx line, all keys wanted) and connects the two things
+// Sets the window up as the script expects it (size from its @gfx line) and connects the two things
 // the script asks the system for: whether a key is held, and the mouse cursor.
 AhhEditor::AhhEditor(AhhProcessor& p) : AudioProcessorEditor(&p), proc(p), gfx(*p.engine.gen) {
     setOpaque(true);
-    setWantsKeyboardFocus(true);   // options:want_all_kb
+    setWantsKeyboardFocus(false);   // the keyboard belongs to the DAW (see syncKeyboard)
     setResizable(true, true);
     setResizeLimits(480, 360, 4000, 3000);
     setSize(760, 574);   // @gfx 760 574
@@ -103,9 +103,11 @@ void AhhEditor::timerCallback() {
     sendUpdateNote();
     sendAutomationNote();
     sendLogNote();
+    sendRoomLink();
     drawFrame(juce::roundToInt(getWidth() * s), juce::roundToInt(getHeight() * s));
     latchedButtons = 0;
     runScriptRequests();
+    syncKeyboard();
     g.v_mouse_cap = liveCap;   // the next frame sees the release
     repaintChanges(s);
 }
@@ -293,9 +295,46 @@ void AhhEditor::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheel
     if (!shiftSideways) g->v_mouse_hwheel += w.deltaX * 857.0;
 }
 
+// WHO GETS THE KEYBOARD. The window takes the focus only while the script needs it and gives it back right after.
+// Rationale (2026-12-24, Bernd's request: "prevent Ahh window from grabbing focus. Having to click back in the DAW to start
+// or stop playback isn't convenient"): the window took the focus with every click and kept every key. JUCE itself grabs the
+// focus on a click for a component that wants it, so the wish is switched on and off here instead of grabbing in mouseDown.
+void AhhEditor::syncKeyboard() {
+    const auto now = (Keys)juce::roundToInt(proc.engine.gen->g_keywant);
+    if (now == keys) return;
+    keys = now;
+    setWantsKeyboardFocus(keys != Keys::none);
+    if (keys == Keys::none) giveAwayKeyboardFocus();
+    // (shortcuts: a window that just opened does not take the keyboard, only a click in it does)
+    else if (!hasKeyboardFocus(false) && (keys != Keys::shortcuts || gfx.mouseInside)) grabKeyboardFocus();
+}
+
+// Is this key for Ahh? Everything else goes on to the host: typing takes all keys, the empty search leaves space to the DAW
+// (play / stop while browsing rooms), the shortcuts take only their own keys - never the number pad, the transport in Nuendo.
+bool AhhEditor::usesKey(const juce::KeyPress& k) const {
+    using K = juce::KeyPress;
+    const int kc = k.getKeyCode();
+    switch (keys) {
+        case Keys::none:        return false;
+        case Keys::typing:      return true;
+        case Keys::emptySearch: return kc != K::spaceKey;
+        case Keys::shortcuts:   break;
+    }
+    if (kc >= K::numberPad0 && kc <= K::numberPad9) return false;
+    if (kc == K::escapeKey || kc == K::leftKey || kc == K::rightKey || kc == K::upKey || kc == K::downKey) return true;
+    const auto mods = k.getModifiers();
+    const auto letter = juce::CharacterFunctions::toLowerCase((juce::juce_wchar)kc);
+    if (mods.isCtrlDown() || mods.isCommandDown()) return letter == 'z' || letter == 'y';
+    // ([ ] and ? by character: they sit on other keys, some with Alt, on other keyboard layouts)
+    const auto character = k.getTextCharacter();
+    if (character == '[' || character == ']' || character == '?') return true;
+    return !mods.isAltDown() && ((kc >= '0' && kc <= '9') || juce::String("vhbeltafz").containsChar(letter));
+}
+
 // Keys go into a queue the script empties with gfx_getchar, as REAPER's codes: plain characters as themselves,
 // Ctrl/Cmd + letter as 1 ... 26, special keys as their packed names.
 bool AhhEditor::keyPressed(const juce::KeyPress& k) {
+    if (!usesKey(k)) return false;   // not for Ahh: the host gets it
     using K = juce::KeyPress;
     inputSeen = true;
     const int kc = k.getKeyCode();
@@ -325,5 +364,5 @@ bool AhhEditor::keyPressed(const juce::KeyPress& k) {
         gfx.keyQueue.push_back(c);
         if (gfx.keyQueue.size() > 64) gfx.keyQueue.pop_front();
     }
-    return true;   // all keys go to the plugin while it has the focus
+    return true;
 }

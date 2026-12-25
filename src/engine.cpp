@@ -45,6 +45,8 @@ void Engine::init() {
     g.v_srate = srate;
     g.v_pdc_delay = g.v_pdc_bot_ch = g.v_pdc_top_ch = g.v_pdc_midi = 0;
     g.S_init();
+    // (the memory of Channels here, not in the middle of the sound)
+    if (hostFormat > 0) g.channelRoom.prepare(srate, channels::kMax - 1);
     mustInit = false;
     mustSlider = true;
     gfxMustInit = true;
@@ -80,6 +82,7 @@ void Engine::processT(const Real* const* in, Real* const* out, int nIn, int nOut
     static const char* testInputs = std::getenv("AHH_TEST_INCH");
     g.g_hostfmt = testFormat ? std::atof(testFormat) : (double)hostFormat;
     g.g_inch = testInputs ? std::atof(testInputs) : (double)inputChannels;
+    g.g_offl = offline ? 1.0 : 0.0;
     if (mustSlider) {
         g.S_slider();
         mustSlider = false;

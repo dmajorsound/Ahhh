@@ -33,7 +33,8 @@ AhhProcessor::AhhProcessor()
         // 1.5.0.
         // Stereo | 5.1 (and the fixed ITU layout) are set up once, not automated: the host must not switch the format
         // during playback
-        if (s.idx == 136 || s.idx == 137) attr = attr.withAutomatable(false);
+        // Rationale (2026-12-24, linked rooms): the group (167) as well - a track that joins takes over a whole room
+        if (s.idx == 136 || s.idx == 137 || s.idx == 167) attr = attr.withAutomatable(false);
         if (s.enums) {
             const ahh::SliderInfo* sp = &s;
             attr = attr.withStringFromValueFunction([sp](float v, int) { return enumLabel(*sp, v); });
@@ -167,6 +168,10 @@ void AhhProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
         // (no restart request out of the first block), and the first block carries no start-up work
         engine.ensureInit();
         prepared = true;
+        const int ringLength = juce::nextPowerOfTwo(samplesPerBlock + engine.latency() + 1);
+        bypassRing.assign((size_t)juce::jmin(16, getTotalNumInputChannels()), std::vector<double>((size_t)ringLength, 0.0));
+        bypassMask = ringLength - 1;
+        bypassPos = 0;
         applyHeldState();
     }
     reportLatency();
@@ -201,6 +206,7 @@ void AhhProcessor::syncParamsToEngine() {
 void AhhProcessor::scriptAutomate(int idx, int mode) {
     if (idx < 1 || idx > 256 || !paramBySlider[(size_t)idx]) return;
     if (juce::MessageManager::existsAndIsCurrentThread()) {
+        roomLink.edited(idx);   // (a person in the window; Motion comes from the audio thread and stays on this track)
         notifyAutomate(idx, mode);
         return;
     }
@@ -248,7 +254,10 @@ void AhhProcessor::notifyChanged(int idx) {
         if (idx >= 0 && n != idx) continue;
         auto* p = paramBySlider[(size_t)n];
         const float v = (float)engine.getSlider(n);
-        if (p->convertFrom0to1(p->getValue()) != v) { showInHost(n, v); }
+        if (p->convertFrom0to1(p->getValue()) != v) {
+            roomLink.edited(n);
+            showInHost(n, v);
+        }
     }
 }
 
@@ -267,6 +276,7 @@ void AhhProcessor::timerCallback() {
         logTicks = 0;
         logTick();
     }
+    linkTick();
     if (!pendingAny.exchange(false)) return;
     for (int i = 0; i < ahh::kNumSliders; i++) {
         const int n = ahh::kSliders[i].idx;
@@ -278,6 +288,42 @@ void AhhProcessor::timerCallback() {
             if ((f & 4) && touching[(size_t)n]) notifyAutomate(n, 1);
         } else notifyChanged(n);
     }
+}
+
+void AhhProcessor::updateTrackProperties(const TrackProperties& properties) {
+    if (properties.name.has_value()) trackName = *properties.name;
+}
+
+// LINKED ROOMS (see RoomLink.h). What the group changed is written like an edit in this window: the host shows it and saves it
+// with the project.
+void AhhProcessor::linkTick() {
+    ahh::RoomLink::Track now;
+    now.group = (int)std::floor(engine.getSlider(167) + 0.5);
+    for (size_t i = 0; i < now.room.size(); i++) now.room[i] = engine.getSlider(ahh::RoomLink::kSliders[i]);
+    for (int i = 0; i < 3; i++) now.source[i] = engine.getSlider(10 + i);
+    now.freeField = engine.getSlider(1) >= 0.5;
+    now.running = juce::Time::getMillisecondCounterHiRes() - lastBlockMs.load() < 2000.0;
+    now.name = trackName.toStdString();
+    const auto changes = roomLink.update(now);
+    if (changes.empty()) return;
+    {
+        const juce::ScopedLock l(engineLock);
+        // (all of it in one block: never the new room with the old positions)
+        double moved[3] = {};
+        bool listener = false;
+        for (const auto& [n, v] : changes) {
+            if (n >= 10 && n <= 12) moved[n - 10] = v - now.source[n - 10];
+            listener = listener || (n >= 13 && n <= 15);
+            engine.setSlider(n, v);
+        }
+        auto& g = *engine.gen;
+        g.g_rlkdx = moved[0];
+        g.g_rlkdy = moved[1];
+        g.g_rlkdz = moved[2];
+        g.g_rlklis = listener;
+        g.g_rlkmo = g.g_rlkun = 1.0;
+    }
+    for (const auto& change : changes) showInHost(change.first, (float)change.second);
 }
 
 // Once a second on the message thread: what the audio thread counted goes into the log (see ErrorLog.h). Each kind is
@@ -351,6 +397,7 @@ template <class Real> void AhhProcessor::process(juce::AudioBuffer<Real>& buffer
     const juce::int64 startTicks = juce::Time::getHighResolutionTicks();
     hasRun = true;
     syncParamsToEngine();
+    keepForBypass(buffer);
     const int nIn = getTotalNumInputChannels(), n = buffer.getNumSamples();
     // the script's channels in its order (see channelMap). Mono input: the one channel to both script inputs; a narrower
     // input than the output: the script's extra inputs stay silent (the engine fills them with zeros)
@@ -364,6 +411,7 @@ template <class Real> void AhhProcessor::process(juce::AudioBuffer<Real>& buffer
     for (int c = 0; c < no; c++) outs[c] = buffer.getWritePointer(outMap[c]);
     engine.inputChannels = nIn;   // (for the input meters: 1 mono, 2 stereo, 6 5.1)
     engine.hostFormat = juce::jmax(0, formatOf(outSet));
+    engine.offline = isNonRealtime();
     engine.processT<Real>(ins, outs, ni, no, n, readTransport(getPlayHead()));
     if (muteIfInvalid(outs, no, n)) badBlocks.fetch_add(1, std::memory_order_relaxed);
     noteBlockTime(startTicks, n);
@@ -393,12 +441,49 @@ void AhhProcessor::reportLatency() {
     setLatencySamples(lat);
 }
 
+// BYPASS of the host: the input, as late as the processed sound. A mono input goes to L and R, as in the script.
+// Rationale (2026-12-23, bug found in the review, Bernd: fix at once): JUCE's own bypass passes the input on without delay. The
+// host still compensates the latency of the limiter, so a bypassed Ahh came 1.5 ms early against the other tracks. The delay
+// lines also run while Ahh plays (keepForBypass), so switching leaves no gap.
+template <class Real> void AhhProcessor::processBypassed(juce::AudioBuffer<Real>& buffer) {
+    const juce::ScopedLock sl(engineLock);
+    keepForBypass(buffer);
+    const int n = buffer.getNumSamples(), delay = juce::jlimit(0, juce::jmax(0, bypassMask + 1 - n), engine.latency());
+    const int nIn = getTotalNumInputChannels();
+    int inMap[16], outMap[16];
+    const int nInMap = nIn <= 1 ? 2 : channelMap(getChannelLayoutOfBus(true, 0), inMap);
+    const int nOutMap = channelMap(getChannelLayoutOfBus(false, 0), outMap);
+    if (nIn <= 1) inMap[0] = inMap[1] = 0;
+    buffer.clear();
+    for (int c = 0; c < juce::jmin(nInMap, nOutMap); c++) {
+        if (inMap[c] >= (int)bypassRing.size()) continue;
+        const auto& ring = bypassRing[(size_t)inMap[c]];
+        Real* out = buffer.getWritePointer(outMap[c]);
+        for (int i = 0; i < n; i++) out[i] = (Real)ring[(size_t)((bypassPos - n - delay + i) & bypassMask)];
+    }
+}
+
+// writes the input block into the bypass delay lines
+template <class Real> void AhhProcessor::keepForBypass(const juce::AudioBuffer<Real>& buffer) {
+    const int n = buffer.getNumSamples(), nIn = juce::jmin((int)bypassRing.size(), getTotalNumInputChannels());
+    for (int c = 0; c < nIn; c++) {
+        const Real* in = buffer.getReadPointer(c);
+        for (int i = 0; i < n; i++) bypassRing[(size_t)c][(size_t)((bypassPos + i) & bypassMask)] = in[i];
+    }
+    bypassPos = (bypassPos + n) & bypassMask;
+}
+
+void AhhProcessor::processBlockBypassed(juce::AudioBuffer<float>& b, juce::MidiBuffer&) { processBypassed(b); }
+void AhhProcessor::processBlockBypassed(juce::AudioBuffer<double>& b, juce::MidiBuffer&) { processBypassed(b); }
+
 void AhhProcessor::processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer&) { process(b); }
 void AhhProcessor::processBlock(juce::AudioBuffer<double>& b, juce::MidiBuffer&) { process(b); }
 
 static const int kStateMagic = 0x31565352;   // "RSV1", see getStateInformation
+static const int kLinkMagic = 0x314b4e4c;    // "LNK1", the group of a linked track
 
-// state: magic, slider values (double, exact), the @serialize stream (float32, as REAPER stores it)
+// state: magic, slider values (double, exact), the @serialize stream (float32, as REAPER stores it), the group's number
+// Rationale (2026-12-24, linked rooms): the number stands behind everything else - older versions stop reading before it.
 void AhhProcessor::getStateInformation(juce::MemoryBlock& dest) {
     const double t0 = juce::Time::getMillisecondCounterHiRes();
     const juce::ScopeGuard sg { [&] {
@@ -424,6 +509,8 @@ void AhhProcessor::getStateInformation(juce::MemoryBlock& dest) {
     }
     os.writeInt((int)ser.size());
     for (float f : ser) os.writeFloat(f);
+    os.writeInt(kLinkMagic);
+    os.writeInt(roomLink.groupId());
 }
 
 // The host hands a state back: a project being loaded, or a preset / an undo step into a running instance. Layout as
@@ -448,6 +535,12 @@ void AhhProcessor::setStateInformation(const void* data, int size) {
         const int n = is.readInt();
         sl.push_back({ n, is.readDouble() });
     }
+    // Rationale (2026-12-24, request: channels of a surround input): new instances on a surround track start with Channels and
+    // echoes from the input's channel. A state from before these switches existed sounds as it did: One source, old echoes.
+    if (!cut && std::none_of(sl.begin(), sl.end(), [](const auto& s) { return s.first == 168; })) {
+        sl.push_back({ 168, 0.0 });
+        sl.push_back({ 170, 0.0 });
+    }
     int nf = 0;
     if (is.getNumBytesRemaining() >= 4) nf = is.readInt();
     else cut = true;
@@ -459,6 +552,7 @@ void AhhProcessor::setStateInformation(const void* data, int size) {
         }
         ser.push_back(is.readFloat());
     }
+    const int linkId = is.getNumBytesRemaining() >= 8 && is.readInt() == kLinkMagic ? is.readInt() : 0;
     if (cut)
         ahh::ErrorLog::add("A project or preset was read only in part (" + std::to_string(size) + " bytes, cut short)",
                            ahh::ErrorLog::kProblem);
@@ -468,9 +562,16 @@ void AhhProcessor::setStateInformation(const void* data, int size) {
         // values (REAPER's order: values, @init, @serialize). A host that prepares the plug-in before it sends the
         // state would otherwise leave an @init with the default values behind.
         if (!hasRun.load()) engine.reset();
+        const bool preset = hasRun.load() && juce::Time::getMillisecondCounterHiRes() - createdMs > 1500.0;
+        // Rationale (2026-12-24, linked rooms): a preset changes the room, not which tracks belong together (its room goes to the
+        // group like one chosen in the window). A project brings the track back into its group.
+        if (preset) {
+            for (auto& [n, v] : sl)
+                if (n == 167) v = engine.getSlider(167);
+            roomLink.allEdited();
+        } else roomLink.loaded(linkId);
         for (auto& [n, v] : sl) engine.setSlider(n, v);
         // no @serialize data: nothing to read (running it would zero its variables)
-        const bool preset = hasRun.load() && juce::Time::getMillisecondCounterHiRes() - createdMs > 1500.0;
         if (!ser.empty()) {
             if (prepared) engine.loadState(ser, preset);
             else {

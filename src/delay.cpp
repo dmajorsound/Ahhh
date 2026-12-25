@@ -1,5 +1,6 @@
 // Fractional delay reads: see delay.h.
 #include "delay.h"
+#include <algorithm>
 #include <cmath>
 
 namespace ahh {
@@ -135,6 +136,47 @@ double delayRead(const DelayLine& line, double d, bool hq) {
     r.read(line, d, hq, &v);
     r.finish();
     return v;
+}
+
+void delayReadBlock(const DelayLine& line, double delay, double delayEnd, double* out, int n) {
+    constexpr int kTaps = 8, kMost = 32;
+    if (!(delay > 0 && delay < line.n && delayEnd > 0 && delayEnd < line.n)) {   // (also: not a number)
+        std::fill_n(out, n, 0.0);
+        return;
+    }
+    if (std::fabs(delayEnd - delay) >= 1.0) delay = delayEnd;   // (no glide: a jump, the caller crossfades)
+    double coef[kTaps + 1] = {}, step[kTaps + 1] = {};          // of the first sample and what is added from sample to sample
+    const double first = line.w - delay, last = line.w - delayEnd;
+    const int64_t from = (int64_t)std::floor(std::min(first, last));
+    const auto add = [&](double at, double start, double slope) {
+        const int64_t i = (int64_t)std::floor(at);
+        const double ph = (at - (double)i) * kPhases;
+        const int p = (int)ph, shift = (int)(i - from);   // (0 or 1: the two reads can stand on neighboring samples)
+        const double* row = sinc8() + (int64_t)p * 2 * kTaps;
+        for (int k = 0; k < kTaps; k++) {
+            const double c = row[k] + row[kTaps + k] * (ph - p);
+            coef[k + shift] += c * start;
+            step[k + shift] += c * slope;
+        }
+    };
+    const bool moves = first != last;
+    add(first, 1.0, moves ? -1.0 / n : 0.0);
+    if (moves) add(last, 0.0, 1.0 / n);
+
+    double wrap[kMost + kTaps + 1];
+    int64_t start = from - (kTaps / 2 - 1);
+    if (start < 0) start += line.n;
+    const double* x = line.b + start;
+    if (start + n + kTaps + 1 > line.n) {
+        for (int i = 0; i < n + kTaps + 1; i++) wrap[i] = line.b[(start + i) % line.n];
+        x = wrap;
+    }
+    for (int i = 0; i < n; i++) out[i] = 0.0;
+    for (int k = 0; k <= kTaps; k++) {
+        const double c = coef[k], d = step[k];
+        if (c == 0.0 && d == 0.0) continue;
+        for (int i = 0; i < n; i++) out[i] += (c + d * i) * x[i + k];
+    }
 }
 
 }   // namespace ahh

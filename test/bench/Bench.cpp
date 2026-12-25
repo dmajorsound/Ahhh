@@ -88,6 +88,7 @@ struct TimingGfx : ahh::GfxBackend {
     double getchar(double c, bool h) override { return b.getchar(c, h); }
 };
 int main(int argc, char** argv) {
+    setenv("AHH_ROOMS_DIR", "/nonexistent", 0);   // no My rooms of the person at this computer
     ScopedJuceInitialiser_GUI gui;
     ahh::Engine e;
     e.setSampleRate(48000);
